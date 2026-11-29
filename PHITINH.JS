@@ -81,6 +81,11 @@ function laySoAnToan(val) {
     return Number.isNaN(num) ? NaN : num;
 }
 
+function layVaiTroChon() {
+    const el = document.getElementById("filterVaiTroPhiTinh");
+    return el ? String(el.value || "tai-xe").trim() : "tai-xe";
+}
+
 function layElementBoLocNhanVien() {
     return (
         document.getElementById("filterNhanVienXemPhiTinh") ||
@@ -90,7 +95,7 @@ function layElementBoLocNhanVien() {
     );
 }
 
-function capNhatTuyChonNhanVien(allTrips = []) {
+function capNhatTuyChonNhanVien(allTrips = [], vaiTro = "tai-xe") {
     const el = layElementBoLocNhanVien();
     if (!el || el.tagName !== "SELECT") return;
 
@@ -98,14 +103,18 @@ function capNhatTuyChonNhanVien(allTrips = []) {
     const setTen = new Map();
 
     allTrips.forEach((trip) => {
-        (trip.danhSachTaiXe || []).forEach((ten) => {
-            const key = chuanHoaSoSanhTen(ten);
-            if (key && !setTen.has(key)) setTen.set(key, ten.trim());
-        });
-        (trip.danhSachGiaoNhan || []).forEach((ten) => {
-            const key = chuanHoaSoSanhTen(ten);
-            if (key && !setTen.has(key)) setTen.set(key, ten.trim());
-        });
+        if (vaiTro === "tai-xe" || vaiTro === "tat-ca") {
+            (trip.danhSachTaiXe || []).forEach((ten) => {
+                const key = chuanHoaSoSanhTen(ten);
+                if (key && !setTen.has(key)) setTen.set(key, ten.trim());
+            });
+        }
+        if (vaiTro === "giao-nhan" || vaiTro === "tat-ca") {
+            (trip.danhSachGiaoNhan || []).forEach((ten) => {
+                const key = chuanHoaSoSanhTen(ten);
+                if (key && !setTen.has(key)) setTen.set(key, ten.trim());
+            });
+        }
     });
 
     const dsSapXep = Array.from(setTen.values()).sort((a, b) => a.localeCompare(b, "vi"));
@@ -114,6 +123,8 @@ function capNhatTuyChonNhanVien(allTrips = []) {
 
     if (giaTriHienTai && Array.from(el.options).some((opt) => opt.value === giaTriHienTai)) {
         el.value = giaTriHienTai;
+    } else {
+        el.value = "";
     }
 }
 
@@ -356,7 +367,7 @@ export function tinhPhiTinhGiaoNhan(khoiLuongKg, kmDiVe, nguongNoiO = 60) {
     return km > 120 ? 45000 : 35000;
 }
 
-export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "") {
+export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "", vaiTro = "tat-ca") {
     const kmDiVe = Number(chuyen.kmDiVe) || 0;
     const khoiLuongKg = Number(chuyen.khoiLuongKg) || 0;
     const nguongNoiO = layNguongNoiOCuaXe(chuyen.phuongTien);
@@ -369,19 +380,22 @@ export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "") {
     const mucPhiGnChuyen = soGiaoNhan > 0 ? tinhPhiTinhGiaoNhan(khoiLuongKg, kmDiVe, nguongNoiO) : 0;
 
     const keyLoc = chuanHoaSoSanhTen(tenNhanVienLoc);
-    let laTaiXe = soTaiXe > 0;
-    let laGiaoNhan = soGiaoNhan > 0;
+    let coVaiTroTx = soTaiXe > 0;
+    let coVaiTroGn = soGiaoNhan > 0;
 
     if (keyLoc) {
-        laTaiXe = (chuyen.danhSachTaiXe || []).some((t) => chuanHoaSoSanhTen(t).includes(keyLoc));
-        laGiaoNhan = (chuyen.danhSachGiaoNhan || []).some((g) => chuanHoaSoSanhTen(g).includes(keyLoc));
+        coVaiTroTx = (chuyen.danhSachTaiXe || []).some((t) => chuanHoaSoSanhTen(t).includes(keyLoc));
+        coVaiTroGn = (chuyen.danhSachGiaoNhan || []).some((g) => chuanHoaSoSanhTen(g).includes(keyLoc));
     }
 
-    const phiTaiXe = laTaiXe ? mucPhiTxChuyen : 0;
-    const phiGiaoNhan = laGiaoNhan ? mucPhiGnChuyen : 0;
+    const apDungTx = coVaiTroTx && (vaiTro === "tai-xe" || vaiTro === "tat-ca");
+    const apDungGn = coVaiTroGn && (vaiTro === "giao-nhan" || vaiTro === "tat-ca");
+
+    const phiTaiXe = apDungTx ? mucPhiTxChuyen : 0;
+    const phiGiaoNhan = apDungGn ? mucPhiGnChuyen : 0;
     const chucDanhApDung = [
-        ...(laTaiXe ? ["Tài xế"] : []),
-        ...(laGiaoNhan ? ["Giao nhận"] : [])
+        ...(apDungTx ? ["Tài xế"] : []),
+        ...(apDungGn ? ["Giao nhận"] : [])
     ].join(", ");
 
     return {
@@ -389,8 +403,8 @@ export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "") {
         kmDiVe,
         khoiLuongKg,
         coDiTinh,
-        laTaiXe,
-        laGiaoNhan,
+        apDungTx,
+        apDungGn,
         chucDanhApDung,
         phiTaiXe,
         phiGiaoNhan,
@@ -401,6 +415,7 @@ export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "") {
 
 export function inPdfBangKePhiTinh() {
     const thangVal = (document.getElementById("thangXemPhiTinh")?.value || "").trim();
+    const vaiTro = layVaiTroChon();
     const nvLocRaw = (layElementBoLocNhanVien()?.value || "").trim();
 
     if (!thangVal || !/^\d{4}-\d{2}$/.test(thangVal)) {
@@ -417,14 +432,19 @@ export function inPdfBangKePhiTinh() {
     const rows = danhSachChuyenDaTinhHienTai;
     const tenNhanVienHienThi = nvLocRaw || "Tất cả nhân viên";
 
-    const setChucDanh = new Set();
-    rows.forEach((r) => {
-        if (r.ketQua.laTaiXe) setChucDanh.add("Tài xế");
-        if (r.ketQua.laGiaoNhan) setChucDanh.add("Giao nhận");
-    });
-    const chucDanhHienThi = setChucDanh.size > 0
-        ? Array.from(setChucDanh).join(", ")
-        : "Tài xế";
+    let chucDanhHienThi = "Tài xế";
+    if (vaiTro === "tai-xe") {
+        chucDanhHienThi = "Tài xế";
+    } else if (vaiTro === "giao-nhan") {
+        chucDanhHienThi = "Giao nhận";
+    } else {
+        const setCd = new Set();
+        rows.forEach((r) => {
+            if (r.ketQua.apDungTx) setCd.add("Tài xế");
+            if (r.ketQua.apDungGn) setCd.add("Giao nhận");
+        });
+        chucDanhHienThi = setCd.size > 0 ? Array.from(setCd).join(", ") : "Tài xế, Giao nhận";
+    }
 
     const tongChiPhi = rows.reduce((sum, item) => sum + (Number(item.ketQua.phiApDung) || 0), 0);
     const soDongTrongToiThieu = 11;
@@ -434,9 +454,9 @@ export function inPdfBangKePhiTinh() {
         const { trip, ketQua } = item;
         const ngayGiao = dinhDangNgayDdMmYyyy(trip.ngay);
         const ghiChuParts = [
-            ketQua.chucDanhApDung || "Nội ô",
             `${ketQua.kmDiVe.toLocaleString("vi-VN")} km`,
-            `${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg`
+            `${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg`,
+            ketQua.coDiTinh ? "Đi tỉnh" : "Không đi tỉnh"
         ];
 
         return `
@@ -641,7 +661,51 @@ export function inPdfBangKePhiTinh() {
     printWindow.document.close();
 }
 
-export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false) {
+function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
+    const dsEl = document.getElementById("danhSachXemPhiTinh");
+    if (!dsEl) return;
+
+    if (!items.length) {
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:16px; background:#fff; border:1px dashed #cbd5e1; border-radius:8px;">Không có chuyến phù hợp với bộ lọc hiện tại.</div>`;
+        return;
+    }
+
+    dsEl.innerHTML = items.map(({ trip, ketQua }, idx) => {
+        const trangThaiTinh = ketQua.coDiTinh
+            ? `<span style="background:#dcfce7; color:#166534; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:700;">Đi tỉnh (&gt; ${ketQua.nguongNoiO}km)</span>`
+            : `<span style="background:#f1f5f9; color:#475569; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:600;">≤ ${ketQua.nguongNoiO}km (0 đ)</span>`;
+
+        const chiTietVaiTro = vaiTro === "tai-xe"
+            ? `TX: <strong>${trip.taiXe || "---"}</strong> • Phí TX: <strong>${dinhDangTienVnd(ketQua.phiTaiXe)}</strong>`
+            : (vaiTro === "giao-nhan"
+                ? `GN: <strong>${trip.giaoNhan || "---"}</strong> • Phí GN: <strong>${dinhDangTienVnd(ketQua.phiGiaoNhan)}</strong>`
+                : `TX: <strong>${trip.taiXe || "---"}</strong> (${dinhDangTienVnd(ketQua.phiTaiXe)}) • GN: <strong>${trip.giaoNhan || "---"}</strong> (${dinhDangTienVnd(ketQua.phiGiaoNhan)})`);
+
+        return `
+            <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div style="font-size:12px; font-weight:700; color:#0f172a;">
+                        #${idx + 1} • ${dinhDangNgayDdMmYyyy(trip.ngay)} • <span style="color:#0284c7;">${trip.phuongTien}</span> (Chuyến ${trip.soChuyen}) ${trangThaiTinh}
+                    </div>
+                    <div style="font-size:12.5px; font-weight:700; color:#7c3aed;">
+                        ${dinhDangTienVnd(ketQua.phiApDung)}
+                    </div>
+                </div>
+
+                <div style="font-size:11.5px; color:#1e293b;">
+                    📍 <strong>Tuyến/Điểm đến:</strong> ${trip.tuyenGiao}
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:11px; color:#475569; background:#f8fafc; padding:4px 7px; border-radius:5px;">
+                    <span>🛣️ Km đi về: <strong>${ketQua.kmDiVe.toLocaleString("vi-VN")} km</strong> (Đi ${trip.kmDi} + Về ${trip.kmVe}) • ⚖️ Tải: <strong>${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg</strong></span>
+                    <span>${chiTietVaiTro}</span>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv = false) {
     const dsEl = document.getElementById("danhSachXemPhiTinh");
     const tongEl = document.getElementById("tongTienXemPhiTinh");
     const txEl = document.getElementById("tongPhiTinhTaiXe");
@@ -649,16 +713,16 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false) {
     if (!dsEl) return;
 
     const thangVal = (document.getElementById("thangXemPhiTinh")?.value || "").trim();
-    const xeVal = (document.getElementById("filterXeXemPhiTinh")?.value || "").trim();
+    const vaiTro = layVaiTroChon();
     const nvVal = (layElementBoLocNhanVien()?.value || "").trim();
     const keyNv = chuanHoaSoSanhTen(nvVal);
 
     if (!thangVal || !/^\d{4}-\d{2}$/.test(thangVal)) {
-        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Vui lòng chọn tháng năm để tính phí tỉnh.</div>`;
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Vui lòng chọn tháng năm để xem phí tỉnh.</div>`;
         return;
     }
 
-    dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tính phí tỉnh theo nhân viên từ TUYENDUONG & PHUONGTIEN...</div>`;
+    dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
 
     const [namStr, thangStr] = thangVal.split("-");
     const namNum = parseInt(namStr, 10);
@@ -668,111 +732,103 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false) {
         await taiNguongNoiOPhuongTien(batBuocTaiLai);
         const rawList = await layDuLieuTuyenDuongThang(thangNum, namNum);
         const allTrips = tongHopChuyenVaKmDiVe(rawList);
-        capNhatTuyChonNhanVien(allTrips);
+
+        const nvEl = layElementBoLocNhanVien();
+        if (capNhatListNv || (nvEl && nvEl.tagName === "SELECT" && nvEl.options.length <= 1)) {
+            capNhatTuyChonNhanVien(allTrips, vaiTro);
+        }
+
+        const nvLocSauCapNhat = (layElementBoLocNhanVien()?.value || "").trim();
+        const keyNvSau = chuanHoaSoSanhTen(nvLocSauCapNhat);
 
         const danhSachLoc = allTrips.filter((trip) => {
-            if (xeVal && String(trip.phuongTien || "").trim() !== xeVal) {
-                return false;
+            const khopTx = (trip.danhSachTaiXe || []).some((t) => chuanHoaSoSanhTen(t).includes(keyNvSau));
+            const khopGn = (trip.danhSachGiaoNhan || []).some((g) => chuanHoaSoSanhTen(g).includes(keyNvSau));
+
+            if (vaiTro === "tai-xe") {
+                if ((trip.danhSachTaiXe || []).length === 0) return false;
+                if (keyNvSau && !khopTx) return false;
+                return true;
             }
-            if (keyNv) {
-                const khopTx = (trip.danhSachTaiXe || []).some((t) => chuanHoaSoSanhTen(t).includes(keyNv));
-                const khopGn = (trip.danhSachGiaoNhan || []).some((g) => chuanHoaSoSanhTen(g).includes(keyNv));
-                if (!khopTx && !khopGn) return false;
+            if (vaiTro === "giao-nhan") {
+                if ((trip.danhSachGiaoNhan || []).length === 0) return false;
+                if (keyNvSau && !khopGn) return false;
+                return true;
             }
+            if (keyNvSau && !khopTx && !khopGn) return false;
             return true;
         });
 
         danhSachChuyenDaTinhHienTai = danhSachLoc.map((trip) => ({
             trip,
-            ketQua: tinhPhiTinhChuyen(trip, nvVal)
+            ketQua: tinhPhiTinhChuyen(trip, nvLocSauCapNhat, vaiTro)
         }));
 
-        let tongTx = 0;
-        let tongGn = 0;
-        let tongHienThi = 0;
-
-        if (!danhSachChuyenDaTinhHienTai.length) {
-            if (tongEl) tongEl.textContent = dinhDangTienVnd(0);
-            if (txEl) txEl.textContent = dinhDangTienVnd(0);
-            if (gnEl) gnEl.textContent = dinhDangTienVnd(0);
-            dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Không có chuyến phù hợp trong tháng ${thangStr}/${namNum}.</div>`;
-            return;
-        }
-
-        const htmlCards = danhSachChuyenDaTinhHienTai.map(({ trip, ketQua }) => {
-            tongTx += ketQua.phiTaiXe;
-            tongGn += ketQua.phiGiaoNhan;
-            tongHienThi += ketQua.phiApDung;
-
-            return `
-                <div class="the-phi-tinh-item">
-                    <div class="the-phi-tinh-hang-tren">
-                        <span>${trip.phuongTien} • Chuyến ${trip.soChuyen} (${dinhDangNgayDdMmYyyy(trip.ngay)})</span>
-                        <span style="color:#7c3aed;">${dinhDangTienVnd(ketQua.phiApDung)}</span>
-                    </div>
-                    <div class="the-phi-tinh-chi-tiet">
-                        <span>⚖️ ${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg | 🛣️ Đi về: ${ketQua.kmDiVe.toLocaleString("vi-VN")} km (Đi ${trip.kmDi} + Về ${trip.kmVe}, noiO: ${ketQua.nguongNoiO} km)</span>
-                        <span>TX: <strong>${dinhDangTienVnd(ketQua.phiTaiXe)}</strong> • GN: <strong>${dinhDangTienVnd(ketQua.phiGiaoNhan)}</strong></span>
-                    </div>
-                    <div style="font-size:10.5px; color:#64748b;">
-                        ${trip.taiXe ? `TX: ${trip.taiXe}` : ""}${trip.taiXe && trip.giaoNhan ? " • " : ""}${trip.giaoNhan ? `GN: ${trip.giaoNhan}` : ""}
-                    </div>
-                </div>
-            `;
-        }).join("");
+        const tongTx = danhSachChuyenDaTinhHienTai.reduce((s, x) => s + x.ketQua.phiTaiXe, 0);
+        const tongGn = danhSachChuyenDaTinhHienTai.reduce((s, x) => s + x.ketQua.phiGiaoNhan, 0);
+        const tongHienThi = danhSachChuyenDaTinhHienTai.reduce((s, x) => s + x.ketQua.phiApDung, 0);
 
         if (tongEl) tongEl.textContent = dinhDangTienVnd(tongHienThi);
         if (txEl) txEl.textContent = dinhDangTienVnd(tongTx);
         if (gnEl) gnEl.textContent = dinhDangTienVnd(tongGn);
-        dsEl.innerHTML = htmlCards;
+
+        renderChiTietPhiTinh(danhSachChuyenDaTinhHienTai, vaiTro);
     } catch (err) {
         console.error("Lỗi tính phí tỉnh:", err);
-        dsEl.innerHTML = `<div style="text-align:center; color:#ef4444; font-size:12px; padding:14px;">Lỗi tải dữ liệu tính phí tỉnh!</div>`;
+        dsEl.innerHTML = `<div style="text-align:center; color:#ef4444; font-size:12px; padding:14px;">Lỗi tải dữ liệu phí tỉnh!</div>`;
     }
 }
 
 function ganSuKienGiaoDienPhiTinh() {
     const thangVc = document.getElementById("thangVanChuyen");
     const thangPt = document.getElementById("thangXemPhiTinh");
-    const xePt = document.getElementById("filterXeXemPhiTinh");
+    const vaiTroPt = document.getElementById("filterVaiTroPhiTinh");
     const nvPt = layElementBoLocNhanVien();
-    const dsEl = document.getElementById("danhSachXemPhiTinh");
+    const btnTai = document.getElementById("btnTaiPhiTinh");
+    const btnIn = document.getElementById("btnInPdfPhiTinh");
 
-    if (thangPt && thangVc && thangVc.value && !thangPt.value) {
-        thangPt.value = thangVc.value;
+    if (thangPt && !thangPt.value) {
+        if (thangVc && thangVc.value) {
+            thangPt.value = thangVc.value;
+        } else {
+            const now = new Date();
+            thangPt.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        }
     }
 
-    if (nvPt) {
-        const eventName = nvPt.tagName === "SELECT" ? "change" : "input";
-        nvPt.addEventListener(eventName, () => {
-            xemLaiDanhSachPhiTinh(false);
-        });
-    }
-
-    if (xePt) {
-        xePt.addEventListener("change", () => {
-            xemLaiDanhSachPhiTinh(false);
+    if (btnTai) {
+        btnTai.addEventListener("click", () => {
+            xemLaiDanhSachPhiTinh(true, true);
         });
     }
 
     if (thangPt) {
         thangPt.addEventListener("change", () => {
-            xemLaiDanhSachPhiTinh(true);
+            xemLaiDanhSachPhiTinh(true, true);
         });
     }
 
-    if (dsEl && dsEl.parentElement && !document.getElementById("btnInPdfPhiTinh")) {
-        const btnIn = document.createElement("button");
-        btnIn.id = "btnInPdfPhiTinh";
-        btnIn.type = "button";
-        btnIn.textContent = "🖨️ In PDF Bảng kê";
-        btnIn.style.cssText = "margin-top:8px; padding:6px 12px; background:#0284c7; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;";
-        btnIn.onclick = () => inPdfBangKePhiTinh();
-        dsEl.parentElement.insertBefore(btnIn, dsEl.nextSibling);
+    if (vaiTroPt) {
+        vaiTroPt.addEventListener("change", () => {
+            xemLaiDanhSachPhiTinh(false, true);
+        });
+    }
+
+    if (nvPt) {
+        const evt = nvPt.tagName === "SELECT" ? "change" : "input";
+        nvPt.addEventListener(evt, () => {
+            xemLaiDanhSachPhiTinh(false, false);
+        });
+    }
+
+    if (btnIn) {
+        btnIn.addEventListener("click", () => {
+            inPdfBangKePhiTinh();
+        });
     }
 
     if (thangPt && thangPt.value) {
-        xemLaiDanhSachPhiTinh(false);
+        xemLaiDanhSachPhiTinh(false, true);
     }
 }
 
@@ -782,7 +838,7 @@ window.tongHopChuyenVaKmDiVe = tongHopChuyenVaKmDiVe;
 window.tinhPhiTinhTaiXe = tinhPhiTinhTaiXe;
 window.tinhPhiTinhGiaoNhan = tinhPhiTinhGiaoNhan;
 window.tinhPhiTinhChuyen = tinhPhiTinhChuyen;
-window.xemLaiDanhSachPhiTinh = () => xemLaiDanhSachPhiTinh(true);
+window.xemLaiDanhSachPhiTinh = () => xemLaiDanhSachPhiTinh(true, true);
 window.inPdfBangKePhiTinh = inPdfBangKePhiTinh;
 
 document.addEventListener("DOMContentLoaded", ganSuKienGiaoDienPhiTinh);
