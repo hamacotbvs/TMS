@@ -1,10 +1,11 @@
 const THEME_STORAGE_KEY = "HAMACO_THEME_CONFIG_V1";
 const DEFAULT_THEME = {
-    bgMain: "#f8fafc",
-    menuBg: "#ffffff",
-    menuText: "#334155",
-    cardBg: "#ffffff",
-    textColor: "#0f172a",
+    enabled: false,
+    bgMain: "",
+    menuBg: "",
+    menuText: "",
+    cardBg: "",
+    textColor: "",
     accentColor: "#0082C8"
 };
 
@@ -50,46 +51,54 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
         document.head.appendChild(styleTag);
     }
 
-    styleTag.textContent = `
+    const customRules = c.enabled ? `
         :root {
-            --hamaco-bg-main: ${c.bgMain};
-            --hamaco-menu-bg: ${c.menuBg};
-            --hamaco-menu-text: ${c.menuText};
-            --hamaco-card-bg: ${c.cardBg};
-            --hamaco-text-color: ${c.textColor};
-            --hamaco-accent: ${c.accentColor};
+            --hamaco-bg-main: ${c.bgMain || "transparent"};
+            --hamaco-menu-bg: ${c.menuBg || "transparent"};
+            --hamaco-menu-text: ${c.menuText || "inherit"};
+            --hamaco-card-bg: ${c.cardBg || "transparent"};
+            --hamaco-text-color: ${c.textColor || "inherit"};
+            --hamaco-accent: ${c.accentColor || "#0082C8"};
         }
 
+        ${c.bgMain ? `
         body.hamaco-custom-theme,
         body.hamaco-custom-theme .KHUNG-CAC-TAB,
         body.hamaco-custom-theme .trang-content,
         body.hamaco-custom-theme .KHUNG-TAO-KHOANG-CACH-VIEN-DT {
             background-color: var(--hamaco-bg-main) !important;
-            color: var(--hamaco-text-color) !important;
-        }
+        }` : ""}
 
+        ${c.textColor ? `
+        body.hamaco-custom-theme,
+        body.hamaco-custom-theme .KHUNG-CAC-TAB,
+        body.hamaco-custom-theme .trang-content,
+        body.hamaco-custom-theme .KHUNG-TAO-KHOANG-CACH-VIEN-DT {
+            color: var(--hamaco-text-color) !important;
+        }` : ""}
+
+        ${c.menuBg ? `
         body.hamaco-custom-theme .MENU-DUOI,
         body.hamaco-custom-theme .thanh-tab-menu-tren {
             background-color: var(--hamaco-menu-bg) !important;
-            color: var(--hamaco-menu-text) !important;
-        }
+        }` : ""}
 
+        ${c.menuText ? `
         body.hamaco-custom-theme .MENU-DUOI .MENU-item,
         body.hamaco-custom-theme .thanh-tab-menu-tren .nut-tab-tren {
             color: var(--hamaco-menu-text) !important;
-        }
+        }` : ""}
 
-        body.hamaco-custom-theme .MENU-DUOI .MENU-item.active,
-        body.hamaco-custom-theme .thanh-tab-menu-tren .nut-tab-tren.active {
-            color: var(--hamaco-accent) !important;
-            border-bottom-color: var(--hamaco-accent) !important;
-        }
-
+        ${c.cardBg ? `
         body.hamaco-custom-theme .KHUNG-CON-TRONG-TAB,
         body.hamaco-custom-theme .the-phi-tinh-item,
         body.hamaco-custom-theme .modal-content {
             background-color: var(--hamaco-card-bg) !important;
-        }
+        }` : ""}
+    ` : "";
+
+    styleTag.textContent = `
+        ${customRules}
 
         #hamacoThemeFab {
             position: static !important;
@@ -98,48 +107,47 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
             bottom: auto !important;
             left: auto !important;
             transform: none !important;
-            width: auto !important;
-            height: auto !important;
-            min-width: 0 !important;
-            min-height: 0 !important;
-            margin: 4px 0 0 0 !important;
-            padding: 2px 7px !important;
-            background: var(--hamaco-accent, #0082C8) !important;
-            color: #ffffff !important;
+            width: 20px !important;
+            height: 20px !important;
+            min-width: 20px !important;
+            min-height: 20px !important;
+            padding: 0 !important;
+            margin: 2px 0 0 0 !important;
+            background: transparent !important;
             border: none !important;
-            border-radius: 999px !important;
-            font-size: 9.5px !important;
-            font-weight: 700 !important;
-            font-family: "Roboto", Arial, sans-serif !important;
+            border-radius: 50% !important;
+            font-size: 11px !important;
+            line-height: 1 !important;
             box-shadow: none !important;
             cursor: pointer !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            gap: 3px !important;
-            white-space: nowrap !important;
-            line-height: 1.2 !important;
+            flex: 0 0 auto !important;
+            opacity: 0.85;
             z-index: 2 !important;
+        }
+        #hamacoThemeFab:hover {
+            opacity: 1;
+            transform: scale(1.1) !important;
         }
         #hamacoThemeFab.hamaco-fab-floating {
             position: fixed !important;
             left: 10px !important;
             bottom: 64px !important;
-            padding: 5px 10px !important;
-            font-size: 10.5px !important;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22) !important;
+            width: 24px !important;
+            height: 24px !important;
+            background: rgba(255, 255, 255, 0.9) !important;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2) !important;
             z-index: 99998 !important;
-        }
-        #hamacoThemeFab:hover {
-            filter: brightness(0.95);
         }
 
         #hamacoThemePanel {
             position: fixed;
             left: 12px;
-            bottom: 74px;
+            bottom: 72px;
             z-index: 99999;
-            width: 278px;
+            width: 274px;
             background: #ffffff;
             color: #0f172a;
             border: 1px solid #cbd5e1;
@@ -166,8 +174,8 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
             flex: 1;
         }
         .hamaco-theme-row input[type="color"] {
-            width: 42px;
-            height: 26px;
+            width: 40px;
+            height: 24px;
             border: 1px solid #cbd5e1;
             border-radius: 4px;
             padding: 0;
@@ -196,7 +204,7 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
         }
     `;
 
-    document.body.classList.add("hamaco-custom-theme");
+    document.body.classList.toggle("hamaco-custom-theme", Boolean(c.enabled));
 }
 
 function datNutVaoMenuHome(fab, panel) {
@@ -220,7 +228,7 @@ function datNutVaoMenuHome(fab, panel) {
         }
         if (panel) {
             panel.style.left = "12px";
-            panel.style.bottom = "108px";
+            panel.style.bottom = "104px";
         }
     }
 }
@@ -240,7 +248,9 @@ export function khoiTaoBoDoiGiaoDien() {
     const fab = document.createElement("button");
     fab.type = "button";
     fab.id = "hamacoThemeFab";
-    fab.innerHTML = `🎨 Giao diện`;
+    fab.title = "Tùy chỉnh giao diện";
+    fab.setAttribute("aria-label", "Tùy chỉnh giao diện");
+    fab.textContent = "🎨";
 
     const panel = document.createElement("div");
     panel.id = "hamacoThemePanel";
@@ -252,32 +262,27 @@ export function khoiTaoBoDoiGiaoDien() {
 
         <div class="hamaco-theme-row">
             <label for="cfgBgMain">Màu nền trang</label>
-            <input type="color" id="cfgBgMain" value="${cauHinhHienTai.bgMain}">
+            <input type="color" id="cfgBgMain" value="${cauHinhHienTai.bgMain || "#f8fafc"}">
         </div>
 
         <div class="hamaco-theme-row">
             <label for="cfgMenuBg">Màu menu</label>
-            <input type="color" id="cfgMenuBg" value="${cauHinhHienTai.menuBg}">
+            <input type="color" id="cfgMenuBg" value="${cauHinhHienTai.menuBg || "#ffffff"}">
         </div>
 
         <div class="hamaco-theme-row">
             <label for="cfgMenuText">Màu chữ menu</label>
-            <input type="color" id="cfgMenuText" value="${cauHinhHienTai.menuText}">
+            <input type="color" id="cfgMenuText" value="${cauHinhHienTai.menuText || "#334155"}">
         </div>
 
         <div class="hamaco-theme-row">
             <label for="cfgCardBg">Màu nền khung</label>
-            <input type="color" id="cfgCardBg" value="${cauHinhHienTai.cardBg}">
+            <input type="color" id="cfgCardBg" value="${cauHinhHienTai.cardBg || "#ffffff"}">
         </div>
 
         <div class="hamaco-theme-row">
             <label for="cfgTextColor">Màu chữ chính</label>
-            <input type="color" id="cfgTextColor" value="${cauHinhHienTai.textColor}">
-        </div>
-
-        <div class="hamaco-theme-row">
-            <label for="cfgAccentColor">Màu nút / điểm nhấn</label>
-            <input type="color" id="cfgAccentColor" value="${cauHinhHienTai.accentColor}">
+            <input type="color" id="cfgTextColor" value="${cauHinhHienTai.textColor || "#0f172a"}">
         </div>
 
         <div class="hamaco-theme-actions">
@@ -294,12 +299,13 @@ export function khoiTaoBoDoiGiaoDien() {
     window.addEventListener("resize", () => datNutVaoMenuHome(fab, panel));
 
     const layGiaTriTuPanel = () => ({
-        bgMain: document.getElementById("cfgBgMain")?.value || DEFAULT_THEME.bgMain,
-        menuBg: document.getElementById("cfgMenuBg")?.value || DEFAULT_THEME.menuBg,
-        menuText: document.getElementById("cfgMenuText")?.value || DEFAULT_THEME.menuText,
-        cardBg: document.getElementById("cfgCardBg")?.value || DEFAULT_THEME.cardBg,
-        textColor: document.getElementById("cfgTextColor")?.value || DEFAULT_THEME.textColor,
-        accentColor: document.getElementById("cfgAccentColor")?.value || DEFAULT_THEME.accentColor
+        enabled: true,
+        bgMain: document.getElementById("cfgBgMain")?.value || "#f8fafc",
+        menuBg: document.getElementById("cfgMenuBg")?.value || "#ffffff",
+        menuText: document.getElementById("cfgMenuText")?.value || "#334155",
+        cardBg: document.getElementById("cfgCardBg")?.value || "#ffffff",
+        textColor: document.getElementById("cfgTextColor")?.value || "#0f172a",
+        accentColor: "#0082C8"
     });
 
     fab.addEventListener("click", (e) => {
@@ -313,7 +319,7 @@ export function khoiTaoBoDoiGiaoDien() {
         panel.classList.remove("open");
     });
 
-    ["cfgBgMain", "cfgMenuBg", "cfgMenuText", "cfgCardBg", "cfgTextColor", "cfgAccentColor"].forEach((id) => {
+    ["cfgBgMain", "cfgMenuBg", "cfgMenuText", "cfgCardBg", "cfgTextColor"].forEach((id) => {
         document.getElementById(id)?.addEventListener("input", () => {
             apDungGiaoDien(layGiaTriTuPanel());
         });
@@ -329,18 +335,7 @@ export function khoiTaoBoDoiGiaoDien() {
     document.getElementById("hamacoResetThemeBtn")?.addEventListener("click", () => {
         luuCauHinhGiaoDien(DEFAULT_THEME);
         apDungGiaoDien(DEFAULT_THEME);
-        const mapInputs = {
-            cfgBgMain: DEFAULT_THEME.bgMain,
-            cfgMenuBg: DEFAULT_THEME.menuBg,
-            cfgMenuText: DEFAULT_THEME.menuText,
-            cfgCardBg: DEFAULT_THEME.cardBg,
-            cfgTextColor: DEFAULT_THEME.textColor,
-            cfgAccentColor: DEFAULT_THEME.accentColor
-        };
-        Object.entries(mapInputs).forEach(([id, val]) => {
-            const el = document.getElementById(id);
-            if (el) el.value = val;
-        });
+        panel.classList.remove("open");
     });
 }
 
