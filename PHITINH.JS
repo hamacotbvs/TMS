@@ -495,11 +495,11 @@ export function inPdfBangKePhiTinh() {
             <tr>
                 <td class="col-stt">${idx + 1}</td>
                 <td class="col-ngay">${ngayGiao}</td>
-                <td class="col-chungtu">${soChungTuStr}</td>
                 <td class="col-xe">${trip.phuongTien}</td>
                 <td class="col-tuyen">${trip.tuyenGiao}</td>
                 <td class="col-phi">${dinhDangSoNguyenVN(ketQua.phiApDung)}</td>
                 <td class="col-ghichu">${ghiChuStr}</td>
+                <td class="col-chungtu">${soChungTuStr}</td>
             </tr>
         `;
     }).join("");
@@ -588,18 +588,18 @@ export function inPdfBangKePhiTinh() {
                 }
                 .col-stt { width: 5%; text-align: center; }
                 .col-ngay { width: 11%; text-align: center; }
-                .col-chungtu { width: 29%; text-align: left; }
-                .col-xe { width: 10%; text-align: center; }
-                .col-tuyen { width: 18%; text-align: left; }
-                .col-phi { width: 12%; text-align: right; }
-                .col-ghichu { width: 15%; text-align: left; }
+                .col-xe { width: 11%; text-align: center; }
+                .col-tuyen { width: 20%; text-align: left; }
+                .col-phi { width: 10%; text-align: right; }
+                .col-ghichu { width: 16%; text-align: left; }
+                .col-chungtu { width: 27%; text-align: left; }
                 th.col-stt,
                 th.col-ngay,
-                th.col-chungtu,
                 th.col-xe,
                 th.col-tuyen,
                 th.col-phi,
-                th.col-ghichu {
+                th.col-ghichu,
+                th.col-chungtu {
                     text-align: center !important;
                 }
                 .tong-cong-row td {
@@ -663,18 +663,19 @@ export function inPdfBangKePhiTinh() {
                     <tr>
                         <th class="col-stt">STT</th>
                         <th class="col-ngay">Ngày giao</th>
-                        <th class="col-chungtu">Số chứng từ</th>
                         <th class="col-xe">Số xe</th>
                         <th class="col-tuyen">Tuyến giao/Điểm đến</th>
                         <th class="col-phi">Chi phí<br>theo xe<br>(VNĐ)</th>
                         <th class="col-ghichu">Ghi chú</th>
+                        <th class="col-chungtu">Số chứng từ</th>
                     </tr>
                 </thead>
                 <tbody>
                     ${rowsHtml}
                     <tr class="tong-cong-row">
-                        <td colspan="5" class="tong-cong-label">TỔNG CỘNG</td>
+                        <td colspan="4" class="tong-cong-label">TỔNG CỘNG</td>
                         <td class="tong-cong-val">${dinhDangSoNguyenVN(tongChiPhi)}</td>
+                        <td></td>
                         <td></td>
                     </tr>
                 </tbody>
@@ -820,6 +821,9 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv
 }
 
 function ganSuKienGiaoDienPhiTinh() {
+    if (window._daGanSuKienPhiTinh) return;
+    window._daGanSuKienPhiTinh = true;
+
     const thangVc = document.getElementById("thangVanChuyen");
     const thangPt = document.getElementById("thangXemPhiTinh");
     const vaiTroPt = document.getElementById("filterVaiTroPhiTinh");
@@ -861,8 +865,7 @@ function ganSuKienGiaoDienPhiTinh() {
         });
     }
 
-    if (btnIn && !btnIn.dataset.boundPrintPhiTinh) {
-        btnIn.dataset.boundPrintPhiTinh = "1";
+    if (btnIn) {
         btnIn.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -884,4 +887,8 @@ window.tinhPhiTinhChuyen = tinhPhiTinhChuyen;
 window.xemLaiDanhSachPhiTinh = () => xemLaiDanhSachPhiTinh(true, true);
 window.inPdfBangKePhiTinh = inPdfBangKePhiTinh;
 
-document.addEventListener("DOMContentLoaded", ganSuKienGiaoDienPhiTinh);
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ganSuKienGiaoDienPhiTinh, { once: true });
+} else {
+    ganSuKienGiaoDienPhiTinh();
+}
