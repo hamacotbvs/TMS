@@ -109,47 +109,35 @@
             display: flex;
             flex-direction: row;
             flex-wrap: nowrap;
-            align-items: flex-end;
-            gap: 6px;
+            align-items: center;
+            gap: 5px;
             margin-bottom: 10px;
             width: 100%;
-        }
-        .bo-loc-phi-tinh-item {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            min-width: 0;
         }
         .bo-loc-phi-tinh-thang {
             flex: 0 0 auto;
         }
         .bo-loc-phi-tinh-vaitro {
-            flex: 0 0 118px;
+            flex: 0 0 108px;
+            min-width: 0;
         }
         .bo-loc-phi-tinh-nhanvien {
             flex: 1 1 0;
+            min-width: 0;
         }
-        .bo-loc-phi-tinh-item label {
-            font-size: 10.5px;
-            font-weight: 700;
-            color: #475569;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .bo-loc-phi-tinh-item .hop-chon-thang-vc {
+        .bo-loc-phi-tinh-grid .hop-chon-thang-vc {
             height: 34px;
-            padding: 0 8px;
+            padding: 0 7px;
             display: inline-flex;
             align-items: center;
             gap: 4px;
             box-sizing: border-box;
         }
-        .bo-loc-phi-tinh-item select {
+        .bo-loc-phi-tinh-grid select {
             width: 100%;
             min-width: 0;
             height: 34px;
-            padding: 5px 7px;
+            padding: 5px 6px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
             font-size: 11.5px;
@@ -158,32 +146,56 @@
             color: #1e293b;
             box-sizing: border-box;
         }
-        .nut-in-pdf-phi-tinh {
-            padding: 7px 11px;
+        .nut-tai-phi-tinh {
+            height: 34px;
+            padding: 0 9px;
             border: none;
             border-radius: 8px;
-            background: #dc2626;
+            background: #7c3aed;
             color: #ffffff;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            justify-content: center;
+            gap: 4px;
+            flex: 0 0 auto;
+        }
+        .nut-in-pdf-phi-tinh {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: none;
+            border-radius: 8px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
         }
         @media (max-width: 640px) {
             .bo-loc-phi-tinh-grid {
-                gap: 5px;
+                gap: 4px;
             }
             .bo-loc-phi-tinh-vaitro {
-                flex: 0 0 96px;
+                flex: 0 0 88px;
             }
-            .bo-loc-phi-tinh-item .hop-chon-thang-vc {
-                padding: 0 6px;
+            .bo-loc-phi-tinh-grid .hop-chon-thang-vc {
+                padding: 0 5px;
             }
-            .bo-loc-phi-tinh-item select {
-                padding: 5px 5px;
+            .bo-loc-phi-tinh-grid select {
+                padding: 5px 4px;
+                font-size: 11px;
+            }
+            .nut-tai-phi-tinh {
+                padding: 0 7px;
                 font-size: 11px;
             }
         }
@@ -734,20 +746,11 @@
             <div id="panelXemPhiTinh" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <h3 style="font-size: 15px; color: #7c3aed; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 0;">
                     <span>🗺️ PHÍ TỈNH THEO NHÂN VIÊN</span>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span id="tongTienXemPhiTinh" style="font-size: 12.5px; font-weight: 700; color: #7c3aed;">0 đ</span>
-                        <button type="button" id="btnTaiPhiTinh" onclick="xemLaiDanhSachPhiTinh(true, true)" style="padding: 7px 11px; border: none; border-radius: 8px; background: #7c3aed; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                            <i class="fa-solid fa-rotate"></i> Tải
-                        </button>
-                        <button type="button" id="btnInPdfPhiTinh" onclick="inPdfBangKePhiTinh()" class="nut-in-pdf-phi-tinh">
-                            <i class="fa-solid fa-file-pdf"></i> In PDF
-                        </button>
-                    </div>
+                    <span id="tongTienXemPhiTinh" style="font-size: 12.5px; font-weight: 700; color: #7c3aed;">0 đ</span>
                 </h3>
 
                 <div class="bo-loc-phi-tinh-grid">
-                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-thang">
-                        <label>Tháng năm</label>
+                    <div class="bo-loc-phi-tinh-thang">
                         <div class="hop-chon-thang-vc">
                             <span style="font-size: 12px;">📅</span>
                             <span id="labelThangXemPhiTinh" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
@@ -755,21 +758,27 @@
                         </div>
                     </div>
 
-                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-vaitro">
-                        <label for="filterVaiTroPhiTinh">Xem theo vai trò</label>
-                        <select id="filterVaiTroPhiTinh">
+                    <div class="bo-loc-phi-tinh-vaitro">
+                        <select id="filterVaiTroPhiTinh" aria-label="Xem theo vai trò">
                             <option value="tai-xe">Tài xế</option>
                             <option value="giao-nhan">Giao nhận</option>
                             <option value="tat-ca">Tất cả (TX & GN)</option>
                         </select>
                     </div>
 
-                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-nhanvien">
-                        <label for="filterNhanVienXemPhiTinh">Tên nhân viên</label>
-                        <select id="filterNhanVienXemPhiTinh">
+                    <div class="bo-loc-phi-tinh-nhanvien">
+                        <select id="filterNhanVienXemPhiTinh" aria-label="Tên nhân viên">
                             <option value="">-- Tất cả nhân viên --</option>
                         </select>
                     </div>
+
+                    <button type="button" id="btnTaiPhiTinh" onclick="xemLaiDanhSachPhiTinh(true, true)" class="nut-tai-phi-tinh" title="Tải dữ liệu">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+
+                    <button type="button" id="btnInPdfPhiTinh" onclick="inPdfBangKePhiTinh()" class="nut-in-pdf-phi-tinh" title="In PDF" aria-label="In PDF">
+                        <i class="fa-solid fa-file-pdf"></i>
+                    </button>
                 </div>
 
                 <div class="bang-quy-tac-phi-tinh">
