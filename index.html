@@ -693,7 +693,7 @@
 
                 <div id="danhSachXemNhienLieu" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Đang tải lịch sử nhiên liệu...
+                        Bấm <b>Tải</b> để xem lịch sử nhiên liệu.
                     </div>
                 </div>
             </div>
@@ -724,7 +724,7 @@
 
                 <div id="danhSachXemEpass" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Đang tải lịch sử ePASS...
+                        Bấm <b>Tải</b> để xem lịch sử ePASS.
                     </div>
                 </div>
             </div>
@@ -755,7 +755,7 @@
 
                 <div id="danhSachXemBcp" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Đang tải lịch sử Bến - Cầu - Phà...
+                        Bấm <b>Tải</b> để xem lịch sử Bến - Cầu - Phà.
                     </div>
                 </div>
             </div>
@@ -806,7 +806,7 @@
 
                 <div id="danhSachXemPhiTinh">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Đang tải dữ liệu phí tỉnh...
+                        Bấm <b>Tải</b> để xem dữ liệu phí tỉnh.
                     </div>
                 </div>
             </div>
@@ -882,16 +882,6 @@
                 'xem-phi-tinh': btnPhiTinh
             };
             capNhatTrangThaiTab([btnVc, btnNl, btnEpass, btnBcp, btnPhiTinh], mapBtn[tabName] || btnVc);
-
-            if (tabName === 'xem-nhien-lieu' && typeof window.xemLaiDanhSachNhienLieu === 'function') {
-                window.xemLaiDanhSachNhienLieu();
-            } else if (tabName === 'xem-epass' && typeof window.xemLaiDanhSachEpass === 'function') {
-                window.xemLaiDanhSachEpass();
-            } else if (tabName === 'xem-bcp' && typeof window.xemLaiDanhSachBcp === 'function') {
-                window.xemLaiDanhSachBcp();
-            } else if (tabName === 'xem-phi-tinh' && typeof window.xemLaiDanhSachPhiTinh === 'function') {
-                window.xemLaiDanhSachPhiTinh(false, true);
-            }
         };
 
         window.dongBoThangVanChuyen = function(thangVal) {
@@ -916,19 +906,6 @@
                     lbl.textContent = textThang;
                 }
             });
-
-            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
-                window.xemLaiDanhSachNhienLieu();
-            }
-            if (typeof window.xemLaiDanhSachEpass === 'function') {
-                window.xemLaiDanhSachEpass();
-            }
-            if (typeof window.xemLaiDanhSachBcp === 'function') {
-                window.xemLaiDanhSachBcp();
-            }
-            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
-                window.xemLaiDanhSachPhiTinh(false, true);
-            }
         };
 
         window.dongBoXeVanChuyen = function(xeVal) {
@@ -939,15 +916,6 @@
                     el.value = xeVal;
                 }
             });
-            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
-                window.xemLaiDanhSachNhienLieu();
-            }
-            if (typeof window.xemLaiDanhSachEpass === 'function') {
-                window.xemLaiDanhSachEpass();
-            }
-            if (typeof window.xemLaiDanhSachBcp === 'function') {
-                window.xemLaiDanhSachBcp();
-            }
         };
     </script>
 
