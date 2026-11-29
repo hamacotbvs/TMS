@@ -45,6 +45,29 @@ function layNgayCuoiThangDdMmYyyy(namNum, thangNum) {
     return `${String(lastDay).padStart(2, "0")}/${String(thangNum).padStart(2, "0")}/${namNum}`;
 }
 
+function chuanHoaMaPhieuChungTu(maPhieuRaw) {
+    let s = String(maPhieuRaw || "").trim();
+    if (!s) return "";
+    s = s.replace(/-11-26/gi, "");
+    s = s.replace(/41-41-XKHG00/gi, "");
+    s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
+    if (!s) return "HG";
+    if (!/^HG/i.test(s)) {
+        s = `HG${s}`;
+    }
+    return s;
+}
+
+function layChungTuPdf(don) {
+    if (!don) return "";
+    const pxkTrim = don.pxk !== undefined && don.pxk !== null ? String(don.pxk).trim() : "";
+    if (pxkTrim !== "" && pxkTrim !== "--") {
+        return pxkTrim;
+    }
+    const maPhieuVal = don.maPhieu || don.id || "";
+    return chuanHoaMaPhieuChungTu(maPhieuVal);
+}
+
 function coDuLieuGiaoHang(data) {
     if (!data) return false;
     const hasBD = data.batDauGiaoHang !== undefined && data.batDauGiaoHang !== null && String(data.batDauGiaoHang).trim() !== "";
@@ -313,7 +336,7 @@ export function tongHopChuyenVaKmDiVe(rawList = []) {
                 khoiLuongKg += (Number.isNaN(sonKg) ? 0 : sonKg) + (Number.isNaN(botKg) ? 0 : botKg);
             }
 
-            const soCt = String(don.soChungTu || don.maPhieu || don.id || "").trim();
+            const soCt = layChungTuPdf(don);
             if (soCt && !dsSoChungTu.includes(soCt)) {
                 dsSoChungTu.push(soCt);
             }
