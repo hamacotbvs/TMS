@@ -544,9 +544,7 @@ export function inPdfBangKePhiTinh() {
                     font-size: 11.5px;
                     line-height: 1.35;
                     text-transform: uppercase;
-                }
-                .company-sub {
-                    text-align: center;
+                    text-align: left;
                 }
                 .title {
                     text-align: center;
@@ -619,13 +617,15 @@ export function inPdfBangKePhiTinh() {
                     padding-right: 16px;
                     margin-bottom: 6px;
                 }
-                .sign-center {
+                .sign-cols {
                     display: flex;
-                    justify-content: center;
+                    justify-content: space-between;
                     text-align: center;
                     font-weight: 700;
                     font-size: 12px;
-                    margin-top: 2px;
+                }
+                .sign-cols > div {
+                    width: 33.33%;
                 }
                 @media print {
                     .no-print { display: none !important; }
@@ -639,8 +639,8 @@ export function inPdfBangKePhiTinh() {
             </div>
 
             <div class="company">
-                <div>CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG</div>
-                <div class="company-sub">PHÒNG KINH DOANH SƠN</div>
+                CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
+                PHÒNG KINH DOANH SƠN
             </div>
 
             <div class="title">BẢNG KÊ CHI PHÍ GIAO HÀNG THEO XE</div>
@@ -676,7 +676,11 @@ export function inPdfBangKePhiTinh() {
 
             <div class="footer-sign">
                 <div class="sign-date">Cần Thơ, ngày 30 tháng 11 năm 2026</div>
-                <div class="sign-center">Người lập bảng</div>
+                <div class="sign-cols">
+                    <div>Trưởng đơn vị</div>
+                    <div>Người kiểm tra</div>
+                    <div>Người lập bảng</div>
+                </div>
             </div>
 
             <script>
