@@ -517,6 +517,7 @@ export function inPdfBangKePhiTinh() {
         return;
     }
 
+    printWindow.document.open();
     printWindow.document.write(`
         <!DOCTYPE html>
         <html lang="vi">
@@ -618,16 +619,6 @@ export function inPdfBangKePhiTinh() {
                     padding-right: 16px;
                     margin-bottom: 6px;
                 }
-                .sign-cols {
-                    display: flex;
-                    justify-content: space-between;
-                    text-align: center;
-                    font-weight: 700;
-                    font-size: 12px;
-                }
-                .sign-cols > div {
-                    width: 33.33%;
-                }
                 .sign-center {
                     display: flex;
                     justify-content: center;
@@ -644,7 +635,7 @@ export function inPdfBangKePhiTinh() {
         <body>
             <div class="no-print" style="background:#f1f5f9; padding:8px 12px; margin-bottom:10px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif;">
                 <span style="font-size:12px; color:#334155;">Xem trước <b>Bảng kê chi phí giao hàng theo xe</b> — Tháng ${thang2So}/${namNum}</span>
-                <button onclick="window.print()" style="background:#0284c7; color:#fff; border:none; padding:6px 14px; border-radius:4px; font-weight:700; cursor:pointer;">🖨️ In / Lưu PDF</button>
+                <button type="button" id="btnPrintNow" style="background:#0284c7; color:#fff; border:none; padding:6px 14px; border-radius:4px; font-weight:700; cursor:pointer;">🖨️ In / Lưu PDF</button>
             </div>
 
             <div class="company">
@@ -689,9 +680,23 @@ export function inPdfBangKePhiTinh() {
             </div>
 
             <script>
-                window.onload = function() {
-                    setTimeout(function() { window.print(); }, 250);
-                };
+                (function() {
+                    let daGoiIn = false;
+                    function triggerPrintOnce() {
+                        if (daGoiIn) return;
+                        daGoiIn = true;
+                        setTimeout(function() {
+                            window.print();
+                        }, 200);
+                    }
+                    const btn = document.getElementById("btnPrintNow");
+                    if (btn) {
+                        btn.addEventListener("click", function() {
+                            window.print();
+                        });
+                    }
+                    window.addEventListener("load", triggerPrintOnce, { once: true });
+                })();
             </script>
         </body>
         </html>
