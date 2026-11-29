@@ -21,17 +21,21 @@ function khoiTaoMacDinhEpass() {
         inputNgay.value = new Date().toISOString().slice(0, 10);
     }
     const thangMacDinh = document.getElementById("thangVanChuyen")?.value || new Date().toISOString().slice(0, 7);
-    ["thangVanChuyen", "thangXemEpass", "thangXemBcp"].forEach((id) => {
+    ["thangVanChuyen", "thangXemNhienLieu", "thangXemEpass", "thangXemBcp"].forEach((id) => {
         const el = document.getElementById(id);
         if (el && !el.value) el.value = thangMacDinh;
     });
+    if (typeof window.dongBoThangVanChuyen === "function") {
+        window.dongBoThangVanChuyen(thangMacDinh);
+    }
 
     renderDanhSachTramEpass();
-    taiDanhSachTramTuFirebase();
-    window.taiDanhSachChuyenEpass();
     window.dinhDangSoTienEpass();
-    window.goiYTienEpassGanNhat();
-    window.xemLaiDanhSachEpass();
+
+    const container = document.getElementById("danhSachXemEpass");
+    if (container && cacheDanhSachEpass.size === 0) {
+        container.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Bấm <b>Tải</b> để xem lịch sử ePASS.</div>`;
+    }
 }
 
 function escapeHtml(str) {
@@ -199,24 +203,6 @@ function renderDanhSachTramEpass(giaTriDangChon = "") {
         selectTram.value = currentVal;
     }
     window.xuLyChonTramEpass();
-}
-
-async function taiDanhSachTramTuFirebase() {
-    const database = window.db || db;
-    if (!database) return;
-    try {
-        const snap = await getDocs(query(collection(database, COLLECTION_EPASS), limit(100)));
-        snap.forEach((docSnap) => {
-            const d = docSnap.data() || {};
-            const tram = String(d.tramThuPhi || "").trim();
-            if (tram) {
-                danhSachTram.add(tram);
-            }
-        });
-        renderDanhSachTramEpass();
-    } catch (err) {
-        console.warn("Không tải được danh sách trạm ePass:", err);
-    }
 }
 
 window.xuLyChonTramEpass = function () {
@@ -600,6 +586,10 @@ window.xemLaiDanhSachEpass = async function () {
             const chuyenText = chuyenVal ? `Chuyến ${chuyenVal}` : (d.tenChuyen || "Chuyến lẻ");
             const tramText = String(d.tramThuPhi || "").trim();
 
+            if (tramText) {
+                danhSachTram.add(tramText);
+            }
+
             nextCache.set(docSnap.id, {
                 id: docSnap.id,
                 ngayIso,
@@ -613,6 +603,7 @@ window.xemLaiDanhSachEpass = async function () {
             });
         });
 
+        renderDanhSachTramEpass();
         cacheDanhSachEpass = nextCache;
         if (docIdDangSuaEpass && !cacheDanhSachEpass.has(docIdDangSuaEpass)) {
             docIdDangSuaEpass = "";
