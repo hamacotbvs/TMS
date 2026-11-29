@@ -166,6 +166,37 @@
             justify-content: center;
             flex: 0 0 auto;
         }
+        .tieu-de-phi-tinh-hang {
+            font-size: 14px;
+            color: #7c3aed;
+            font-weight: 700;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            margin-top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .tong-vai-tro-phi-tinh-nhom {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11.5px;
+            font-weight: 700;
+            flex-wrap: wrap;
+        }
+        #danhSachXemPhiTinh {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 360px;
+            height: calc(100dvh - 245px);
+            max-height: none;
+            overflow-y: auto;
+        }
         @media (max-width: 640px) {
             .bo-loc-phi-tinh-grid {
                 gap: 4px;
@@ -183,6 +214,10 @@
             .nut-tai-phi-tinh {
                 padding: 0 7px;
                 font-size: 11px;
+            }
+            #danhSachXemPhiTinh {
+                min-height: 320px;
+                height: calc(100dvh - 235px);
             }
         }
     </style>
@@ -730,9 +765,13 @@
 
             <!-- TAB CON 5: PHÍ TỈNH (TÀI XẾ & GIAO NHẬN) -->
             <div id="panelXemPhiTinh" class="KHUNG-CON-TRONG-TAB" style="display: none;">
-                <h3 style="font-size: 15px; color: #7c3aed; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 0;">
-                    <span>🗺️ PHÍ TỈNH THEO NHÂN VIÊN</span>
-                    <span id="tongTienXemPhiTinh" style="font-size: 12.5px; font-weight: 700; color: #7c3aed;">0 đ</span>
+                <h3 class="tieu-de-phi-tinh-hang">
+                    <span>TÀI XẾ, GIAO NHẬN</span>
+                    <div class="tong-vai-tro-phi-tinh-nhom">
+                        <span style="color: #5b21b6;">TX: <span id="tongPhiTinhTaiXe">0 đ</span></span>
+                        <span style="color: #0e7490;">GN: <span id="tongPhiTinhGiaoNhan">0 đ</span></span>
+                        <span id="tongTienXemPhiTinh" style="font-size: 12.5px; color: #7c3aed;">0 đ</span>
+                    </div>
                 </h3>
 
                 <div class="bo-loc-phi-tinh-grid">
@@ -767,16 +806,7 @@
                     </button>
                 </div>
 
-                <div style="display: flex; gap: 8px; margin-bottom: 10px; font-size: 11.5px; font-weight: 700;">
-                    <div style="flex: 1; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 7px 10px; color: #5b21b6;">
-                        Tài xế: <span id="tongPhiTinhTaiXe">0 đ</span>
-                    </div>
-                    <div style="flex: 1; background: #ecfeff; border: 1px solid #cffafe; border-radius: 8px; padding: 7px 10px; color: #0e7490;">
-                        Giao nhận: <span id="tongPhiTinhGiaoNhan">0 đ</span>
-                    </div>
-                </div>
-
-                <div id="danhSachXemPhiTinh" style="display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto;">
+                <div id="danhSachXemPhiTinh">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
                         Đang tải dữ liệu phí tỉnh...
                     </div>
