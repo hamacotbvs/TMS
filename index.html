@@ -429,7 +429,7 @@ export function inPdfBangKePhiTinh() {
     const thang2So = String(thangNum).padStart(2, "0");
     const ngayCuoiThangStr = layNgayCuoiThangDdMmYyyy(namNum, thangNum);
 
-    const rows = danhSachChuyenDaTinhHienTai;
+    const rows = danhSachChuyenDaTinhHienTai.filter((item) => (Number(item?.ketQua?.phiApDung) || 0) > 0);
     const tenNhanVienHienThi = nvLocRaw || "Tất cả nhân viên";
 
     let chucDanhHienThi = "Tài xế";
