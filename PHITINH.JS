@@ -2,6 +2,14 @@ import { collection, query, where, getDocs } from "https://www.gstatic.com/fireb
 
 const nguongNoiOTheoXe = new Map();
 let daTaiNoiO = false;
+let thoiDiemTaiNoiO = 0;
+const TTL_NOI_O_MS = 30 * 60 * 1000; // 30 phút
+
+// Cache chuyến đã tổng hợp theo từng tháng "YYYY-MM"
+const cacheChuyenTheoThang = new Map();
+// Cache điều chỉnh theo từng tháng "YYYY-MM"
+const cacheDieuChinhTheoThang = new Map();
+
 let danhSachChuyenDaTinhHienTai = [];
 let cuaSoInPhiTinh = null;
 let thoiGianMoInGanNhat = 0;
@@ -40,11 +48,6 @@ function dinhDangNgayDdMmYyyy(ngayStr) {
         return `${d}/${m}/${y}`;
     }
     return clean;
-}
-
-function layNgayCuoiThangDdMmYyyy(namNum, thangNum) {
-    const lastDay = new Date(namNum, thangNum, 0).getDate();
-    return `${String(lastDay).padStart(2, "0")}/${String(thangNum).padStart(2, "0")}/${namNum}`;
 }
 
 function chuanHoaMaPhieuChungTu(maPhieuRaw) {
@@ -154,7 +157,8 @@ function capNhatTuyChonNhanVien(allTrips = [], vaiTro = "tai-xe") {
 }
 
 export async function taiNguongNoiOPhuongTien(batBuocTaiLai = false) {
-    if (daTaiNoiO && !batBuocTaiLai) {
+    const hetHan = Date.now() - thoiDiemTaiNoiO > TTL_NOI_O_MS;
+    if (daTaiNoiO && !batBuocTaiLai && !hetHan) {
         return nguongNoiOTheoXe;
     }
     const db = window.db;
@@ -172,6 +176,7 @@ export async function taiNguongNoiOPhuongTien(batBuocTaiLai = false) {
             }
         });
         daTaiNoiO = true;
+        thoiDiemTaiNoiO = Date.now();
     } catch (err) {
         console.error("Lỗi tải PHUONGTIEN cho phí tỉnh:", err);
     }
@@ -187,18 +192,46 @@ export function layNguongNoiOCuaXe(bienSo) {
     return 60;
 }
 
-async function layDuLieuTuyenDuongThang(thangNum, namNum) {
-    if (Array.isArray(window._cachedVanChuyenData)) {
-        const khopThang = window._cachedVanChuyenData.filter((d) => {
-            const t = Number(d.thang);
-            const n = Number(d.nam);
-            if (t && n) return t === thangNum && n === namNum;
-            const ngayStr = String(d.ngayThangNam || d._ngayGom || "");
-            return ngayStr.includes(`/${String(thangNum).padStart(2, "0")}/${namNum}`) || ngayStr.startsWith(`${namNum}-${String(thangNum).padStart(2, "0")}`);
-        });
-        if (khopThang.length > 0) {
-            return khopThang;
+async function layDieuChinhTheoThang(thangNum, namNum, batBuocTaiLai = false) {
+    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+    if (!batBuocTaiLai && cacheDieuChinhTheoThang.has(keyThang)) {
+        return cacheDieuChinhTheoThang.get(keyThang);
+    }
+
+    const db = window.db;
+    if (!db) return {};
+
+    // Thử query theo thang & nam trước để giảm read; nếu collection không có index/trường thang/nam thì fallback
+    let dieuChinhSnap;
+    try {
+        const qDc = query(
+            collection(db, "TUYENDUONG-DIEUCHINH"),
+            where("nam", "==", namNum),
+            where("thang", "==", thangNum)
+        );
+        dieuChinhSnap = await getDocs(qDc);
+    } catch {
+        dieuChinhSnap = await getDocs(collection(db, "TUYENDUONG-DIEUCHINH"));
+    }
+
+    const dieuChinhMap = {};
+    dieuChinhSnap.forEach((dcSnap) => {
+        const dcData = dcSnap.data() || {};
+        dieuChinhMap[dcSnap.id] = dcData;
+        const keyByMaPhieu = dcData.maPhieu ? String(dcData.maPhieu).trim() : "";
+        if (keyByMaPhieu) {
+            dieuChinhMap[`MP___${keyByMaPhieu}`] = dcData;
         }
+    });
+
+    cacheDieuChinhTheoThang.set(keyThang, dieuChinhMap);
+    return dieuChinhMap;
+}
+
+async function layChuyenTongHopTheoThang(thangNum, namNum, batBuocTaiLai = false) {
+    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+    if (!batBuocTaiLai && cacheChuyenTheoThang.has(keyThang)) {
+        return cacheChuyenTheoThang.get(keyThang);
     }
 
     const db = window.db;
@@ -210,20 +243,10 @@ async function layDuLieuTuyenDuongThang(thangNum, namNum) {
         where("thang", "==", thangNum)
     );
 
-    const [querySnapshot, dieuChinhSnapshot] = await Promise.all([
+    const [querySnapshot, dieuChinhMap] = await Promise.all([
         getDocs(q),
-        getDocs(collection(db, "TUYENDUONG-DIEUCHINH"))
+        layDieuChinhTheoThang(thangNum, namNum, batBuocTaiLai)
     ]);
-
-    const dieuChinhMap = {};
-    dieuChinhSnapshot.forEach((dcSnap) => {
-        const dcData = dcSnap.data() || {};
-        dieuChinhMap[dcSnap.id] = dcData;
-        const keyByMaPhieu = dcData.maPhieu ? String(dcData.maPhieu).trim() : "";
-        if (keyByMaPhieu) {
-            dieuChinhMap[`MP___${keyByMaPhieu}`] = dcData;
-        }
-    });
 
     const listData = [];
     querySnapshot.forEach((docSnap) => {
@@ -253,7 +276,9 @@ async function layDuLieuTuyenDuongThang(thangNum, namNum) {
         });
     });
 
-    return listData;
+    const trips = tongHopChuyenVaKmDiVe(listData);
+    cacheChuyenTheoThang.set(keyThang, trips);
+    return trips;
 }
 
 export function tongHopChuyenVaKmDiVe(rawList = []) {
@@ -723,9 +748,9 @@ function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
                 : `TX: <strong>${trip.taiXe || "---"}</strong> (${dinhDangTienVnd(ketQua.phiTaiXe)}) • GN: <strong>${trip.giaoNhan || "---"}</strong> (${dinhDangTienVnd(ketQua.phiGiaoNhan)})`);
 
         return `
-            <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:4px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <div style="font-size:12px; font-weight:700; color:#0f172a;">
+            <div class="the-phi-tinh-item">
+                <div class="the-phi-tinh-hang-tren">
+                    <div>
                         #${idx + 1} • ${dinhDangNgayDdMmYyyy(trip.ngay)} • <span style="color:#0284c7;">${trip.phuongTien}</span> (Chuyến ${trip.soChuyen}) ${trangThaiTinh}
                     </div>
                     <div style="font-size:12.5px; font-weight:700; color:#7c3aed;">
@@ -737,7 +762,7 @@ function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
                     📍 <strong>Tuyến/Điểm đến:</strong> ${trip.tuyenGiao}
                 </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:11px; color:#475569; background:#f8fafc; padding:4px 7px; border-radius:5px;">
+                <div class="the-phi-tinh-chi-tiet" style="background:#f8fafc; padding:4px 7px; border-radius:5px;">
                     <span>🛣️ Km đi về: <strong>${ketQua.kmDiVe.toLocaleString("vi-VN")} km</strong> (Đi ${trip.kmDi} + Về ${trip.kmVe}) • ⚖️ Tải: <strong>${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg</strong></span>
                     <span>${chiTietVaiTro}</span>
                 </div>
@@ -755,24 +780,24 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv
 
     const thangVal = (document.getElementById("thangXemPhiTinh")?.value || "").trim();
     const vaiTro = layVaiTroChon();
-    const nvVal = (layElementBoLocNhanVien()?.value || "").trim();
-    const keyNv = chuanHoaSoSanhTen(nvVal);
 
     if (!thangVal || !/^\d{4}-\d{2}$/.test(thangVal)) {
         dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Vui lòng chọn tháng năm để xem phí tỉnh.</div>`;
         return;
     }
 
-    dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
-
     const [namStr, thangStr] = thangVal.split("-");
     const namNum = parseInt(namStr, 10);
     const thangNum = parseInt(thangStr, 10);
+    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+
+    if (batBuocTaiLai || !cacheChuyenTheoThang.has(keyThang)) {
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
+    }
 
     try {
         await taiNguongNoiOPhuongTien(batBuocTaiLai);
-        const rawList = await layDuLieuTuyenDuongThang(thangNum, namNum);
-        const allTrips = tongHopChuyenVaKmDiVe(rawList);
+        const allTrips = await layChuyenTongHopTheoThang(thangNum, namNum, batBuocTaiLai);
 
         const nvEl = layElementBoLocNhanVien();
         if (capNhatListNv || (nvEl && nvEl.tagName === "SELECT" && nvEl.options.length <= 1)) {
@@ -848,7 +873,7 @@ function ganSuKienGiaoDienPhiTinh() {
 
     if (thangPt) {
         thangPt.addEventListener("change", () => {
-            xemLaiDanhSachPhiTinh(true, true);
+            xemLaiDanhSachPhiTinh(false, true);
         });
     }
 
