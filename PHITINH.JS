@@ -156,6 +156,43 @@ function capNhatTuyChonNhanVien(allTrips = [], vaiTro = "tai-xe") {
     }
 }
 
+function layDuLieuTuCacheVanChuyen(thangNum, namNum) {
+    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+    const thang2So = String(thangNum).padStart(2, "0");
+
+    // 1. Ưu tiên hàm helper hoặc Map cache theo tháng từ tab VẬN CHUYỂN nếu có
+    if (typeof window.layCacheVanChuyenThang === "function") {
+        const res = window.layCacheVanChuyenThang(thangNum, namNum);
+        if (Array.isArray(res) && res.length > 0) return res;
+    }
+    if (window.cacheVanChuyenThang instanceof Map && window.cacheVanChuyenThang.has(keyThang)) {
+        const res = window.cacheVanChuyenThang.get(keyThang);
+        if (Array.isArray(res) && res.length > 0) return res;
+    }
+
+    // 2. Lấy từ window._cachedVanChuyenData đã tải ở tab VẬN CHUYỂN
+    if (Array.isArray(window._cachedVanChuyenData) && window._cachedVanChuyenData.length > 0) {
+        const khopThang = window._cachedVanChuyenData.filter((d) => {
+            if (!d) return false;
+            const t = Number(d.thang);
+            const n = Number(d.nam);
+            if (t && n) return t === thangNum && n === namNum;
+            const ngayStr = String(
+                d._ngayGom || d.batDauGiaoHang || d.ketThucGiaoHang || d.ngayxuatKho || d.ngayXuLy || d.ngayThangNam || ""
+            );
+            return (
+                ngayStr.includes(`/${thang2So}/${namNum}`) ||
+                ngayStr.startsWith(`${namNum}-${thang2So}`)
+            );
+        });
+        if (khopThang.length > 0) {
+            return khopThang;
+        }
+    }
+
+    return null;
+}
+
 export async function taiNguongNoiOPhuongTien(batBuocTaiLai = false) {
     const hetHan = Date.now() - thoiDiemTaiNoiO > TTL_NOI_O_MS;
     if (daTaiNoiO && !batBuocTaiLai && !hetHan) {
@@ -229,6 +266,15 @@ async function layDieuChinhTheoThang(thangNum, namNum, batBuocTaiLai = false) {
 
 async function layChuyenTongHopTheoThang(thangNum, namNum, batBuocTaiLai = false) {
     const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+
+    // Ưu tiên lấy dữ liệu đã tải từ tab VẬN CHUYỂN trong cache (trừ khi ép tải lại thủ công)
+    const rawCacheVc = !batBuocTaiLai ? layDuLieuTuCacheVanChuyen(thangNum, namNum) : null;
+    if (Array.isArray(rawCacheVc) && rawCacheVc.length > 0) {
+        const tripsTuCacheVc = tongHopChuyenVaKmDiVe(rawCacheVc);
+        cacheChuyenTheoThang.set(keyThang, tripsTuCacheVc);
+        return tripsTuCacheVc;
+    }
+
     if (!batBuocTaiLai && cacheChuyenTheoThang.has(keyThang)) {
         return cacheChuyenTheoThang.get(keyThang);
     }
@@ -770,7 +816,7 @@ function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
     }).join("");
 }
 
-export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = true, capNhatListNv = true) {
+export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv = true) {
     const dsEl = document.getElementById("danhSachXemPhiTinh");
     const tongEl = document.getElementById("tongTienXemPhiTinh");
     const txEl = document.getElementById("tongPhiTinhTaiXe");
@@ -788,8 +834,14 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = true, capNhatListNv 
     const [namStr, thangStr] = thangVal.split("-");
     const namNum = parseInt(namStr, 10);
     const thangNum = parseInt(thangStr, 10);
+    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
+    const coCacheSan = !batBuocTaiLai && (
+        Boolean(layDuLieuTuCacheVanChuyen(thangNum, namNum)) || cacheChuyenTheoThang.has(keyThang)
+    );
 
-    dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
+    if (!coCacheSan) {
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
+    }
 
     try {
         await taiNguongNoiOPhuongTien(batBuocTaiLai);
