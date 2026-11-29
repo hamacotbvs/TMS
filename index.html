@@ -107,9 +107,10 @@
         }
         .bo-loc-phi-tinh-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: auto repeat(2, minmax(0, 1fr));
             gap: 8px;
             margin-bottom: 10px;
+            align-items: end;
         }
         .bo-loc-phi-tinh-item {
             display: flex;
@@ -122,7 +123,6 @@
             font-weight: 700;
             color: #475569;
         }
-        .bo-loc-phi-tinh-item input,
         .bo-loc-phi-tinh-item select {
             width: 100%;
             min-width: 0;
@@ -611,8 +611,12 @@
                     <span id="tongTienXemNhienLieu" style="font-size: 12px; font-weight: 700; color: #16a34a;">0 đ</span>
                 </h3>
 
-                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
-                    <input type="month" id="thangXemNhienLieu" onchange="dongBoThangVanChuyen(this.value)" style="padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;" />
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemNhienLieu" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemNhienLieu" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
                     <select id="filterXeXemNhienLieu" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
                         <option value="">-- Tất cả xe --</option>
                         <option value="65C-06126">65C-06126</option>
@@ -638,8 +642,12 @@
                     <span id="tongTienXemEpass" style="font-size: 12px; font-weight: 700; color: #0284c7;">0 đ</span>
                 </h3>
 
-                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
-                    <input type="month" id="thangXemEpass" onchange="dongBoThangVanChuyen(this.value)" style="padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;" />
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemEpass" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemEpass" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
                     <select id="filterXeXemEpass" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
                         <option value="">-- Tất cả xe --</option>
                         <option value="65C-06126">65C-06126</option>
@@ -665,8 +673,12 @@
                     <span id="tongTienXemBcp" style="font-size: 12px; font-weight: 700; color: #0f766e;">0 đ</span>
                 </h3>
 
-                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
-                    <input type="month" id="thangXemBcp" onchange="dongBoThangVanChuyen(this.value)" style="padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;" />
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemBcp" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemBcp" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
                     <select id="filterXeXemBcp" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
                         <option value="">-- Tất cả xe --</option>
                         <option value="65C-06126">65C-06126</option>
@@ -702,8 +714,12 @@
 
                 <div class="bo-loc-phi-tinh-grid">
                     <div class="bo-loc-phi-tinh-item">
-                        <label for="thangXemPhiTinh">Tháng năm</label>
-                        <input type="month" id="thangXemPhiTinh" onchange="dongBoThangVanChuyen(this.value)" />
+                        <label>Tháng năm</label>
+                        <div class="hop-chon-thang-vc">
+                            <span style="font-size: 12px;">📅</span>
+                            <span id="labelThangXemPhiTinh" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                            <input type="month" id="thangXemPhiTinh" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                        </div>
                     </div>
 
                     <div class="bo-loc-phi-tinh-item">
@@ -832,18 +848,28 @@
         };
 
         window.dongBoThangVanChuyen = function(thangVal) {
-            const ids = ['thangVanChuyen', 'thangXemNhienLieu', 'thangXemEpass', 'thangXemBcp', 'thangXemPhiTinh'];
-            ids.forEach((id) => {
-                const el = document.getElementById(id);
+            const pairs = [
+                { input: 'thangVanChuyen', label: 'labelThangNamVC' },
+                { input: 'thangXemNhienLieu', label: 'labelThangXemNhienLieu' },
+                { input: 'thangXemEpass', label: 'labelThangXemEpass' },
+                { input: 'thangXemBcp', label: 'labelThangXemBcp' },
+                { input: 'thangXemPhiTinh', label: 'labelThangXemPhiTinh' }
+            ];
+            const textThang = /^\d{4}-\d{2}$/.test(thangVal)
+                ? `${thangVal.split('-')[1]}/${thangVal.split('-')[0]}`
+                : '';
+
+            pairs.forEach(({ input, label }) => {
+                const el = document.getElementById(input);
                 if (el && el.value !== thangVal) {
                     el.value = thangVal;
                 }
+                const lbl = document.getElementById(label);
+                if (lbl && textThang) {
+                    lbl.textContent = textThang;
+                }
             });
-            const lbl = document.getElementById('labelThangNamVC');
-            if (lbl && /^\d{4}-\d{2}$/.test(thangVal)) {
-                const [y, m] = thangVal.split('-');
-                lbl.textContent = `${m}/${y}`;
-            }
+
             if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
                 window.xemLaiDanhSachNhienLieu();
             }
