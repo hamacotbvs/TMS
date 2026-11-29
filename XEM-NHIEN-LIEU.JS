@@ -83,7 +83,13 @@ function khoiTaoMacDinhXemNhienLieu() {
         const el = document.getElementById(id);
         if (el && !el.value) el.value = thangMacDinh;
     });
-    window.xemLaiDanhSachNhienLieu();
+    if (typeof window.dongBoThangVanChuyen === "function") {
+        window.dongBoThangVanChuyen(thangMacDinh);
+    }
+    const container = document.getElementById("danhSachXemNhienLieu");
+    if (container && cacheDanhSachNhienLieu.size === 0) {
+        container.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Bấm <b>Tải</b> để xem lịch sử nhiên liệu.</div>`;
+    }
 }
 
 window.capNhatThanhTienSuaNhienLieu = function (docId) {
