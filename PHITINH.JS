@@ -655,11 +655,11 @@ export function inPdfBangKePhiTinh() {
                 <thead>
                     <tr>
                         <th class="col-stt">STT</th>
-                        <th class="col-ngay">Ngày giao hàng</th>
+                        <th class="col-ngay">Ngày giao</th>
                         <th class="col-chungtu">Số chứng từ</th>
                         <th class="col-xe">Số xe</th>
                         <th class="col-tuyen">Tuyến giao/Điểm đến</th>
-                        <th class="col-phi">Chi phí theo xe<br>(VNĐ)</th>
+                        <th class="col-phi">Chi phí<br>theo xe<br>(VNĐ)</th>
                         <th class="col-ghichu">Ghi chú</th>
                     </tr>
                 </thead>
