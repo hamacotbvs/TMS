@@ -25,13 +25,17 @@ function khoiTaoMacDinhBcp() {
         const el = document.getElementById(id);
         if (el && !el.value) el.value = thangMacDinh;
     });
+    if (typeof window.dongBoThangVanChuyen === "function") {
+        window.dongBoThangVanChuyen(thangMacDinh);
+    }
 
     renderDanhSachDiaDiemBcp();
-    taiDanhSachDiaDiemTuFirebase();
-    window.taiDanhSachChuyenBcp();
     window.dinhDangSoTienBcp();
-    window.goiYTienBcpGanNhat();
-    window.xemLaiDanhSachBcp();
+
+    const container = document.getElementById("danhSachXemBcp");
+    if (container && cacheDanhSachBcp.size === 0) {
+        container.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Bấm <b>Tải</b> để xem lịch sử Bến - Cầu - Phà.</div>`;
+    }
 }
 
 function escapeHtml(str) {
@@ -199,24 +203,6 @@ function renderDanhSachDiaDiemBcp(giaTriDangChon = "") {
         selectDiaDiem.value = currentVal;
     }
     window.xuLyChonDiaDiemBcp();
-}
-
-async function taiDanhSachDiaDiemTuFirebase() {
-    const database = window.db || db;
-    if (!database) return;
-    try {
-        const snap = await getDocs(query(collection(database, COLLECTION_BENCAUPHA), limit(100)));
-        snap.forEach((docSnap) => {
-            const d = docSnap.data() || {};
-            const diaDiem = String(d.diaDiem || d.benCauPha || "").trim();
-            if (diaDiem) {
-                danhSachDiaDiem.add(diaDiem);
-            }
-        });
-        renderDanhSachDiaDiemBcp();
-    } catch (err) {
-        console.warn("Không tải được danh sách BENCAUPHA:", err);
-    }
 }
 
 window.xuLyChonDiaDiemBcp = function () {
@@ -599,6 +585,10 @@ window.xemLaiDanhSachBcp = async function () {
             const chuyenText = chuyenVal ? `Chuyến ${chuyenVal}` : (d.tenChuyen || "Chuyến lẻ");
             const diaDiemText = String(d.diaDiem || d.benCauPha || "").trim();
 
+            if (diaDiemText) {
+                danhSachDiaDiem.add(diaDiemText);
+            }
+
             nextCache.set(docSnap.id, {
                 id: docSnap.id,
                 ngayIso,
@@ -612,6 +602,7 @@ window.xemLaiDanhSachBcp = async function () {
             });
         });
 
+        renderDanhSachDiaDiemBcp();
         cacheDanhSachBcp = nextCache;
         if (docIdDangSuaBcp && !cacheDanhSachBcp.has(docIdDangSuaBcp)) {
             docIdDangSuaBcp = "";
