@@ -544,6 +544,9 @@ export function inPdfBangKePhiTinh() {
                     line-height: 1.35;
                     text-transform: uppercase;
                 }
+                .company-sub {
+                    text-align: center;
+                }
                 .title {
                     text-align: center;
                     font-weight: 700;
@@ -575,7 +578,7 @@ export function inPdfBangKePhiTinh() {
                 }
                 th, td {
                     border: 1px solid #000;
-                    padding: 4px 6px;
+                    padding: 4px 5px;
                     font-size: 11.5px;
                     line-height: 1.25;
                     word-wrap: break-word;
@@ -588,13 +591,13 @@ export function inPdfBangKePhiTinh() {
                     text-align: center;
                     vertical-align: middle;
                 }
-                .col-stt { width: 6%; text-align: center; }
-                .col-ngay { width: 12%; text-align: center; }
-                .col-chungtu { width: 15%; text-align: left; }
-                .col-xe { width: 12%; text-align: center; }
-                .col-tuyen { width: 22%; text-align: left; }
-                .col-phi { width: 14%; text-align: right; }
-                .col-ghichu { width: 19%; text-align: left; }
+                .col-stt { width: 5%; text-align: center; }
+                .col-ngay { width: 11%; text-align: center; }
+                .col-chungtu { width: 29%; text-align: left; }
+                .col-xe { width: 10%; text-align: center; }
+                .col-tuyen { width: 18%; text-align: left; }
+                .col-phi { width: 12%; text-align: right; }
+                .col-ghichu { width: 15%; text-align: left; }
                 .tong-cong-row td {
                     font-weight: 700;
                     background-color: #ffffff;
@@ -625,6 +628,14 @@ export function inPdfBangKePhiTinh() {
                 .sign-cols > div {
                     width: 33.33%;
                 }
+                .sign-center {
+                    display: flex;
+                    justify-content: center;
+                    text-align: center;
+                    font-weight: 700;
+                    font-size: 12px;
+                    margin-top: 2px;
+                }
                 @media print {
                     .no-print { display: none !important; }
                 }
@@ -637,8 +648,8 @@ export function inPdfBangKePhiTinh() {
             </div>
 
             <div class="company">
-                CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
-                PHÒNG KINH DOANH SƠN
+                <div>CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG</div>
+                <div class="company-sub">PHÒNG KINH DOANH SƠN</div>
             </div>
 
             <div class="title">BẢNG KÊ CHI PHÍ GIAO HÀNG THEO XE</div>
@@ -657,7 +668,7 @@ export function inPdfBangKePhiTinh() {
                         <th class="col-chungtu">Số chứng từ</th>
                         <th class="col-xe">Số xe</th>
                         <th class="col-tuyen">Tuyến giao/Điểm đến</th>
-                        <th class="col-phi">Chi phí theo xe (VNĐ)</th>
+                        <th class="col-phi">Chi phí theo xe<br>(VNĐ)</th>
                         <th class="col-ghichu">Ghi chú</th>
                     </tr>
                 </thead>
@@ -673,12 +684,8 @@ export function inPdfBangKePhiTinh() {
             </table>
 
             <div class="footer-sign">
-                <div class="sign-date">Cần Thơ, ngày ${ngayCuoiThangStr.split("/")[0]} tháng ${thang2So} năm ${namNum}</div>
-                <div class="sign-cols">
-                    <div>Trưởng đơn vị</div>
-                    <div>Người kiểm tra</div>
-                    <div>Người lập bảng</div>
-                </div>
+                <div class="sign-date">Cần Thơ, ngày 30 tháng 11 năm 2026</div>
+                <div class="sign-center">Người lập bảng</div>
             </div>
 
             <script>
