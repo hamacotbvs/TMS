@@ -28,15 +28,15 @@ function luuCauHinhGiaoDien(cfg) {
     }
 }
 
-function timMucHomeTrenMenu() {
-    const homeItem = document.querySelector('.MENU-DUOI .MENU-item[data-tab="home"]');
-    if (homeItem) return homeItem;
+function timMucVanChuyenTrenMenu() {
+    const vcItem = document.querySelector('.MENU-DUOI .MENU-item[data-tab="van-chuyen"]');
+    if (vcItem) return vcItem;
 
     const candidates = Array.from(document.querySelectorAll(".MENU-DUOI .MENU-item, nav a, nav button, nav div"));
     for (const el of candidates) {
         if (!el || el.id === "hamacoThemeFab" || el.id === "hamacoThemePanel") continue;
         const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toUpperCase();
-        if (txt === "HOME") return el;
+        if (txt.includes("VẬN CHUYỂN") || txt.includes("VAN CHUYEN")) return el;
     }
     return null;
 }
@@ -100,32 +100,35 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
     styleTag.textContent = `
         ${customRules}
 
+        .MENU-DUOI .MENU-item[data-tab="van-chuyen"] {
+            position: relative !important;
+        }
+
         #hamacoThemeFab {
-            position: static !important;
-            top: auto !important;
-            right: auto !important;
+            position: absolute !important;
+            top: -3px !important;
+            right: 8px !important;
             bottom: auto !important;
             left: auto !important;
             transform: none !important;
-            width: 20px !important;
-            height: 20px !important;
-            min-width: 20px !important;
-            min-height: 20px !important;
+            width: 17px !important;
+            height: 17px !important;
+            min-width: 17px !important;
+            min-height: 17px !important;
             padding: 0 !important;
-            margin: 2px 0 0 0 !important;
-            background: transparent !important;
-            border: none !important;
+            margin: 0 !important;
+            background: rgba(255, 255, 255, 0.92) !important;
+            border: 1px solid #cbd5e1 !important;
             border-radius: 50% !important;
-            font-size: 11px !important;
+            font-size: 9.5px !important;
             line-height: 1 !important;
-            box-shadow: none !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18) !important;
             cursor: pointer !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            flex: 0 0 auto !important;
-            opacity: 0.85;
-            z-index: 2 !important;
+            opacity: 0.92;
+            z-index: 20 !important;
         }
         #hamacoThemeFab:hover {
             opacity: 1;
@@ -133,18 +136,18 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
         }
         #hamacoThemeFab.hamaco-fab-floating {
             position: fixed !important;
-            left: 10px !important;
+            right: 12px !important;
             bottom: 64px !important;
-            width: 24px !important;
-            height: 24px !important;
-            background: rgba(255, 255, 255, 0.9) !important;
-            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2) !important;
+            top: auto !important;
+            left: auto !important;
+            width: 22px !important;
+            height: 22px !important;
             z-index: 99998 !important;
         }
 
         #hamacoThemePanel {
             position: fixed;
-            left: 12px;
+            right: 12px;
             bottom: 72px;
             z-index: 99999;
             width: 274px;
@@ -207,18 +210,19 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
     document.body.classList.toggle("hamaco-custom-theme", Boolean(c.enabled));
 }
 
-function datNutVaoMenuHome(fab, panel) {
-    const homeEl = timMucHomeTrenMenu();
-    if (homeEl) {
+function datNutTrenMenuVanChuyen(fab, panel) {
+    const vcEl = timMucVanChuyenTrenMenu();
+    if (vcEl) {
         fab.classList.remove("hamaco-fab-floating");
-        if (fab.parentElement !== homeEl) {
-            homeEl.appendChild(fab);
+        if (fab.parentElement !== vcEl) {
+            vcEl.appendChild(fab);
         }
 
         const menuNav = document.querySelector(".MENU-DUOI");
         const navHeight = menuNav ? menuNav.getBoundingClientRect().height : 56;
         if (panel) {
-            panel.style.left = "12px";
+            panel.style.left = "auto";
+            panel.style.right = "12px";
             panel.style.bottom = `${Math.round(navHeight + 12)}px`;
         }
     } else {
@@ -227,7 +231,8 @@ function datNutVaoMenuHome(fab, panel) {
             document.body.appendChild(fab);
         }
         if (panel) {
-            panel.style.left = "12px";
+            panel.style.left = "auto";
+            panel.style.right = "12px";
             panel.style.bottom = "104px";
         }
     }
@@ -238,7 +243,7 @@ export function khoiTaoBoDoiGiaoDien() {
     apDungGiaoDien(cauHinhHienTai);
 
     if (document.getElementById("hamacoThemeFab")) {
-        datNutVaoMenuHome(
+        datNutTrenMenuVanChuyen(
             document.getElementById("hamacoThemeFab"),
             document.getElementById("hamacoThemePanel")
         );
@@ -293,10 +298,10 @@ export function khoiTaoBoDoiGiaoDien() {
 
     document.body.appendChild(panel);
     document.body.appendChild(fab);
-    datNutVaoMenuHome(fab, panel);
+    datNutTrenMenuVanChuyen(fab, panel);
 
-    setTimeout(() => datNutVaoMenuHome(fab, panel), 300);
-    window.addEventListener("resize", () => datNutVaoMenuHome(fab, panel));
+    setTimeout(() => datNutTrenMenuVanChuyen(fab, panel), 300);
+    window.addEventListener("resize", () => datNutTrenMenuVanChuyen(fab, panel));
 
     const layGiaTriTuPanel = () => ({
         enabled: true,
@@ -311,7 +316,7 @@ export function khoiTaoBoDoiGiaoDien() {
     fab.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        datNutVaoMenuHome(fab, panel);
+        datNutTrenMenuVanChuyen(fab, panel);
         panel.classList.toggle("open");
     });
 
