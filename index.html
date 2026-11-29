@@ -166,10 +166,7 @@
             justify-content: center;
             flex: 0 0 auto;
         }
-        .tieu-de-phi-tinh-hang {
-            font-size: 14px;
-            color: #7c3aed;
-            font-weight: 700;
+        .hang-tong-phi-tinh {
             border-bottom: 2px solid #e2e8f0;
             padding-bottom: 8px;
             margin-bottom: 10px;
@@ -765,14 +762,15 @@
 
             <!-- TAB CON 5: PHÍ TỈNH (TÀI XẾ & GIAO NHẬN) -->
             <div id="panelXemPhiTinh" class="KHUNG-CON-TRONG-TAB" style="display: none;">
-                <h3 class="tieu-de-phi-tinh-hang">
-                    <span>TÀI XẾ, GIAO NHẬN</span>
+                <div class="hang-tong-phi-tinh">
                     <div class="tong-vai-tro-phi-tinh-nhom">
-                        <span style="color: #5b21b6;">TX: <span id="tongPhiTinhTaiXe">0 đ</span></span>
-                        <span style="color: #0e7490;">GN: <span id="tongPhiTinhGiaoNhan">0 đ</span></span>
-                        <span id="tongTienXemPhiTinh" style="font-size: 12.5px; color: #7c3aed;">0 đ</span>
+                        <span style="color: #5b21b6;">Tài xế: <span id="tongPhiTinhTaiXe">0 đ</span></span>
+                        <span style="color: #0e7490;">Giao nhận: <span id="tongPhiTinhGiaoNhan">0 đ</span></span>
                     </div>
-                </h3>
+                    <span style="color: #7c3aed; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
+                        <i class="fa-solid fa-coins"></i> Tổng: <span id="tongTienXemPhiTinh">0 đ</span>
+                    </span>
+                </div>
 
                 <div class="bo-loc-phi-tinh-grid">
                     <div class="bo-loc-phi-tinh-thang">
