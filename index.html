@@ -106,11 +106,13 @@
             flex-wrap: wrap;
         }
         .bo-loc-phi-tinh-grid {
-            display: grid;
-            grid-template-columns: auto repeat(2, minmax(0, 1fr));
-            gap: 8px;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: flex-end;
+            gap: 6px;
             margin-bottom: 10px;
-            align-items: end;
+            width: 100%;
         }
         .bo-loc-phi-tinh-item {
             display: flex;
@@ -118,18 +120,39 @@
             gap: 3px;
             min-width: 0;
         }
+        .bo-loc-phi-tinh-thang {
+            flex: 0 0 auto;
+        }
+        .bo-loc-phi-tinh-vaitro {
+            flex: 0 0 118px;
+        }
+        .bo-loc-phi-tinh-nhanvien {
+            flex: 1 1 0;
+        }
         .bo-loc-phi-tinh-item label {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
             color: #475569;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .bo-loc-phi-tinh-item .hop-chon-thang-vc {
+            height: 34px;
+            padding: 0 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-sizing: border-box;
         }
         .bo-loc-phi-tinh-item select {
             width: 100%;
             min-width: 0;
-            padding: 7px 8px;
+            height: 34px;
+            padding: 5px 7px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 600;
             background: #ffffff;
             color: #1e293b;
@@ -151,7 +174,17 @@
         }
         @media (max-width: 640px) {
             .bo-loc-phi-tinh-grid {
-                grid-template-columns: 1fr;
+                gap: 5px;
+            }
+            .bo-loc-phi-tinh-vaitro {
+                flex: 0 0 96px;
+            }
+            .bo-loc-phi-tinh-item .hop-chon-thang-vc {
+                padding: 0 6px;
+            }
+            .bo-loc-phi-tinh-item select {
+                padding: 5px 5px;
+                font-size: 11px;
             }
         }
     </style>
@@ -713,7 +746,7 @@
                 </h3>
 
                 <div class="bo-loc-phi-tinh-grid">
-                    <div class="bo-loc-phi-tinh-item">
+                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-thang">
                         <label>Tháng năm</label>
                         <div class="hop-chon-thang-vc">
                             <span style="font-size: 12px;">📅</span>
@@ -722,7 +755,7 @@
                         </div>
                     </div>
 
-                    <div class="bo-loc-phi-tinh-item">
+                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-vaitro">
                         <label for="filterVaiTroPhiTinh">Xem theo vai trò</label>
                         <select id="filterVaiTroPhiTinh">
                             <option value="tai-xe">Tài xế</option>
@@ -731,7 +764,7 @@
                         </select>
                     </div>
 
-                    <div class="bo-loc-phi-tinh-item">
+                    <div class="bo-loc-phi-tinh-item bo-loc-phi-tinh-nhanvien">
                         <label for="filterNhanVienXemPhiTinh">Tên nhân viên</label>
                         <select id="filterNhanVienXemPhiTinh">
                             <option value="">-- Tất cả nhân viên --</option>
