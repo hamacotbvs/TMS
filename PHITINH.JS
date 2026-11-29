@@ -3,7 +3,8 @@ import { collection, query, where, getDocs } from "https://www.gstatic.com/fireb
 const nguongNoiOTheoXe = new Map();
 let daTaiNoiO = false;
 let danhSachChuyenDaTinhHienTai = [];
-let dangMoCuaSoIn = false;
+let cuaSoInPhiTinh = null;
+let thoiGianMoInGanNhat = 0;
 
 function dinhDangTienVnd(soTien) {
     return `${(Number(soTien) || 0).toLocaleString("vi-VN")} đ`;
@@ -445,11 +446,11 @@ export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "", vaiTro = "ta
 }
 
 export function inPdfBangKePhiTinh() {
-    if (dangMoCuaSoIn) return;
-    dangMoCuaSoIn = true;
-    setTimeout(() => {
-        dangMoCuaSoIn = false;
-    }, 1000);
+    const nowMs = Date.now();
+    if (nowMs - thoiGianMoInGanNhat < 500) {
+        return;
+    }
+    thoiGianMoInGanNhat = nowMs;
 
     const thangVal = (document.getElementById("thangXemPhiTinh")?.value || "").trim();
     const vaiTro = layVaiTroChon();
@@ -503,14 +504,17 @@ export function inPdfBangKePhiTinh() {
         `;
     }).join("");
 
-    const printWindow = window.open("", "_blank", "width=920,height=1120");
-    if (!printWindow) {
+    const tenCuaSo = "HAMACO_PDF_PHI_TINH";
+    if (!cuaSoInPhiTinh || cuaSoInPhiTinh.closed) {
+        cuaSoInPhiTinh = window.open("", tenCuaSo, "width=920,height=1120");
+    }
+    if (!cuaSoInPhiTinh) {
         alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép Pop-up để in PDF!");
         return;
     }
 
-    printWindow.document.open();
-    printWindow.document.write(`
+    cuaSoInPhiTinh.document.open();
+    cuaSoInPhiTinh.document.write(`
         <!DOCTYPE html>
         <html lang="vi">
         <head>
@@ -693,15 +697,8 @@ export function inPdfBangKePhiTinh() {
         </body>
         </html>
     `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-        try {
-            printWindow.print();
-        } catch (err) {
-            console.error("Lỗi gọi in PDF:", err);
-        }
-    }, 200);
+    cuaSoInPhiTinh.document.close();
+    cuaSoInPhiTinh.focus();
 }
 
 function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
