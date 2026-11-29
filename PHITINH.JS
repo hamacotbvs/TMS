@@ -201,7 +201,6 @@ async function layDieuChinhTheoThang(thangNum, namNum, batBuocTaiLai = false) {
     const db = window.db;
     if (!db) return {};
 
-    // Thử query theo thang & nam trước để giảm read; nếu collection không có index/trường thang/nam thì fallback
     let dieuChinhSnap;
     try {
         const qDc = query(
@@ -771,7 +770,7 @@ function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
     }).join("");
 }
 
-export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv = false) {
+export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = true, capNhatListNv = true) {
     const dsEl = document.getElementById("danhSachXemPhiTinh");
     const tongEl = document.getElementById("tongTienXemPhiTinh");
     const txEl = document.getElementById("tongPhiTinhTaiXe");
@@ -782,18 +781,15 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv
     const vaiTro = layVaiTroChon();
 
     if (!thangVal || !/^\d{4}-\d{2}$/.test(thangVal)) {
-        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Vui lòng chọn tháng năm để xem phí tỉnh.</div>`;
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Vui lòng chọn tháng năm rồi bấm Tải.</div>`;
         return;
     }
 
     const [namStr, thangStr] = thangVal.split("-");
     const namNum = parseInt(namStr, 10);
     const thangNum = parseInt(thangStr, 10);
-    const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
 
-    if (batBuocTaiLai || !cacheChuyenTheoThang.has(keyThang)) {
-        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
-    }
+    dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải và tính phí tỉnh...</div>`;
 
     try {
         await taiNguongNoiOPhuongTien(batBuocTaiLai);
@@ -851,10 +847,9 @@ function ganSuKienGiaoDienPhiTinh() {
 
     const thangVc = document.getElementById("thangVanChuyen");
     const thangPt = document.getElementById("thangXemPhiTinh");
-    const vaiTroPt = document.getElementById("filterVaiTroPhiTinh");
-    const nvPt = layElementBoLocNhanVien();
     const btnTai = document.getElementById("btnTaiPhiTinh");
     const btnIn = document.getElementById("btnInPdfPhiTinh");
+    const dsEl = document.getElementById("danhSachXemPhiTinh");
 
     if (thangPt && !thangPt.value) {
         if (thangVc && thangVc.value) {
@@ -871,25 +866,6 @@ function ganSuKienGiaoDienPhiTinh() {
         });
     }
 
-    if (thangPt) {
-        thangPt.addEventListener("change", () => {
-            xemLaiDanhSachPhiTinh(false, true);
-        });
-    }
-
-    if (vaiTroPt) {
-        vaiTroPt.addEventListener("change", () => {
-            xemLaiDanhSachPhiTinh(false, true);
-        });
-    }
-
-    if (nvPt) {
-        const evt = nvPt.tagName === "SELECT" ? "change" : "input";
-        nvPt.addEventListener(evt, () => {
-            xemLaiDanhSachPhiTinh(false, false);
-        });
-    }
-
     if (btnIn) {
         btnIn.addEventListener("click", (e) => {
             e.preventDefault();
@@ -898,8 +874,8 @@ function ganSuKienGiaoDienPhiTinh() {
         });
     }
 
-    if (thangPt && thangPt.value) {
-        xemLaiDanhSachPhiTinh(false, true);
+    if (dsEl) {
+        dsEl.innerHTML = `<div style="text-align:center; color:#64748b; font-size:12px; padding:14px;">Bấm <b>Tải</b> để xem dữ liệu phí tỉnh.</div>`;
     }
 }
 
