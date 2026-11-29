@@ -92,31 +92,43 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
         }
 
         #hamacoThemeFab {
-            background: var(--hamaco-accent, #0082C8);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            border-radius: 999px;
-            padding: 4px 9px;
-            font-size: 10.5px;
-            font-weight: 700;
-            font-family: "Roboto", Arial, sans-serif;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            white-space: nowrap;
-            line-height: 1.15;
-            z-index: 99998;
-        }
-        #hamacoThemeFab.hamaco-fab-in-home {
-            margin-left: 6px;
-            flex: 0 0 auto;
+            position: static !important;
+            top: auto !important;
+            right: auto !important;
+            bottom: auto !important;
+            left: auto !important;
+            transform: none !important;
+            width: auto !important;
+            height: auto !important;
+            min-width: 0 !important;
+            min-height: 0 !important;
+            margin: 4px 0 0 0 !important;
+            padding: 2px 7px !important;
+            background: var(--hamaco-accent, #0082C8) !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 999px !important;
+            font-size: 9.5px !important;
+            font-weight: 700 !important;
+            font-family: "Roboto", Arial, sans-serif !important;
+            box-shadow: none !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 3px !important;
+            white-space: nowrap !important;
+            line-height: 1.2 !important;
+            z-index: 2 !important;
         }
         #hamacoThemeFab.hamaco-fab-floating {
-            position: fixed;
-            left: 12px;
-            bottom: 66px;
+            position: fixed !important;
+            left: 10px !important;
+            bottom: 64px !important;
+            padding: 5px 10px !important;
+            font-size: 10.5px !important;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22) !important;
+            z-index: 99998 !important;
         }
         #hamacoThemeFab:hover {
             filter: brightness(0.95);
@@ -125,7 +137,7 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
         #hamacoThemePanel {
             position: fixed;
             left: 12px;
-            bottom: 72px;
+            bottom: 74px;
             z-index: 99999;
             width: 278px;
             background: #ffffff;
@@ -189,25 +201,26 @@ export function apDungGiaoDien(cfg = layCauHinhGiaoDien()) {
 
 function datNutVaoMenuHome(fab, panel) {
     const homeEl = timMucHomeTrenMenu();
-    if (homeEl && homeEl.parentElement) {
+    if (homeEl) {
         fab.classList.remove("hamaco-fab-floating");
-        fab.classList.add("hamaco-fab-in-home");
-        homeEl.insertAdjacentElement("afterend", fab);
+        if (fab.parentElement !== homeEl) {
+            homeEl.appendChild(fab);
+        }
 
-        const rect = fab.getBoundingClientRect();
+        const menuNav = document.querySelector(".MENU-DUOI");
+        const navHeight = menuNav ? menuNav.getBoundingClientRect().height : 56;
         if (panel) {
-            panel.style.left = `${Math.max(12, Math.min(window.innerWidth - 294, rect.left))}px`;
-            panel.style.bottom = `${Math.max(64, window.innerHeight - rect.top + 8)}px`;
+            panel.style.left = "12px";
+            panel.style.bottom = `${Math.round(navHeight + 12)}px`;
         }
     } else {
-        fab.classList.remove("hamaco-fab-in-home");
         fab.classList.add("hamaco-fab-floating");
         if (fab.parentElement !== document.body) {
             document.body.appendChild(fab);
         }
         if (panel) {
             panel.style.left = "12px";
-            panel.style.bottom = "112px";
+            panel.style.bottom = "108px";
         }
     }
 }
@@ -290,6 +303,7 @@ export function khoiTaoBoDoiGiaoDien() {
     });
 
     fab.addEventListener("click", (e) => {
+        e.preventDefault();
         e.stopPropagation();
         datNutVaoMenuHome(fab, panel);
         panel.classList.toggle("open");
