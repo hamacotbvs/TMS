@@ -3,6 +3,7 @@ import { collection, query, where, getDocs } from "https://www.gstatic.com/fireb
 const nguongNoiOTheoXe = new Map();
 let daTaiNoiO = false;
 let danhSachChuyenDaTinhHienTai = [];
+let dangMoCuaSoIn = false;
 
 function dinhDangTienVnd(soTien) {
     return `${(Number(soTien) || 0).toLocaleString("vi-VN")} đ`;
@@ -444,6 +445,12 @@ export function tinhPhiTinhChuyen(chuyen = {}, tenNhanVienLoc = "", vaiTro = "ta
 }
 
 export function inPdfBangKePhiTinh() {
+    if (dangMoCuaSoIn) return;
+    dangMoCuaSoIn = true;
+    setTimeout(() => {
+        dangMoCuaSoIn = false;
+    }, 1000);
+
     const thangVal = (document.getElementById("thangXemPhiTinh")?.value || "").trim();
     const vaiTro = layVaiTroChon();
     const nvLocRaw = (layElementBoLocNhanVien()?.value || "").trim();
@@ -457,7 +464,6 @@ export function inPdfBangKePhiTinh() {
     const namNum = parseInt(namStr, 10);
     const thangNum = parseInt(thangStr, 10);
     const thang2So = String(thangNum).padStart(2, "0");
-    const ngayCuoiThangStr = layNgayCuoiThangDdMmYyyy(namNum, thangNum);
 
     const rows = danhSachChuyenDaTinhHienTai.filter((item) => (Number(item?.ketQua?.phiApDung) || 0) > 0);
     const tenNhanVienHienThi = nvLocRaw || "Tất cả nhân viên";
@@ -477,8 +483,6 @@ export function inPdfBangKePhiTinh() {
     }
 
     const tongChiPhi = rows.reduce((sum, item) => sum + (Number(item.ketQua.phiApDung) || 0), 0);
-    const soDongTrongToiThieu = 11;
-    const soDongCanThem = Math.max(0, soDongTrongToiThieu - rows.length);
 
     const rowsHtml = rows.map((item, idx) => {
         const { trip, ketQua } = item;
@@ -498,18 +502,6 @@ export function inPdfBangKePhiTinh() {
             </tr>
         `;
     }).join("");
-
-    const emptyRowsHtml = Array.from({ length: soDongCanThem }).map(() => `
-        <tr>
-            <td>&nbsp;</td>
-            <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
-        </tr>
-    `).join("");
 
     const printWindow = window.open("", "_blank", "width=920,height=1120");
     if (!printWindow) {
@@ -619,6 +611,8 @@ export function inPdfBangKePhiTinh() {
                 .footer-sign {
                     margin-top: 14px;
                     width: 100%;
+                    page-break-inside: avoid;
+                    break-inside: avoid;
                 }
                 .sign-date {
                     text-align: right;
@@ -674,7 +668,6 @@ export function inPdfBangKePhiTinh() {
                 </thead>
                 <tbody>
                     ${rowsHtml}
-                    ${emptyRowsHtml}
                     <tr class="tong-cong-row">
                         <td colspan="5" class="tong-cong-label">TỔNG CỘNG</td>
                         <td class="tong-cong-val">${dinhDangSoNguyenVN(tongChiPhi)}</td>
@@ -693,28 +686,22 @@ export function inPdfBangKePhiTinh() {
             </div>
 
             <script>
-                (function() {
-                    let daGoiIn = false;
-                    function triggerPrintOnce() {
-                        if (daGoiIn) return;
-                        daGoiIn = true;
-                        setTimeout(function() {
-                            window.print();
-                        }, 200);
-                    }
-                    const btn = document.getElementById("btnPrintNow");
-                    if (btn) {
-                        btn.addEventListener("click", function() {
-                            window.print();
-                        });
-                    }
-                    window.addEventListener("load", triggerPrintOnce, { once: true });
-                })();
+                document.getElementById("btnPrintNow")?.addEventListener("click", function() {
+                    window.print();
+                });
             </script>
         </body>
         </html>
     `);
     printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+        try {
+            printWindow.print();
+        } catch (err) {
+            console.error("Lỗi gọi in PDF:", err);
+        }
+    }, 200);
 }
 
 function renderChiTietPhiTinh(items = [], vaiTro = "tai-xe") {
@@ -877,8 +864,11 @@ function ganSuKienGiaoDienPhiTinh() {
         });
     }
 
-    if (btnIn) {
-        btnIn.addEventListener("click", () => {
+    if (btnIn && !btnIn.dataset.boundPrintPhiTinh) {
+        btnIn.dataset.boundPrintPhiTinh = "1";
+        btnIn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             inPdfBangKePhiTinh();
         });
     }
