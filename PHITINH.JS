@@ -118,7 +118,7 @@ function capNhatTuyChonNhanVien(allTrips = [], vaiTro = "tai-xe") {
     });
 
     const dsSapXep = Array.from(setTen.values()).sort((a, b) => a.localeCompare(b, "vi"));
-    el.innerHTML = `<option value="">-- Tất cả nhân viên --</option>` +
+    el.innerHTML = `<option value="">Tất cả nhân viên</option>` +
         dsSapXep.map((ten) => `<option value="${ten.replace(/"/g, "&quot;")}">${ten}</option>`).join("");
 
     if (giaTriHienTai && Array.from(el.options).some((opt) => opt.value === giaTriHienTai)) {
@@ -429,7 +429,7 @@ export function inPdfBangKePhiTinh() {
     const thang2So = String(thangNum).padStart(2, "0");
     const ngayCuoiThangStr = layNgayCuoiThangDdMmYyyy(namNum, thangNum);
 
-    const rows = danhSachChuyenDaTinhHienTai;
+    const rows = danhSachChuyenDaTinhHienTai.filter((item) => (Number(item?.ketQua?.phiApDung) || 0) > 0);
     const tenNhanVienHienThi = nvLocRaw || "Tất cả nhân viên";
 
     let chucDanhHienThi = "Tài xế";
@@ -499,7 +499,7 @@ export function inPdfBangKePhiTinh() {
                     size: A4 portrait;
                     margin: 14mm 12mm 14mm 12mm;
                 }
-                * {
+                *, *::before, *::after {
                     box-sizing: border-box;
                 }
                 body {
