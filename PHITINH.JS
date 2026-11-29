@@ -156,11 +156,31 @@ function capNhatTuyChonNhanVien(allTrips = [], vaiTro = "tai-xe") {
     }
 }
 
+function locDanhSachChuyenTheoVaiTroVaNhanVien(allTrips = [], vaiTro = "tai-xe", tenNhanVienLoc = "") {
+    const keyNv = chuanHoaSoSanhTen(tenNhanVienLoc);
+
+    return (allTrips || []).filter((trip) => {
+        const dsTx = trip.danhSachTaiXe || [];
+        const dsGn = trip.danhSachGiaoNhan || [];
+        const khopTx = keyNv ? dsTx.some((t) => chuanHoaSoSanhTen(t).includes(keyNv)) : true;
+        const khopGn = keyNv ? dsGn.some((g) => chuanHoaSoSanhTen(g).includes(keyNv)) : true;
+
+        if (vaiTro === "tai-xe") {
+            if (dsTx.length === 0) return false;
+            return keyNv ? khopTx : true;
+        }
+        if (vaiTro === "giao-nhan") {
+            if (dsGn.length === 0) return false;
+            return keyNv ? khopGn : true;
+        }
+        return keyNv ? (khopTx || khopGn) : true;
+    });
+}
+
 function layDuLieuTuCacheVanChuyen(thangNum, namNum) {
     const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
     const thang2So = String(thangNum).padStart(2, "0");
 
-    // 1. Ưu tiên hàm helper hoặc Map cache theo tháng từ tab VẬN CHUYỂN nếu có
     if (typeof window.layCacheVanChuyenThang === "function") {
         const res = window.layCacheVanChuyenThang(thangNum, namNum);
         if (Array.isArray(res) && res.length > 0) return res;
@@ -170,7 +190,6 @@ function layDuLieuTuCacheVanChuyen(thangNum, namNum) {
         if (Array.isArray(res) && res.length > 0) return res;
     }
 
-    // 2. Lấy từ window._cachedVanChuyenData đã tải ở tab VẬN CHUYỂN
     if (Array.isArray(window._cachedVanChuyenData) && window._cachedVanChuyenData.length > 0) {
         const khopThang = window._cachedVanChuyenData.filter((d) => {
             if (!d) return false;
@@ -267,7 +286,6 @@ async function layDieuChinhTheoThang(thangNum, namNum, batBuocTaiLai = false) {
 async function layChuyenTongHopTheoThang(thangNum, namNum, batBuocTaiLai = false) {
     const keyThang = `${namNum}-${String(thangNum).padStart(2, "0")}`;
 
-    // Ưu tiên lấy dữ liệu đã tải từ tab VẬN CHUYỂN trong cache (trừ khi ép tải lại thủ công)
     const rawCacheVc = !batBuocTaiLai ? layDuLieuTuCacheVanChuyen(thangNum, namNum) : null;
     if (Array.isArray(rawCacheVc) && rawCacheVc.length > 0) {
         const tripsTuCacheVc = tongHopChuyenVaKmDiVe(rawCacheVc);
@@ -853,25 +871,7 @@ export async function xemLaiDanhSachPhiTinh(batBuocTaiLai = false, capNhatListNv
         }
 
         const nvLocSauCapNhat = (layElementBoLocNhanVien()?.value || "").trim();
-        const keyNvSau = chuanHoaSoSanhTen(nvLocSauCapNhat);
-
-        const danhSachLoc = allTrips.filter((trip) => {
-            const khopTx = (trip.danhSachTaiXe || []).some((t) => chuanHoaSoSanhTen(t).includes(keyNvSau));
-            const khopGn = (trip.danhSachGiaoNhan || []).some((g) => chuanHoaSoSanhTen(g).includes(keyNvSau));
-
-            if (vaiTro === "tai-xe") {
-                if ((trip.danhSachTaiXe || []).length === 0) return false;
-                if (keyNvSau && !khopTx) return false;
-                return true;
-            }
-            if (vaiTro === "giao-nhan") {
-                if ((trip.danhSachGiaoNhan || []).length === 0) return false;
-                if (keyNvSau && !khopGn) return false;
-                return true;
-            }
-            if (keyNvSau && !khopTx && !khopGn) return false;
-            return true;
-        });
+        const danhSachLoc = locDanhSachChuyenTheoVaiTroVaNhanVien(allTrips, vaiTro, nvLocSauCapNhat);
 
         danhSachChuyenDaTinhHienTai = danhSachLoc.map((trip) => ({
             trip,
@@ -899,6 +899,8 @@ function ganSuKienGiaoDienPhiTinh() {
 
     const thangVc = document.getElementById("thangVanChuyen");
     const thangPt = document.getElementById("thangXemPhiTinh");
+    const vaiTroEl = document.getElementById("filterVaiTroPhiTinh");
+    const nvEl = layElementBoLocNhanVien();
     const btnTai = document.getElementById("btnTaiPhiTinh");
     const btnIn = document.getElementById("btnInPdfPhiTinh");
     const dsEl = document.getElementById("danhSachXemPhiTinh");
@@ -910,6 +912,19 @@ function ganSuKienGiaoDienPhiTinh() {
             const now = new Date();
             thangPt.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
         }
+    }
+
+    if (vaiTroEl) {
+        vaiTroEl.addEventListener("change", () => {
+            xemLaiDanhSachPhiTinh(false, true);
+        });
+    }
+
+    if (nvEl) {
+        const eventName = nvEl.tagName === "SELECT" ? "change" : "input";
+        nvEl.addEventListener(eventName, () => {
+            xemLaiDanhSachPhiTinh(false, false);
+        });
     }
 
     if (btnTai) {
