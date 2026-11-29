@@ -587,7 +587,7 @@ export function inPdfBangKePhiTinh() {
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
                     font-weight: 700;
-                    text-align: center;
+                    text-align: center !important;
                     vertical-align: middle;
                 }
                 .col-stt { width: 5%; text-align: center; }
@@ -597,6 +597,15 @@ export function inPdfBangKePhiTinh() {
                 .col-tuyen { width: 18%; text-align: left; }
                 .col-phi { width: 12%; text-align: right; }
                 .col-ghichu { width: 15%; text-align: left; }
+                th.col-stt,
+                th.col-ngay,
+                th.col-chungtu,
+                th.col-xe,
+                th.col-tuyen,
+                th.col-phi,
+                th.col-ghichu {
+                    text-align: center !important;
+                }
                 .tong-cong-row td {
                     font-weight: 700;
                     background-color: #ffffff;
