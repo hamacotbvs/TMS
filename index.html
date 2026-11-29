@@ -105,6 +105,55 @@
             color: #475569;
             flex-wrap: wrap;
         }
+        .bo-loc-phi-tinh-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .bo-loc-phi-tinh-item {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+        .bo-loc-phi-tinh-item label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+        }
+        .bo-loc-phi-tinh-item input,
+        .bo-loc-phi-tinh-item select {
+            width: 100%;
+            min-width: 0;
+            padding: 7px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #ffffff;
+            color: #1e293b;
+            box-sizing: border-box;
+        }
+        .nut-in-pdf-phi-tinh {
+            padding: 7px 11px;
+            border: none;
+            border-radius: 8px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        @media (max-width: 640px) {
+            .bo-loc-phi-tinh-grid {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 </head>
 
@@ -638,27 +687,44 @@
 
             <!-- TAB CON 5: PHÍ TỈNH (TÀI XẾ & GIAO NHẬN) -->
             <div id="panelXemPhiTinh" class="KHUNG-CON-TRONG-TAB" style="display: none;">
-                <h3 style="font-size: 15px; color: #7c3aed; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
-                    <span>🗺️ PHÍ TỈNH</span>
-                    <span id="tongTienXemPhiTinh" style="font-size: 12px; font-weight: 700; color: #7c3aed;">0 đ</span>
+                <h3 style="font-size: 15px; color: #7c3aed; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 0;">
+                    <span>🗺️ PHÍ TỈNH THEO NHÂN VIÊN</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span id="tongTienXemPhiTinh" style="font-size: 12.5px; font-weight: 700; color: #7c3aed;">0 đ</span>
+                        <button type="button" id="btnTaiPhiTinh" onclick="xemLaiDanhSachPhiTinh(true, true)" style="padding: 7px 11px; border: none; border-radius: 8px; background: #7c3aed; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                            <i class="fa-solid fa-rotate"></i> Tải
+                        </button>
+                        <button type="button" id="btnInPdfPhiTinh" onclick="inPdfBangKePhiTinh()" class="nut-in-pdf-phi-tinh">
+                            <i class="fa-solid fa-file-pdf"></i> In PDF
+                        </button>
+                    </div>
                 </h3>
 
-                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
-                    <input type="month" id="thangXemPhiTinh" onchange="dongBoThangVanChuyen(this.value)" style="padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;" />
-                    <select id="filterXeXemPhiTinh" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
-                        <option value="">-- Tất cả xe --</option>
-                        <option value="65C-06126">65C-06126</option>
-                        <option value="65C-12290">65C-12290</option>
-                        <option value="65H-02591">65H-02591</option>
-                        <option value="Xe máy">Xe máy</option>
-                    </select>
-                    <button type="button" onclick="xemLaiDanhSachPhiTinh()" style="padding: 8px 12px; border: none; border-radius: 8px; background: #7c3aed; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                        <i class="fa-solid fa-rotate"></i> Tải
-                    </button>
+                <div class="bo-loc-phi-tinh-grid">
+                    <div class="bo-loc-phi-tinh-item">
+                        <label for="thangXemPhiTinh">Tháng năm</label>
+                        <input type="month" id="thangXemPhiTinh" onchange="dongBoThangVanChuyen(this.value)" />
+                    </div>
+
+                    <div class="bo-loc-phi-tinh-item">
+                        <label for="filterVaiTroPhiTinh">Xem theo vai trò</label>
+                        <select id="filterVaiTroPhiTinh">
+                            <option value="tai-xe">Tài xế</option>
+                            <option value="giao-nhan">Giao nhận</option>
+                            <option value="tat-ca">Tất cả (TX & GN)</option>
+                        </select>
+                    </div>
+
+                    <div class="bo-loc-phi-tinh-item">
+                        <label for="filterNhanVienXemPhiTinh">Tên nhân viên</label>
+                        <select id="filterNhanVienXemPhiTinh">
+                            <option value="">-- Tất cả nhân viên --</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="bang-quy-tac-phi-tinh">
-                    <strong>Định mức phí tỉnh / chuyến:</strong>
+                    <strong>Định mức phí tỉnh theo nhân viên (khi đi tỉnh &gt; ngưỡng nơi ở của xe):</strong>
                     <ul>
                         <li><strong>Tài xế đi tỉnh:</strong> 30.000 đ / chuyến</li>
                         <li><strong>Giao nhận (&lt; 5.000 kg):</strong> &le; 120 km đi về: <strong>35.000 đ</strong> | &gt; 120 km đi về: <strong>45.000 đ</strong></li>
@@ -675,7 +741,7 @@
                     </div>
                 </div>
 
-                <div id="danhSachXemPhiTinh" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto;">
+                <div id="danhSachXemPhiTinh" style="display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
                         Đang tải dữ liệu phí tỉnh...
                     </div>
@@ -761,7 +827,7 @@
             } else if (tabName === 'xem-bcp' && typeof window.xemLaiDanhSachBcp === 'function') {
                 window.xemLaiDanhSachBcp();
             } else if (tabName === 'xem-phi-tinh' && typeof window.xemLaiDanhSachPhiTinh === 'function') {
-                window.xemLaiDanhSachPhiTinh();
+                window.xemLaiDanhSachPhiTinh(false, true);
             }
         };
 
@@ -788,12 +854,12 @@
                 window.xemLaiDanhSachBcp();
             }
             if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
-                window.xemLaiDanhSachPhiTinh();
+                window.xemLaiDanhSachPhiTinh(false, true);
             }
         };
 
         window.dongBoXeVanChuyen = function(xeVal) {
-            const ids = ['filterPhuongTien', 'filterXeXemNhienLieu', 'filterXeXemEpass', 'filterXeXemBcp', 'filterXeXemPhiTinh'];
+            const ids = ['filterPhuongTien', 'filterXeXemNhienLieu', 'filterXeXemEpass', 'filterXeXemBcp'];
             ids.forEach((id) => {
                 const el = document.getElementById(id);
                 if (el && el.value !== xeVal) {
@@ -808,9 +874,6 @@
             }
             if (typeof window.xemLaiDanhSachBcp === 'function') {
                 window.xemLaiDanhSachBcp();
-            }
-            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
-                window.xemLaiDanhSachPhiTinh();
             }
         };
     </script>
