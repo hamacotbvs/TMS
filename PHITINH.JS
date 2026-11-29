@@ -484,11 +484,7 @@ export function inPdfBangKePhiTinh() {
         const { trip, ketQua } = item;
         const ngayGiao = dinhDangNgayDdMmYyyy(trip.ngay);
         const soChungTuStr = trip.soChungTu || "";
-        const ghiChuParts = [
-            `${ketQua.kmDiVe.toLocaleString("vi-VN")} km`,
-            `${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg`,
-            ketQua.coDiTinh ? "Đi tỉnh" : "Không đi tỉnh"
-        ];
+        const ghiChuStr = `${ketQua.kmDiVe.toLocaleString("vi-VN")}km - ${ketQua.khoiLuongKg.toLocaleString("vi-VN")}kg`;
 
         return `
             <tr>
@@ -498,7 +494,7 @@ export function inPdfBangKePhiTinh() {
                 <td class="col-xe">${trip.phuongTien}</td>
                 <td class="col-tuyen">${trip.tuyenGiao}</td>
                 <td class="col-phi">${dinhDangSoNguyenVN(ketQua.phiApDung)}</td>
-                <td class="col-ghichu">${ghiChuParts.join(" • ")}</td>
+                <td class="col-ghichu">${ghiChuStr}</td>
             </tr>
         `;
     }).join("");
