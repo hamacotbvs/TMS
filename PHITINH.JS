@@ -299,6 +299,7 @@ export function tongHopChuyenVaKmDiVe(rawList = []) {
         let khoiLuongKg = 0;
         const dsKhach = [];
         const dsTuyen = [];
+        const dsSoChungTu = [];
         const dsTaiXe = new Map();
         const dsGiaoNhan = new Map();
 
@@ -310,6 +311,11 @@ export function tongHopChuyenVaKmDiVe(rawList = []) {
                 const sonKg = laySoAnToan(don.sonTbvsKg);
                 const botKg = laySoAnToan(don.botTretKg);
                 khoiLuongKg += (Number.isNaN(sonKg) ? 0 : sonKg) + (Number.isNaN(botKg) ? 0 : botKg);
+            }
+
+            const soCt = String(don.soChungTu || don.maPhieu || don.id || "").trim();
+            if (soCt && !dsSoChungTu.includes(soCt)) {
+                dsSoChungTu.push(soCt);
             }
 
             const khach = String(don.doiTuong || "").trim();
@@ -339,6 +345,7 @@ export function tongHopChuyenVaKmDiVe(rawList = []) {
         trip.kmVe = kmVe;
         trip.kmDiVe = kmDi + kmVe;
         trip.khoiLuongKg = khoiLuongKg;
+        trip.soChungTu = dsSoChungTu.join(", ");
         trip.tenChuyen = dsKhach.join(", ") || `Chuyến ${trip.soChuyen}`;
         trip.tuyenGiao = dsTuyen.join(", ") || trip.tenChuyen;
         trip.danhSachTaiXe = Array.from(dsTaiXe.values());
@@ -453,6 +460,7 @@ export function inPdfBangKePhiTinh() {
     const rowsHtml = rows.map((item, idx) => {
         const { trip, ketQua } = item;
         const ngayGiao = dinhDangNgayDdMmYyyy(trip.ngay);
+        const soChungTuStr = trip.soChungTu || "";
         const ghiChuParts = [
             `${ketQua.kmDiVe.toLocaleString("vi-VN")} km`,
             `${ketQua.khoiLuongKg.toLocaleString("vi-VN")} kg`,
@@ -463,6 +471,7 @@ export function inPdfBangKePhiTinh() {
             <tr>
                 <td class="col-stt">${idx + 1}</td>
                 <td class="col-ngay">${ngayGiao}</td>
+                <td class="col-chungtu">${soChungTuStr}</td>
                 <td class="col-xe">${trip.phuongTien}</td>
                 <td class="col-tuyen">${trip.tuyenGiao}</td>
                 <td class="col-phi">${dinhDangSoNguyenVN(ketQua.phiApDung)}</td>
@@ -474,6 +483,7 @@ export function inPdfBangKePhiTinh() {
     const emptyRowsHtml = Array.from({ length: soDongCanThem }).map(() => `
         <tr>
             <td>&nbsp;</td>
+            <td></td>
             <td></td>
             <td></td>
             <td></td>
@@ -559,12 +569,13 @@ export function inPdfBangKePhiTinh() {
                     text-align: center;
                     vertical-align: middle;
                 }
-                .col-stt { width: 7%; text-align: center; }
-                .col-ngay { width: 14%; text-align: center; }
-                .col-xe { width: 14%; text-align: center; }
-                .col-tuyen { width: 27%; text-align: left; }
-                .col-phi { width: 17%; text-align: right; }
-                .col-ghichu { width: 21%; text-align: left; }
+                .col-stt { width: 6%; text-align: center; }
+                .col-ngay { width: 12%; text-align: center; }
+                .col-chungtu { width: 15%; text-align: left; }
+                .col-xe { width: 12%; text-align: center; }
+                .col-tuyen { width: 22%; text-align: left; }
+                .col-phi { width: 14%; text-align: right; }
+                .col-ghichu { width: 19%; text-align: left; }
                 .tong-cong-row td {
                     font-weight: 700;
                     background-color: #ffffff;
@@ -624,6 +635,7 @@ export function inPdfBangKePhiTinh() {
                     <tr>
                         <th class="col-stt">STT</th>
                         <th class="col-ngay">Ngày giao hàng</th>
+                        <th class="col-chungtu">Số chứng từ</th>
                         <th class="col-xe">Số xe</th>
                         <th class="col-tuyen">Tuyến giao/Điểm đến</th>
                         <th class="col-phi">Chi phí theo xe (VNĐ)</th>
@@ -634,7 +646,7 @@ export function inPdfBangKePhiTinh() {
                     ${rowsHtml}
                     ${emptyRowsHtml}
                     <tr class="tong-cong-row">
-                        <td colspan="4" class="tong-cong-label">TỔNG CỘNG</td>
+                        <td colspan="5" class="tong-cong-label">TỔNG CỘNG</td>
                         <td class="tong-cong-val">${dinhDangSoNguyenVN(tongChiPhi)}</td>
                         <td></td>
                     </tr>
