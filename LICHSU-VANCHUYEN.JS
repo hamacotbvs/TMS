@@ -136,6 +136,14 @@ function loaiBoDauTiengViet(str) {
               .toLowerCase();
 }
 
+function layGiaTriKmKetThucSo(don) {
+    if (!don || don.kmKetThucGiaoHang === undefined || don.kmKetThucGiaoHang === null) return Infinity;
+    const str = String(don.kmKetThucGiaoHang).trim();
+    if (str === "") return Infinity;
+    const num = Number(str);
+    return isNaN(num) ? Infinity : num;
+}
+
 // PHẦN 3: TÍNH TOÁN KHOẢNG CÁCH GPS VÀ GIAO DIỆN XE
 function tinhKhoangCachNoiBo(lat1, lon1, lat2, lon2) {
     if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2) || (lat1 === 0 && lon1 === 0) || (lat2 === 0 && lon2 === 0)) {
@@ -530,7 +538,7 @@ function hienThiDanhSachVanChuyen() {
             kmVeNum = ketQuaSapXep.tongKmVe;
             textKmVe = kmVeNum + "km";
         } else {
-            trip.dons.sort((a, b) => (a.ketThucGiaoHang || "").localeCompare(b.ketThucGiaoHang || ""));
+            trip.dons.sort((a, b) => layGiaTriKmKetThucSo(a) - layGiaTriKmKetThucSo(b));
             trip.dons.forEach((don, i) => { don._thuTu = i + 1; don._kmTinhToan = 0; });
 
             if (trip.dons.length > 0) {
@@ -1608,7 +1616,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
         });
 
         dsChuyenTrongKy.forEach((chuyen, idx) => {
-            chuyen.dons.sort((a, b) => (a.ketThucGiaoHang || "").localeCompare(b.ketThucGiaoHang || ""));
+            chuyen.dons.sort((a, b) => layGiaTriKmKetThucSo(a) - layGiaTriKmKetThucSo(b));
             chuyen.kmDi = tinhKmDiCuaChuyen(chuyen.dons);
             const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
             chuyen.kmVe = tinhKmVeCuaChuyen(chuyen, dsChuyenTrongKy[idx + 1], isLastTripInPeriod, cauHinhKySau);
