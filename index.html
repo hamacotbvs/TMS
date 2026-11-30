@@ -607,7 +607,7 @@
             </div>
         </div>
 
-        <!--VẬN CHUYỂN (5 TAB CON RIÊNG: VẬN CHUYỂN | NHIÊN LIỆU | ePASS | BẾN | PHÍ TỈNH)-->
+        <!--VẬN CHUYỂN (6 TAB CON RIÊNG: VẬN CHUYỂN | NHIÊN LIỆU | ePASS | BẾN | PHÍ TỈNH | PHÂN BỔ)-->
         <div id="van-chuyen" class="trang-content">
             <!-- THANH TAB KIỂU MENU TRÊN -->
             <div class="thanh-tab-menu-tren">
@@ -625,6 +625,9 @@
                 </button>
                 <button id="tabBtnXemPhiTinh" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('xem-phi-tinh')">
                     PHÍ TỈNH
+                </button>
+                <button id="tabBtnPhanBo" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('phan-bo')">
+                    PHÂN BỔ
                 </button>
             </div>
 
@@ -693,7 +696,7 @@
 
                 <div id="danhSachXemNhienLieu" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Bấm <b>Tải</b> để xem lịch sử nhiên liệu.
+                        Đang tải lịch sử nhiên liệu...
                     </div>
                 </div>
             </div>
@@ -724,7 +727,7 @@
 
                 <div id="danhSachXemEpass" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Bấm <b>Tải</b> để xem lịch sử ePASS.
+                        Đang tải lịch sử ePASS...
                     </div>
                 </div>
             </div>
@@ -755,7 +758,7 @@
 
                 <div id="danhSachXemBcp" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Bấm <b>Tải</b> để xem lịch sử Bến - Cầu - Phà.
+                        Đang tải lịch sử Bến - Cầu - Phà...
                     </div>
                 </div>
             </div>
@@ -806,7 +809,37 @@
 
                 <div id="danhSachXemPhiTinh">
                     <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
-                        Bấm <b>Tải</b> để xem dữ liệu phí tỉnh.
+                        Đang tải dữ liệu phí tỉnh...
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB CON 6: PHÂN BỔ CHI PHÍ VẬN CHUYỂN (SƠN / TBVS) -->
+            <div id="panelPhanBo" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 15px; color: #0f172a; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                    <span>📊 PHÂN BỔ CHI PHÍ VẬN CHUYỂN (SƠN / TBVS)</span>
+                </h3>
+
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangPhanBo" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangPhanBo" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
+                    <select id="filterXePhanBo" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
+                        <option value="">-- Tất cả xe --</option>
+                        <option value="65C-06126">65C-06126</option>
+                        <option value="65C-12290">65C-12290</option>
+                        <option value="65H-02591">65H-02591</option>
+                    </select>
+                    <button type="button" id="btnTaiPhanBo" onclick="taiLaiDuLieuPhanBo(true)" style="padding: 8px 12px; border: none; border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                </div>
+
+                <div id="noiDungTabPhanBo">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Bấm <b>Tải</b> hoặc chuyển sang tab <b>PHÂN BỔ</b> để xem dữ liệu...
                     </div>
                 </div>
             </div>
@@ -861,27 +894,45 @@
             const panelEpass = document.getElementById('panelXemEpass');
             const panelBcp = document.getElementById('panelXemBcp');
             const panelPhiTinh = document.getElementById('panelXemPhiTinh');
+            const panelPhanBo = document.getElementById('panelPhanBo');
+
             const btnVc = document.getElementById('tabBtnVanChuyen');
             const btnNl = document.getElementById('tabBtnXemNhienLieu');
             const btnEpass = document.getElementById('tabBtnXemEpass');
             const btnBcp = document.getElementById('tabBtnXemBcp');
             const btnPhiTinh = document.getElementById('tabBtnXemPhiTinh');
-            if (!panelVc || !panelNl || !panelEpass || !panelBcp || !panelPhiTinh || !btnVc || !btnNl || !btnEpass || !btnBcp || !btnPhiTinh) return;
+            const btnPhanBo = document.getElementById('tabBtnPhanBo');
+
+            if (!panelVc || !panelNl || !panelEpass || !panelBcp || !panelPhiTinh || !panelPhanBo || !btnVc || !btnNl || !btnEpass || !btnBcp || !btnPhiTinh || !btnPhanBo) return;
 
             panelVc.style.display = tabName === 'van-chuyen' ? 'block' : 'none';
             panelNl.style.display = tabName === 'xem-nhien-lieu' ? 'block' : 'none';
             panelEpass.style.display = tabName === 'xem-epass' ? 'block' : 'none';
             panelBcp.style.display = tabName === 'xem-bcp' ? 'block' : 'none';
             panelPhiTinh.style.display = tabName === 'xem-phi-tinh' ? 'block' : 'none';
+            panelPhanBo.style.display = tabName === 'phan-bo' ? 'block' : 'none';
 
             const mapBtn = {
                 'van-chuyen': btnVc,
                 'xem-nhien-lieu': btnNl,
                 'xem-epass': btnEpass,
                 'xem-bcp': btnBcp,
-                'xem-phi-tinh': btnPhiTinh
+                'xem-phi-tinh': btnPhiTinh,
+                'phan-bo': btnPhanBo
             };
-            capNhatTrangThaiTab([btnVc, btnNl, btnEpass, btnBcp, btnPhiTinh], mapBtn[tabName] || btnVc);
+            capNhatTrangThaiTab([btnVc, btnNl, btnEpass, btnBcp, btnPhiTinh, btnPhanBo], mapBtn[tabName] || btnVc);
+
+            if (tabName === 'xem-nhien-lieu' && typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            } else if (tabName === 'xem-epass' && typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            } else if (tabName === 'xem-bcp' && typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            } else if (tabName === 'xem-phi-tinh' && typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            } else if (tabName === 'phan-bo' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
         };
 
         window.dongBoThangVanChuyen = function(thangVal) {
@@ -890,7 +941,8 @@
                 { input: 'thangXemNhienLieu', label: 'labelThangXemNhienLieu' },
                 { input: 'thangXemEpass', label: 'labelThangXemEpass' },
                 { input: 'thangXemBcp', label: 'labelThangXemBcp' },
-                { input: 'thangXemPhiTinh', label: 'labelThangXemPhiTinh' }
+                { input: 'thangXemPhiTinh', label: 'labelThangXemPhiTinh' },
+                { input: 'thangPhanBo', label: 'labelThangPhanBo' }
             ];
             const textThang = /^\d{4}-\d{2}$/.test(thangVal)
                 ? `${thangVal.split('-')[1]}/${thangVal.split('-')[0]}`
@@ -906,16 +958,66 @@
                     lbl.textContent = textThang;
                 }
             });
+
+            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            }
+            if (typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            }
+            if (typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            }
+            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            }
+            if (document.getElementById('panelPhanBo')?.style.display === 'block' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
         };
 
         window.dongBoXeVanChuyen = function(xeVal) {
-            const ids = ['filterPhuongTien', 'filterXeXemNhienLieu', 'filterXeXemEpass', 'filterXeXemBcp'];
+            const ids = ['filterPhuongTien', 'filterXeXemNhienLieu', 'filterXeXemEpass', 'filterXeXemBcp', 'filterXePhanBo'];
             ids.forEach((id) => {
                 const el = document.getElementById(id);
                 if (el && el.value !== xeVal) {
                     el.value = xeVal;
                 }
             });
+            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            }
+            if (typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            }
+            if (typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            }
+            if (document.getElementById('panelPhanBo')?.style.display === 'block' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
+        };
+
+        window.taiLaiDuLieuPhanBo = function(batBuocTaiLai = false) {
+            const bienSoLoc =
+                document.getElementById('filterXePhanBo')?.value.trim() ||
+                document.getElementById('filterPhuongTien')?.value.trim() ||
+                '';
+            const tuKhoaLoc = document.getElementById('inputTimKiemTuDo')?.value.trim() || '';
+            const dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
+
+            if (batBuocTaiLai) {
+                document.getElementById('btnTaiLichSuVC')?.click();
+            }
+            if (typeof window.renderTabPhanBo === 'function') {
+                window.renderTabPhanBo({
+                    containerId: 'noiDungTabPhanBo',
+                    dsDonVanChuyen: dsDon,
+                    bienSoLoc,
+                    tuKhoaLoc,
+                    batBuocTaiLai
+                });
+            }
         };
     </script>
 
@@ -945,6 +1047,7 @@
     <script type="module" src="EPASS.JS"></script>
     <script type="module" src="BEN-CAU-PHA.JS"></script>
     <script type="module" src="PHITINH.JS"></script>
+    <script type="module" src="PHANBO.JS"></script>
     <script type="module" src="THEME.JS"></script>
 </body>
 </html>
