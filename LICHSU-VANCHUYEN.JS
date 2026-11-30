@@ -1200,7 +1200,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const btnXuatPdf = document.createElement('button');
         btnXuatPdf.id = 'btnXuatPdfBangKe';
         btnXuatPdf.type = 'button';
-        btnXuatPdf.title = 'Xuất PDF Bảng kê';
+        btnXuatPdf.title = 'Mở Bảng kê vận chuyển';
         btnXuatPdf.innerHTML = '🖨️';
         btnXuatPdf.style.cssText = 'padding: 6px 9px; background: #dc2626; color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 6px;';
         btnXuatPdf.onclick = function() {
@@ -1271,7 +1271,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // =========================================================================
-// PHẦN 7: XUẤT PDF BẢNG KÊ VẬN CHUYỂN THEO KỲ TRONG THÁNG (DÙNG CACHE TUYENDUONG)
+// PHẦN 7: MỞ BẢNG KÊ VẬN CHUYỂN THEO KỲ TRONG THÁNG (DÙNG CACHE TUYENDUONG)
 // =========================================================================
 function chuyenNgaySangDate(ngayStr) {
     if (!ngayStr || typeof ngayStr !== "string") return null;
@@ -1368,13 +1368,13 @@ window.moChonKyInPdf = function() {
     const selectPhuongTien = document.getElementById('filterPhuongTien');
 
     if (!inputThangVC || !inputThangVC.value) {
-        alert("Vui lòng chọn tháng năm trước khi xuất PDF!");
+        alert("Vui lòng chọn tháng năm trước khi mở bảng kê!");
         return;
     }
 
     const bienSoChon = selectPhuongTien ? selectPhuongTien.value.trim() : "";
     if (!bienSoChon || bienSoChon.toLowerCase().includes("xe máy") || bienSoChon.toLowerCase().includes("tất cả")) {
-        alert("Vui lòng chọn một biển số xe tải cụ thể (VD: 65C-06126) trong ô lọc Phương tiện để xuất Bảng kê!");
+        alert("Vui lòng chọn một biển số xe tải cụ thể (VD: 65C-06126) trong ô lọc Phương tiện để mở Bảng kê!");
         return;
     }
 
@@ -1403,7 +1403,7 @@ window.moChonKyInPdf = function() {
 
     popover.innerHTML = `
         <div style="font-size: 11px; font-weight: 700; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
-            Chọn kỳ in (${bienSoChon})
+            Chọn kỳ (${bienSoChon})
         </div>
         <button type="button" data-ky="01-15" style="text-align: left; padding: 6px 8px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e40af; border-radius: 5px; font-size: 11.5px; font-weight: 600; cursor: pointer;">
             01/${mm2}/${namNum} – 15/${mm2}/${namNum}
@@ -1439,13 +1439,13 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
     const selectPhuongTien = document.getElementById('filterPhuongTien');
 
     if (!inputThangVC || !inputThangVC.value) {
-        alert("Vui lòng chọn tháng năm trước khi xuất PDF!");
+        alert("Vui lòng chọn tháng năm trước khi mở bảng kê!");
         return;
     }
 
     const bienSoChon = selectPhuongTien ? selectPhuongTien.value.trim() : "";
     if (!bienSoChon || bienSoChon.toLowerCase().includes("xe máy") || bienSoChon.toLowerCase().includes("tất cả")) {
-        alert("Vui lòng chọn một biển số xe tải cụ thể (VD: 65C-06126) trong ô lọc Phương tiện để xuất Bảng kê!");
+        alert("Vui lòng chọn một biển số xe tải cụ thể (VD: 65C-06126) trong ô lọc Phương tiện để mở Bảng kê!");
         return;
     }
 
@@ -1764,7 +1764,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
             bangKeRows.push({ noiGiao: "&nbsp;", km: "", tieuThu: "", doThem: "", ton: "", chungTu: "" });
         }
 
-        // 4. Tạo giao diện HTML chuẩn A4 và mở hộp thoại in/lưu PDF
+        // 4. Tạo giao diện HTML chuẩn A4 và mở trang xem (không tự gọi in)
         const rowsHtml = bangKeRows.map(r => {
             const isNegative = (typeof r.kmNum === 'number' && r.kmNum < 0) || (typeof r.tieuThuNum === 'number' && r.tieuThuNum < 0) || (typeof r.tonNum === 'number' && r.tonNum < 0);
             const styles = [];
@@ -1787,7 +1787,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
 
         const printWindow = window.open('', '_blank', 'width=900,height=1100');
         if (!printWindow) {
-            alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
+            alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xem bảng kê!");
             return;
         }
 
@@ -1888,8 +1888,8 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
             </head>
             <body>
                 <div class="no-print" style="background: #f1f5f9; padding: 8px 12px; margin-bottom: 10px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; font-family: Arial, sans-serif;">
-                    <span style="font-size: 12px; color: #334155;">Xem trước bản in PDF kỳ <b>${labelKy}</b> (Chọn <b>Lưu dưới dạng PDF / Save as PDF</b> trong hộp thoại in)</span>
-                    <button onclick="window.print()" style="background: #0284c7; color: #fff; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; cursor: pointer;">🖨️ In / Lưu PDF ngay</button>
+                    <span style="font-size: 12px; color: #334155;">Bảng kê vận chuyển kỳ <b>${labelKy}</b> — Xe: <b>${bienSoChon}</b></span>
+                    <button onclick="window.close()" style="background: #334155; color: #fff; border: none; padding: 5px 12px; border-radius: 4px; font-size: 12px; cursor: pointer;">Đóng</button>
                 </div>
 
                 <div class="company-header">
@@ -1966,20 +1966,14 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
                         <div style="width: 33%;">Người lập bảng</div>
                     </div>
                 </div>
-
-                <script>
-                    window.onload = function() {
-                        setTimeout(function() { window.print(); }, 300);
-                    };
-                </script>
             </body>
             </html>
         `);
         printWindow.document.close();
 
     } catch (err) {
-        console.error("Lỗi khi xuất PDF Bảng kê:", err);
-        alert("Có lỗi xảy ra khi tổng hợp dữ liệu xuất PDF: " + err.message);
+        console.error("Lỗi khi mở bảng kê:", err);
+        alert("Có lỗi xảy ra khi tổng hợp dữ liệu bảng kê: " + err.message);
     } finally {
         if (btnPdf) {
             btnPdf.innerHTML = oldText;
