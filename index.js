@@ -320,7 +320,8 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
       kmKhach:          0,
       kmChuyenDi:       0,
       kmChuyenVe:       0,
-      kmChuyen:         0
+      kmChuyen:         0,
+      tieuHaoNhienLieu: 0
     }; 
   } 
   return routeMap; 
@@ -616,7 +617,7 @@ function parseVTrackingToMap(buffer, monthNum) {
   return finalizedRows;
 }
 
-// 📏 HÀM HỖ TRỢ TÍNH kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen CHO TUYENDUONG
+// 📏 HÀM HỖ TRỢ TÍNH kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen, tieuHaoNhienLieu CHO TUYENDUONG
 function layGiaTriKmKetThucSoNapFire(don) {
   if (!don || don.kmKetThucGiaoHang === undefined || don.kmKetThucGiaoHang === null) return Infinity;
   const str = String(don.kmKetThucGiaoHang).trim();
@@ -661,6 +662,20 @@ function layNgayKySauCuaChuyen(dateObj) {
   return new Date(nam, thang + 1, 1);
 }
 
+function layDinhMucTaiNgay(dsCauHinhXe, dateObj) {
+  if (!Array.isArray(dsCauHinhXe) || dsCauHinhXe.length === 0) return 0;
+  let chosen = dsCauHinhXe[0];
+  if (dateObj && !isNaN(dateObj.getTime())) {
+    for (let i = 0; i < dsCauHinhXe.length; i++) {
+      if (dsCauHinhXe[i]._dateApDung <= dateObj) {
+        chosen = dsCauHinhXe[i];
+      }
+    }
+  }
+  const dm = parseSoKmHopLe(chosen?.dinhMuc);
+  return isNaN(dm) ? 0 : dm;
+}
+
 function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
   if (!Array.isArray(eligibleRoutes) || eligibleRoutes.length === 0) return;
 
@@ -669,6 +684,7 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
     rt.kmChuyenDi = 0;
     rt.kmChuyenVe = 0;
     rt.kmChuyen = 0;
+    rt.tieuHaoNhienLieu = 0;
   });
 
   const tripMap = {};
@@ -778,11 +794,14 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
       const kmChuyenDiFinal = Number(currTrip.kmDi.toFixed(2));
       const kmChuyenVeFinal = Number(kmVeVal.toFixed(2));
       const kmChuyenFinal = Number((kmChuyenDiFinal + kmChuyenVeFinal).toFixed(2));
+      const dinhMuc1Km = layDinhMucTaiNgay(dsCauHinhXe, currTrip.dateObj);
+      const tieuHaoFinal = Number((kmChuyenFinal * dinhMuc1Km).toFixed(2));
 
       currTrip.dons.forEach(don => {
         don.kmChuyenDi = kmChuyenDiFinal;
         don.kmChuyenVe = kmChuyenVeFinal;
         don.kmChuyen = kmChuyenFinal;
+        don.tieuHaoNhienLieu = tieuHaoFinal;
       });
     }
   });
@@ -1225,8 +1244,8 @@ async function mainSync() {
       }
     });
 
-    // 🌟 4. TÍNH kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen THEO THỨ TỰ kmKetThucGiaoHang TRONG TỪNG CHUYẾN
-    console.log(`🧮 Đang tính kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen cho TUYENDUONG...`);
+    // 🌟 4. TÍNH kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen, tieuHaoNhienLieu CHO TUYENDUONG
+    console.log(`🧮 Đang tính kmKhach, kmChuyenDi, kmChuyenVe, kmChuyen và tieuHaoNhienLieu cho TUYENDUONG...`);
     tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle);
 
     console.log(`📡 Đang đẩy toàn bộ dữ liệu TUYENDUONG lên Firestore...`);
