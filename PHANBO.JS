@@ -1,4 +1,4 @@
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 let _refCache = null;
@@ -16,6 +16,15 @@ function loaiBoDau(str) {
 
 function chuanHoaKeyTen(str) {
     return loaiBoDau(str || "").replace(/[^a-z0-9]/g, "");
+}
+
+function vietHoaChuCaiDau(str) {
+    if (!str || typeof str !== "string") return "";
+    return str
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLocaleLowerCase("vi-VN")
+        .replace(/(^|\s|[-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
 }
 
 function parseDateObj(ngayStr) {
@@ -280,6 +289,12 @@ function tinhPhiTinhChuyen(trip, allTrips, kmChuyen, nguongNoiO, dsTaiXe, dsGiao
     return phiTx + phiGn;
 }
 
+function layChungTuDon(don) {
+    const pxk = don?.pxk !== undefined && don?.pxk !== null ? String(don.pxk).trim() : "";
+    if (pxk && pxk !== "--") return pxk;
+    return String(don?.maPhieu || don?.id || "").trim();
+}
+
 export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
     if (!batBuocTaiLai && _refCache && Date.now() - _refCacheTime < CACHE_TTL_MS) {
         return _refCache;
@@ -344,6 +359,258 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
     return _refCache;
 }
 
+function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = "", tuKhoaLoc = "") {
+    const keySearch = loaiBoDau(tuKhoaLoc);
+    let donsHopLe = (dsDonVanChuyen || []).filter(laDonDaGiao);
+
+    if (bienSoLoc) {
+        donsHopLe = donsHopLe.filter((d) =>
+            String(d.phuongTien || "").toLowerCase().includes(bienSoLoc.toLowerCase())
+        );
+    }
+
+    if (keySearch) {
+        donsHopLe = donsHopLe.filter((d) => {
+            const hay = `${d.phuongTien || ""} ${d.taiXe || ""} ${d.giaoNhan || ""} ${d.doiTuong || ""} ${d.khoXuat || ""} ${d.maPhieu || ""} ${d.vungTieuThu || ""}`;
+            return loaiBoDau(hay).includes(keySearch);
+        });
+    }
+
+    const tripMap = {};
+    donsHopLe.forEach((don) => {
+        const xe = String(don.phuongTien || "").trim();
+        if (!xe || xe.toLowerCase().includes("xe máy")) return;
+
+        const ngayStr = layNgayChuyen(don);
+        const soChuyenRaw =
+            don.chuyenVtracking !== undefined && don.chuyenVtracking !== null && String(don.chuyenVtracking).trim() !== ""
+                ? don.chuyenVtracking
+                : (don.chuyen || 1);
+        const soChuyen = Number(soChuyenRaw) || 1;
+        const key = `${xe}___${ngayStr}___${soChuyen}`;
+
+        if (!tripMap[key]) {
+            tripMap[key] = {
+                key,
+                bienSo: xe,
+                ngayStr,
+                dateObj: parseDateObj(ngayStr),
+                soChuyen,
+                taiXeSet: new Set(),
+                giaoNhanSet: new Set(),
+                dons: []
+            };
+        }
+
+        tripMap[key].dons.push(don);
+        if (don.taiXe && String(don.taiXe).trim() !== "") {
+            tripMap[key].taiXeSet.add(String(don.taiXe).trim());
+        }
+        if (don.giaoNhan && String(don.giaoNhan).trim() !== "") {
+            tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
+        }
+    });
+
+    const dsChuyen = Object.values(tripMap).sort((a, b) => {
+        const ta = a.dateObj?.getTime() || 0;
+        const tb = b.dateObj?.getTime() || 0;
+        if (ta !== tb) return ta - tb;
+        if (a.bienSo !== b.bienSo) return a.bienSo.localeCompare(b.bienSo);
+        return a.soChuyen - b.soChuyen;
+    });
+
+    const tongThang = {
+        soChuyen: dsChuyen.length,
+        tTaiSon: 0,
+        tTaiTbvs: 0,
+        tongPhi: 0,
+        son: { tongPhi: 0 },
+        tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, tongPhi: 0 }
+    };
+
+    const bangKeChiTiet = [];
+
+    const rows = dsChuyen.map((trip) => {
+        trip.dons.sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
+
+        const donCoKm = trip.dons.find(
+            (d) => d.kmChuyen !== undefined && d.kmChuyen !== null && !Number.isNaN(Number(d.kmChuyen))
+        );
+        let kmChuyen = donCoKm ? Number(donCoKm.kmChuyen) : 0;
+        if (!donCoKm && trip.dons.length > 0) {
+            const kmBD = Number(trip.dons[0].kmBatDauGiaoHang) || 0;
+            const kmKT = Number(trip.dons[trip.dons.length - 1].kmKetThucGiaoHang) || 0;
+            kmChuyen = Math.max(0, kmKT - kmBD);
+        }
+
+        const donCoNhienLieu = trip.dons.find(
+            (d) =>
+                d.tieuHaoNhienLieu !== undefined &&
+                d.tieuHaoNhienLieu !== null &&
+                !Number.isNaN(Number(d.tieuHaoNhienLieu))
+        );
+        const tieuHaoLit = donCoNhienLieu ? Number(donCoNhienLieu.tieuHaoNhienLieu) : 0;
+
+        let taiSon = 0;
+        let taiTbvs = 0;
+        let taiKhac = 0;
+        trip.dons.forEach((d) => {
+            const tai = Number(d.tTai) || 0;
+            const nganh = layNganhTheoKhoXuat(d.khoXuat);
+            if (nganh === "Sơn") taiSon += tai;
+            else if (nganh === "TBVS") taiTbvs += tai;
+            else taiKhac += tai;
+        });
+        const tongTaiChuyen = taiSon + taiTbvs + taiKhac;
+
+        const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
+        const dsTaiXe = Array.from(trip.taiXeSet);
+        const dsGiaoNhan = Array.from(trip.giaoNhanSet);
+        const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
+        const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj);
+        const isNoiO = kmChuyen <= noiO;
+
+        const donGiaKm = cocauTx
+            ? isNoiO
+                ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
+                : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
+            : 0;
+        const luongKmChuyen = Math.round(kmChuyen * donGiaKm);
+
+        const donGiaDau = layDonGiaDauGanNhatTruocDo(refData.nhienLieuList, trip.bienSo, trip.dateObj);
+        const phiDauChuyen = Math.round(tieuHaoLit * donGiaDau);
+
+        const phiEpassChuyen = Math.round(
+            (refData.epassList || [])
+                .filter((ep) => khopChuyenPhi(ep, trip.bienSo, trip.ngayStr, trip.soChuyen))
+                .reduce((sum, ep) => sum + (Number(ep.soTien) || 0), 0)
+        );
+
+        const phiBenCauPhaChuyen = Math.round(
+            (refData.benCauPhaList || [])
+                .filter((bcp) => khopChuyenPhi(bcp, trip.bienSo, trip.ngayStr, trip.soChuyen))
+                .reduce((sum, bcp) => sum + (Number(bcp.soTien) || 0), 0)
+        );
+
+        const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
+
+        const phiTinhChuyen = tinhPhiTinhChuyen(
+            trip,
+            dsChuyen,
+            kmChuyen,
+            noiO,
+            dsTaiXe,
+            dsGiaoNhan
+        );
+
+        const tongPhiChuyen = luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen;
+
+        const tongTaiPhanBo = taiSon + taiTbvs;
+        const tyLeTbvsFrac = tongTaiPhanBo > 0 ? taiTbvs / tongTaiPhanBo : 0;
+        const tyLeSonFrac = tongTaiPhanBo > 0 ? taiSon / tongTaiPhanBo : 0;
+
+        const phanBoTbvsChuyen = Math.round(tongPhiChuyen * tyLeTbvsFrac);
+        const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
+
+        const tbvsPhiDau = Math.round(phiDauChuyen * tyLeTbvsFrac);
+        const tbvsLuongKm = Math.round(luongKmChuyen * tyLeTbvsFrac);
+        const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
+        const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
+
+        tongThang.tTaiSon += taiSon;
+        tongThang.tTaiTbvs += taiTbvs;
+        tongThang.tongPhi += tongPhiChuyen;
+        tongThang.son.tongPhi += phiSon;
+        tongThang.tbvs.phiDau += tbvsPhiDau;
+        tongThang.tbvs.luongKm += tbvsLuongKm;
+        tongThang.tbvs.phiTinh += tbvsPhiTinh;
+        tongThang.tbvs.epassPhaBen += tbvsEpassPhaBen;
+        tongThang.tbvs.tongPhi += phanBoTbvsChuyen;
+
+        // Tách dòng chi tiết theo từng đơn trong chuyến để phục vụ bảng kê PDF
+        const donCount = trip.dons.length || 1;
+        const totalTaiDon = trip.dons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
+
+        trip.dons.forEach((don, idx) => {
+            const taiDon = Number(don.tTai) || 0;
+            const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
+            const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
+
+            const kmDon =
+                idx === donCount - 1
+                    ? kmChuyen - trip.dons.slice(0, -1).reduce((s, d) => s + (Number(d.kmDonTinh) || 0), 0)
+                    : Math.round(kmChuyen * ratioDon * 10) / 10;
+            don.kmDonTinh = kmDon;
+
+            const litDon = Math.round(tieuHaoLit * ratioDon * 100) / 100;
+            const tienDauDon = Math.round(phiDauChuyen * ratioDon);
+            const luongKmDon = Math.round(luongKmChuyen * ratioDon);
+            const phiTinhDon = Math.round(phiTinhChuyen * ratioDon);
+            const epassPhaBenDon = Math.round(epassPhaBenChuyen * ratioDon);
+            const tongPhiDon = tienDauDon + luongKmDon + phiTinhDon + epassPhaBenDon;
+
+            const taiSonDon = nganhDon === "Sơn" ? taiDon : 0;
+            const taiTbvsDon = nganhDon === "TBVS" ? taiDon : 0;
+            const pctTbvsDon = taiSonDon + taiTbvsDon > 0 ? (taiTbvsDon / (taiSonDon + taiTbvsDon)) * 100 : (tyLeTbvsFrac * 100);
+            const phanBoTbvsDon = Math.round(tongPhiDon * (pctTbvsDon / 100));
+
+            bangKeChiTiet.push({
+                bienSo: trip.bienSo,
+                ngayStr: trip.ngayStr,
+                soChuyen: trip.soChuyen,
+                noiGiao: don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "",
+                kho: don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "",
+                km: kmDon,
+                tieuThuLit: litDon,
+                donGiaDau,
+                thanhTienDau: tienDauDon,
+                luongKm: luongKmDon,
+                phiTinh: phiTinhDon,
+                epassPhaBen: epassPhaBenDon,
+                tongPhi: tongPhiDon,
+                trongTaiSon: taiSonDon,
+                trongTaiTbvs: taiTbvsDon,
+                pctTbvs: pctTbvsDon,
+                phanBoTbvs: phanBoTbvsDon,
+                chungTu: layChungTuDon(don)
+            });
+        });
+
+        return {
+            ...trip,
+            taiXeLabel,
+            kmChuyen,
+            taiSon,
+            taiTbvs,
+            tongPhiChuyen,
+            phiSon,
+            phiTbvs: phanBoTbvsChuyen,
+            tyLeSonPct: (tyLeSonFrac * 100).toFixed(0),
+            tyLeTbvsPct: (tyLeTbvsFrac * 100).toFixed(0)
+        };
+    });
+
+    return { rows, tongThang, bangKeChiTiet };
+}
+
+function ganNutXuatPdfVaoPanelPhanBo() {
+    const btnTai = document.getElementById("btnTaiPhanBo");
+    if (!btnTai || !btnTai.parentNode || document.getElementById("btnXuatPdfPhanBo")) return;
+
+    const btnPdf = document.createElement("button");
+    btnPdf.id = "btnXuatPdfPhanBo";
+    btnPdf.type = "button";
+    btnPdf.title = "Xuất PDF Bảng kê phân bổ phí xe (tất cả phương tiện)";
+    btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
+    btnPdf.style.cssText =
+        "padding: 8px 11px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;";
+    btnPdf.addEventListener("click", () => {
+        window.xuatPdfBangKePhanBo?.();
+    });
+
+    btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
+}
+
 export async function renderTabPhanBo({
     containerId = "noiDungTabPhanBo",
     dsDonVanChuyen = [],
@@ -351,318 +618,63 @@ export async function renderTabPhanBo({
     tuKhoaLoc = "",
     batBuocTaiLai = false
 } = {}) {
+    ganNutXuatPdfVaoPanelPhanBo();
+
     const container = document.getElementById(containerId);
     if (!container) return;
 
-    container.innerHTML = `<div style="text-align:center; padding:20px; color:#0284c7; font-size:12.5px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tổng hợp lương km, nhiên liệu, ePass, bến cầu phà, phí tỉnh & phân bổ Sơn / TBVS...</div>`;
+    container.innerHTML = `<div style="text-align:center; padding:16px; color:#64748b; font-size:12px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tính phân bổ chi phí...</div>`;
 
     try {
         const refData = await taiDuLieuPhuTroPhanBo(batBuocTaiLai);
-        const keySearch = loaiBoDau(tuKhoaLoc);
+        const { rows, tongThang } = tinhDuLieuChiTietPhanBo(
+            dsDonVanChuyen,
+            refData,
+            bienSoLoc,
+            tuKhoaLoc
+        );
 
-        let donsHopLe = (dsDonVanChuyen || []).filter(laDonDaGiao);
-
-        if (bienSoLoc) {
-            donsHopLe = donsHopLe.filter((d) =>
-                String(d.phuongTien || "").toLowerCase().includes(bienSoLoc.toLowerCase())
-            );
-        }
-
-        if (keySearch) {
-            donsHopLe = donsHopLe.filter((d) => {
-                const hay = `${d.phuongTien || ""} ${d.taiXe || ""} ${d.giaoNhan || ""} ${d.doiTuong || ""} ${d.maPhieu || ""} ${d.vungTieuThu || ""}`;
-                return loaiBoDau(hay).includes(keySearch);
-            });
-        }
-
-        const tripMap = {};
-        donsHopLe.forEach((don) => {
-            const xe = String(don.phuongTien || "").trim();
-            if (!xe || xe.toLowerCase().includes("xe máy")) return;
-
-            const ngayStr = layNgayChuyen(don);
-            const soChuyenRaw =
-                don.chuyenVtracking !== undefined && don.chuyenVtracking !== null && String(don.chuyenVtracking).trim() !== ""
-                    ? don.chuyenVtracking
-                    : (don.chuyen || 1);
-            const soChuyen = Number(soChuyenRaw) || 1;
-            const key = `${xe}___${ngayStr}___${soChuyen}`;
-
-            if (!tripMap[key]) {
-                tripMap[key] = {
-                    key,
-                    bienSo: xe,
-                    ngayStr,
-                    dateObj: parseDateObj(ngayStr),
-                    soChuyen,
-                    taiXeSet: new Set(),
-                    giaoNhanSet: new Set(),
-                    dons: []
-                };
-            }
-
-            tripMap[key].dons.push(don);
-            if (don.taiXe && String(don.taiXe).trim() !== "") {
-                tripMap[key].taiXeSet.add(String(don.taiXe).trim());
-            }
-            if (don.giaoNhan && String(don.giaoNhan).trim() !== "") {
-                tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
-            }
-        });
-
-        const dsChuyen = Object.values(tripMap).sort((a, b) => {
-            const ta = a.dateObj?.getTime() || 0;
-            const tb = b.dateObj?.getTime() || 0;
-            if (ta !== tb) return ta - tb;
-            if (a.bienSo !== b.bienSo) return a.bienSo.localeCompare(b.bienSo);
-            return a.soChuyen - b.soChuyen;
-        });
-
-        const tongThang = {
-            soChuyen: dsChuyen.length,
-            soDon: 0,
-            kmChuyen: 0,
-            tTai: 0,
-            tTaiSon: 0,
-            tTaiTbvs: 0,
-            luongKm: 0,
-            phiDau: 0,
-            phiEpass: 0,
-            phiBenCauPha: 0,
-            phiTinh: 0,
-            tongPhi: 0,
-            son: { luongKm: 0, phiDau: 0, phiEpass: 0, phiBenCauPha: 0, phiTinh: 0, tongPhi: 0 },
-            tbvs: { luongKm: 0, phiDau: 0, phiEpass: 0, phiBenCauPha: 0, phiTinh: 0, tongPhi: 0 }
-        };
-
-        const rows = dsChuyen.map((trip) => {
-            trip.dons.sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
-
-            const donCoKm = trip.dons.find(
-                (d) => d.kmChuyen !== undefined && d.kmChuyen !== null && !Number.isNaN(Number(d.kmChuyen))
-            );
-            let kmChuyen = donCoKm ? Number(donCoKm.kmChuyen) : 0;
-            if (!donCoKm && trip.dons.length > 0) {
-                const kmBD = Number(trip.dons[0].kmBatDauGiaoHang) || 0;
-                const kmKT = Number(trip.dons[trip.dons.length - 1].kmKetThucGiaoHang) || 0;
-                kmChuyen = Math.max(0, kmKT - kmBD);
-            }
-
-            const donCoNhienLieu = trip.dons.find(
-                (d) =>
-                    d.tieuHaoNhienLieu !== undefined &&
-                    d.tieuHaoNhienLieu !== null &&
-                    !Number.isNaN(Number(d.tieuHaoNhienLieu))
-            );
-            const tieuHaoLit = donCoNhienLieu ? Number(donCoNhienLieu.tieuHaoNhienLieu) : 0;
-
-            let taiSon = 0;
-            let taiTbvs = 0;
-            let taiKhac = 0;
-            trip.dons.forEach((d) => {
-                const tai = Number(d.tTai) || 0;
-                const nganh = layNganhTheoKhoXuat(d.khoXuat);
-                if (nganh === "Sơn") taiSon += tai;
-                else if (nganh === "TBVS") taiTbvs += tai;
-                else taiKhac += tai;
-            });
-            const tongTaiChuyen = taiSon + taiTbvs + taiKhac;
-
-            const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
-            const dsTaiXe = Array.from(trip.taiXeSet);
-            const dsGiaoNhan = Array.from(trip.giaoNhanSet);
-            const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
-            const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj);
-            const isNoiO = kmChuyen <= noiO;
-
-            const donGiaKm = cocauTx
-                ? isNoiO
-                    ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
-                    : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
-                : 0;
-            const luongKmChuyen = Math.round(kmChuyen * donGiaKm);
-
-            const donGiaDau = layDonGiaDauGanNhatTruocDo(refData.nhienLieuList, trip.bienSo, trip.dateObj);
-            const phiDauChuyen = Math.round(tieuHaoLit * donGiaDau);
-
-            const phiEpassChuyen = Math.round(
-                refData.epassList
-                    .filter((ep) => khopChuyenPhi(ep, trip.bienSo, trip.ngayStr, trip.soChuyen))
-                    .reduce((sum, ep) => sum + (Number(ep.soTien) || 0), 0)
-            );
-
-            const phiBenCauPhaChuyen = Math.round(
-                refData.benCauPhaList
-                    .filter((bcp) => khopChuyenPhi(bcp, trip.bienSo, trip.ngayStr, trip.soChuyen))
-                    .reduce((sum, bcp) => sum + (Number(bcp.soTien) || 0), 0)
-            );
-
-            const phiTinhChuyen = tinhPhiTinhChuyen(
-                trip,
-                dsChuyen,
-                kmChuyen,
-                noiO,
-                dsTaiXe,
-                dsGiaoNhan
-            );
-
-            const tongPhiChuyen =
-                luongKmChuyen + phiDauChuyen + phiEpassChuyen + phiBenCauPhaChuyen + phiTinhChuyen;
-
-            let tyLeSon = 0;
-            let tyLeTbvs = 0;
-            const tongTaiPhanBo = taiSon + taiTbvs;
-            if (tongTaiPhanBo > 0) {
-                tyLeSon = taiSon / tongTaiPhanBo;
-                tyLeTbvs = taiTbvs / tongTaiPhanBo;
-            } else if (tongTaiChuyen > 0) {
-                tyLeSon = taiSon / tongTaiChuyen;
-                tyLeTbvs = taiTbvs / tongTaiChuyen;
-            }
-
-            const phanBoSon = {
-                tyLe: tyLeSon * 100,
-                luongKm: Math.round(luongKmChuyen * tyLeSon),
-                phiDau: Math.round(phiDauChuyen * tyLeSon),
-                phiEpass: Math.round(phiEpassChuyen * tyLeSon),
-                phiBenCauPha: Math.round(phiBenCauPhaChuyen * tyLeSon),
-                phiTinh: Math.round(phiTinhChuyen * tyLeSon)
-            };
-            phanBoSon.tongPhi =
-                phanBoSon.luongKm +
-                phanBoSon.phiDau +
-                phanBoSon.phiEpass +
-                phanBoSon.phiBenCauPha +
-                phanBoSon.phiTinh;
-
-            const phanBoTbvs = {
-                tyLe: tyLeTbvs * 100,
-                luongKm: Math.max(0, luongKmChuyen - phanBoSon.luongKm),
-                phiDau: Math.max(0, phiDauChuyen - phanBoSon.phiDau),
-                phiEpass: Math.max(0, phiEpassChuyen - phanBoSon.phiEpass),
-                phiBenCauPha: Math.max(0, phiBenCauPhaChuyen - phanBoSon.phiBenCauPha),
-                phiTinh: Math.max(0, phiTinhChuyen - phanBoSon.phiTinh)
-            };
-            phanBoTbvs.tongPhi =
-                phanBoTbvs.luongKm +
-                phanBoTbvs.phiDau +
-                phanBoTbvs.phiEpass +
-                phanBoTbvs.phiBenCauPha +
-                phanBoTbvs.phiTinh;
-
-            tongThang.soDon += trip.dons.length;
-            tongThang.kmChuyen += kmChuyen;
-            tongThang.tTai += tongTaiChuyen;
-            tongThang.tTaiSon += taiSon;
-            tongThang.tTaiTbvs += taiTbvs;
-            tongThang.luongKm += luongKmChuyen;
-            tongThang.phiDau += phiDauChuyen;
-            tongThang.phiEpass += phiEpassChuyen;
-            tongThang.phiBenCauPha += phiBenCauPhaChuyen;
-            tongThang.phiTinh += phiTinhChuyen;
-            tongThang.tongPhi += tongPhiChuyen;
-
-            tongThang.son.luongKm += phanBoSon.luongKm;
-            tongThang.son.phiDau += phanBoSon.phiDau;
-            tongThang.son.phiEpass += phanBoSon.phiEpass;
-            tongThang.son.phiBenCauPha += phanBoSon.phiBenCauPha;
-            tongThang.son.phiTinh += phanBoSon.phiTinh;
-            tongThang.son.tongPhi += phanBoSon.tongPhi;
-
-            tongThang.tbvs.luongKm += phanBoTbvs.luongKm;
-            tongThang.tbvs.phiDau += phanBoTbvs.phiDau;
-            tongThang.tbvs.phiEpass += phanBoTbvs.phiEpass;
-            tongThang.tbvs.phiBenCauPha += phanBoTbvs.phiBenCauPha;
-            tongThang.tbvs.phiTinh += phanBoTbvs.phiTinh;
-            tongThang.tbvs.tongPhi += phanBoTbvs.tongPhi;
-
-            return {
-                ...trip,
-                taiXeLabel,
-                kmChuyen,
-                noiO,
-                isNoiO,
-                tieuHaoLit,
-                taiSon,
-                taiTbvs,
-                tongTaiChuyen,
-                luongKmChuyen,
-                phiDauChuyen,
-                phiEpassChuyen,
-                phiBenCauPhaChuyen,
-                phiTinhChuyen,
-                tongPhiChuyen,
-                phanBoSon,
-                phanBoTbvs
-            };
-        });
-
-        const fmtVnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")}đ`;
+        const fmtVnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")} đ`;
         const fmtNum = (n, dec = 0) =>
             (Number(n) || 0).toLocaleString("vi-VN", {
                 minimumFractionDigits: dec,
                 maximumFractionDigits: dec
             });
 
-        const tripCardsHtml =
+        const summaryHtml = `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-weight:700; color:#0f172a;">
+                    <span>Tổng chi phí (${tongThang.soChuyen} chuyến)</span>
+                    <span style="color:#dc2626;">${fmtVnd(tongThang.tongPhi)}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-top:1px dashed #e2e8f0; color:#1d4ed8;">
+                    <span>Sơn (Kho 41 • ${fmtNum(tongThang.tTaiSon)} kg)</span>
+                    <strong>${fmtVnd(tongThang.son.tongPhi)}</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-top:1px dashed #e2e8f0; color:#7e22ce;">
+                    <span>TBVS (Kho 61/69 • ${fmtNum(tongThang.tTaiTbvs)} kg)</span>
+                    <strong>${fmtVnd(tongThang.tbvs.tongPhi)}</strong>
+                </div>
+            </div>
+        `;
+
+        const listHtml =
             rows.length === 0
-                ? `<div style="text-align:center; padding:24px; color:#94a3b8; font-size:12.5px;">Không có chuyến xe tải nào khớp bộ lọc để phân bổ.</div>`
+                ? `<div style="text-align:center; padding:18px; color:#64748b; font-size:12px;">Không có chuyến nào khớp bộ lọc.</div>`
                 : rows
                       .map(
                           (r) => `
-                    <div style="background:#fff; border:1px solid #cbd5e1; border-radius:7px; padding:8px 10px; margin-bottom:8px; box-sizing:border-box;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:#f8fafc; padding:5px 8px; border-radius:5px; margin-bottom:6px;">
-                            <div style="font-size:11.5px; color:#0f172a;">
-                                <strong>📅 ${r.ngayStr}</strong> — <strong style="color:#0284c7;">${r.bienSo} Chuyến ${r.soChuyen}</strong> | TX: <strong>${r.taiXeLabel}</strong>
-                                <span style="font-size:10px; color:#475569;">(${r.dons.length} đơn • ${fmtNum(r.kmChuyen, 1)}km • ${r.isNoiO ? `Nội ô ≤${r.noiO}` : `Ngoại ô >${r.noiO}`})</span>
-                            </div>
-                            <div style="font-size:11.5px; font-weight:700; color:#dc2626;">
-                                Tổng phí: ${fmtVnd(r.tongPhiChuyen)}
-                            </div>
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:9px 11px; display:flex; flex-direction:column; gap:5px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#0f172a;">
+                            <span>${r.ngayStr} • ${r.bienSo} (Chuyến ${r.soChuyen})</span>
+                            <span style="color:#dc2626;">${fmtVnd(r.tongPhiChuyen)}</span>
                         </div>
-
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(115px, 1fr)); gap:5px; font-size:10.5px; margin-bottom:6px;">
-                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 6px;">
-                                <div style="color:#64748b; font-size:9.5px;">Lương km</div>
-                                <strong>${fmtVnd(r.luongKmChuyen)}</strong>
-                            </div>
-                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 6px;">
-                                <div style="color:#64748b; font-size:9.5px;">Phí dầu (${fmtNum(r.tieuHaoLit, 1)}L)</div>
-                                <strong>${fmtVnd(r.phiDauChuyen)}</strong>
-                            </div>
-                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 6px;">
-                                <div style="color:#64748b; font-size:9.5px;">Phí ePass</div>
-                                <strong>${fmtVnd(r.phiEpassChuyen)}</strong>
-                            </div>
-                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 6px;">
-                                <div style="color:#64748b; font-size:9.5px;">Phí bến/cầu/phà</div>
-                                <strong>${fmtVnd(r.phiBenCauPhaChuyen)}</strong>
-                            </div>
-                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:4px 6px;">
-                                <div style="color:#64748b; font-size:9.5px;">Phí tỉnh</div>
-                                <strong>${fmtVnd(r.phiTinhChuyen)}</strong>
-                            </div>
+                        <div style="font-size:11px; color:#64748b;">
+                            TX: ${r.taiXeLabel} • ${fmtNum(r.kmChuyen, 1)} km
                         </div>
-
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:6px; font-size:10.5px;">
-                            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:5px; padding:5px 8px;">
-                                <div style="display:flex; justify-content:space-between; font-weight:700; color:#1d4ed8; margin-bottom:2px;">
-                                    <span>🎨 Sơn (Kho 41): ${fmtNum(r.taiSon)}kg (${r.phanBoSon.tyLe.toFixed(1)}%)</span>
-                                    <span>${fmtVnd(r.phanBoSon.tongPhi)}</span>
-                                </div>
-                                <div style="font-size:9.5px; color:#334155;">
-                                    Lương: ${fmtVnd(r.phanBoSon.luongKm)} • Dầu: ${fmtVnd(r.phanBoSon.phiDau)} • ePass: ${fmtVnd(r.phanBoSon.phiEpass)} • Bến/Phà: ${fmtVnd(r.phanBoSon.phiBenCauPha)} • Tỉnh: ${fmtVnd(r.phanBoSon.phiTinh)}
-                                </div>
-                            </div>
-                            <div style="background:#faf5ff; border:1px solid #e9d5ff; border-radius:5px; padding:5px 8px;">
-                                <div style="display:flex; justify-content:space-between; font-weight:700; color:#7e22ce; margin-bottom:2px;">
-                                    <span>🚿 TBVS (Kho 61/69): ${fmtNum(r.taiTbvs)}kg (${r.phanBoTbvs.tyLe.toFixed(1)}%)</span>
-                                    <span>${fmtVnd(r.phanBoTbvs.tongPhi)}</span>
-                                </div>
-                                <div style="font-size:9.5px; color:#334155;">
-                                    Lương: ${fmtVnd(r.phanBoTbvs.luongKm)} • Dầu: ${fmtVnd(r.phanBoTbvs.phiDau)} • ePass: ${fmtVnd(r.phanBoTbvs.phiEpass)} • Bến/Phà: ${fmtVnd(r.phanBoTbvs.phiBenCauPha)} • Tỉnh: ${fmtVnd(r.phanBoTbvs.phiTinh)}
-                                </div>
-                            </div>
+                        <div style="display:flex; justify-content:space-between; gap:8px; font-size:11px; padding-top:4px; border-top:1px solid #f1f5f9;">
+                            <span style="color:#1d4ed8;">Sơn (${r.tyLeSonPct}%): <strong>${fmtVnd(r.phiSon)}</strong></span>
+                            <span style="color:#7e22ce;">TBVS (${r.tyLeTbvsPct}%): <strong>${fmtVnd(r.phiTbvs)}</strong></span>
                         </div>
                     </div>
                 `
@@ -670,87 +682,360 @@ export async function renderTabPhanBo({
                       .join("");
 
         container.innerHTML = `
-            <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:12px; box-sizing:border-box;">
-                <div style="background:#0f172a; color:#fff; padding:8px 12px; border-radius:6px; font-weight:700; font-size:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span>📊 TỔNG HỢP TÌNH HÌNH VẬN CHUYỂN & PHÂN BỔ CHI PHÍ TRONG THÁNG</span>
-                    <span style="font-size:11px; color:#38bdf8;">${tongThang.soChuyen} chuyến • ${tongThang.soDon} đơn • ${fmtNum(tongThang.kmChuyen, 1)}km • ${fmtNum(tongThang.tTai)}kg</span>
-                </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:6px; margin-bottom:10px; font-size:11px;">
-                    <div style="background:#f1f5f9; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#64748b; font-size:10px;">Tổng Lương km</div>
-                        <div style="font-weight:700; color:#0f172a;">${fmtVnd(tongThang.luongKm)}</div>
-                    </div>
-                    <div style="background:#f1f5f9; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#64748b; font-size:10px;">Tổng Phí dầu</div>
-                        <div style="font-weight:700; color:#0284c7;">${fmtVnd(tongThang.phiDau)}</div>
-                    </div>
-                    <div style="background:#f1f5f9; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#64748b; font-size:10px;">Tổng Phí ePass</div>
-                        <div style="font-weight:700; color:#0d9488;">${fmtVnd(tongThang.phiEpass)}</div>
-                    </div>
-                    <div style="background:#f1f5f9; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#64748b; font-size:10px;">Tổng Phí bến/cầu/phà</div>
-                        <div style="font-weight:700; color:#d97706;">${fmtVnd(tongThang.phiBenCauPha)}</div>
-                    </div>
-                    <div style="background:#f1f5f9; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#64748b; font-size:10px;">Tổng Phí tỉnh</div>
-                        <div style="font-weight:700; color:#7c3aed;">${fmtVnd(tongThang.phiTinh)}</div>
-                    </div>
-                    <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:7px 8px;">
-                        <div style="color:#991b1b; font-size:10px;">Tổng Phí vận chuyển</div>
-                        <div style="font-weight:700; color:#dc2626;">${fmtVnd(tongThang.tongPhi)}</div>
-                    </div>
-                </div>
-
-                <div style="overflow-x:auto; margin-bottom:12px;">
-                    <table style="width:100%; border-collapse:collapse; font-size:11px; min-width:680px;">
-                        <thead>
-                            <tr style="background:#e2e8f0; color:#0f172a; text-align:right;">
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1; text-align:left;">Ngành phân bổ</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Trọng tải (tTai)</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Lương km</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Phí dầu</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Phí ePass</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Phí bến/cầu/phà</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Phí tỉnh</th>
-                                <th style="padding:6px 8px; border:1px solid #cbd5e1;">Tổng phân bổ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr style="background:#eff6ff; text-align:right;">
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:left; font-weight:700; color:#1d4ed8;">Sơn (Kho 41)</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:600;">${fmtNum(tongThang.tTaiSon)} kg</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.son.luongKm)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.son.phiDau)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.son.phiEpass)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.son.phiBenCauPha)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.son.phiTinh)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700; color:#1d4ed8;">${fmtVnd(tongThang.son.tongPhi)}</td>
-                            </tr>
-                            <tr style="background:#faf5ff; text-align:right;">
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:left; font-weight:700; color:#7e22ce;">TBVS (Kho 61 & 69)</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:600;">${fmtNum(tongThang.tTaiTbvs)} kg</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.tbvs.luongKm)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.tbvs.phiDau)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.tbvs.phiEpass)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.tbvs.phiBenCauPha)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1;">${fmtVnd(tongThang.tbvs.phiTinh)}</td>
-                                <td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700; color:#7e22ce;">${fmtVnd(tongThang.tbvs.tongPhi)}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div style="font-size:11.5px; font-weight:700; color:#334155; margin-bottom:6px;">Chi tiết từng chuyến & phân bổ theo tỷ lệ trọng tải (tTai):</div>
-                ${tripCardsHtml}
+            ${summaryHtml}
+            <div style="display:flex; flex-direction:column; gap:8px; max-height:420px; overflow-y:auto;">
+                ${listHtml}
             </div>
         `;
     } catch (err) {
         console.error("Lỗi renderTabPhanBo:", err);
-        container.innerHTML = `<div style="text-align:center; padding:20px; color:#dc2626; font-size:12.5px;">Lỗi tổng hợp tab PHÂN BỔ: ${err.message}</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:16px; color:#dc2626; font-size:12px;">Lỗi tải dữ liệu phân bổ: ${err.message}</div>`;
+    }
+}
+
+export async function xuatPdfBangKePhanBo() {
+    const btnPdf = document.getElementById("btnXuatPdfPhanBo");
+    const oldHtml = btnPdf ? btnPdf.innerHTML : "";
+    if (btnPdf) {
+        btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        btnPdf.disabled = true;
+    }
+
+    try {
+        const inputThang =
+            document.getElementById("thangPhanBo") ||
+            document.getElementById("thangVanChuyen");
+        const now = new Date();
+        let namNum = now.getFullYear();
+        let thangNum = now.getMonth() + 1;
+
+        if (inputThang && /^\d{4}-\d{2}$/.test(inputThang.value)) {
+            const [y, m] = inputThang.value.split("-");
+            namNum = parseInt(y, 10);
+            thangNum = parseInt(m, 10);
+        }
+
+        const mm2 = String(thangNum).padStart(2, "0");
+        const ngayCuoiThang = new Date(namNum, thangNum, 0).getDate();
+
+        let dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
+        if (dsDon.length === 0 && typeof window.taiLichSuVanChuyen === "function") {
+            await window.taiLichSuVanChuyen(thangNum, namNum);
+            dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
+        }
+
+        const refData = await taiDuLieuPhuTroPhanBo(false);
+        // Xuất TẤT CẢ phương tiện trong tháng (không lọc theo 1 xe)
+        const { tongThang, bangKeChiTiet } = tinhDuLieuChiTietPhanBo(dsDon, refData, "", "");
+
+        const fmtInt = (v) => Math.round(Number(v) || 0).toLocaleString("vi-VN");
+        const fmtDec2 = (v) =>
+            (Number(v) || 0).toLocaleString("vi-VN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        const fmtPct = (v) =>
+            `${(Number(v) || 0).toLocaleString("vi-VN", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 1
+            })}%`;
+
+        let tongKm = 0;
+        let tongLit = 0;
+        let tongTienDau = 0;
+        let tongLuongKm = 0;
+        let tongPhiTinh = 0;
+        let tongEpassPhaBen = 0;
+        let tongPhi = 0;
+        let tongTaiSon = 0;
+        let tongTaiTbvs = 0;
+        let tongPhanBoTbvs = 0;
+
+        const dataRows = [...bangKeChiTiet];
+        dataRows.forEach((r) => {
+            tongKm += Number(r.km) || 0;
+            tongLit += Number(r.tieuThuLit) || 0;
+            tongTienDau += Number(r.thanhTienDau) || 0;
+            tongLuongKm += Number(r.luongKm) || 0;
+            tongPhiTinh += Number(r.phiTinh) || 0;
+            tongEpassPhaBen += Number(r.epassPhaBen) || 0;
+            tongPhi += Number(r.tongPhi) || 0;
+            tongTaiSon += Number(r.trongTaiSon) || 0;
+            tongTaiTbvs += Number(r.trongTaiTbvs) || 0;
+            tongPhanBoTbvs += Number(r.phanBoTbvs) || 0;
+        });
+
+        const pctTbvsTong =
+            tongTaiSon + tongTaiTbvs > 0 ? (tongTaiTbvs / (tongTaiSon + tongTaiTbvs)) * 100 : 0;
+
+        const minRows = 14;
+        while (dataRows.length < minRows) {
+            dataRows.push({ isEmpty: true });
+        }
+
+        const rowsHtml = dataRows
+            .map((r) => {
+                if (r.isEmpty) {
+                    return `
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    `;
+                }
+                return `
+                    <tr>
+                        <td class="txt-left">${r.noiGiao || ""}</td>
+                        <td class="txt-center">${r.kho || ""}</td>
+                        <td class="txt-right">${fmtInt(r.km)}</td>
+                        <td class="txt-right">${fmtDec2(r.tieuThuLit)}</td>
+                        <td class="txt-right">${fmtInt(r.donGiaDau)}</td>
+                        <td class="txt-right">${fmtInt(r.thanhTienDau)}</td>
+                        <td class="txt-right">${fmtInt(r.luongKm)}</td>
+                        <td class="txt-right">${fmtInt(r.phiTinh)}</td>
+                        <td class="txt-right">${fmtInt(r.epassPhaBen)}</td>
+                        <td class="txt-right">${fmtInt(r.tongPhi)}</td>
+                        <td class="txt-right">${fmtInt(r.trongTaiSon)}</td>
+                        <td class="txt-right">${fmtInt(r.trongTaiTbvs)}</td>
+                        <td class="txt-right">${fmtPct(r.pctTbvs)}</td>
+                        <td class="txt-right">${fmtInt(r.phanBoTbvs)}</td>
+                        <td class="txt-left">${r.chungTu || ""}</td>
+                    </tr>
+                `;
+            })
+            .join("");
+
+        const ngayLapStr = `Cần Thơ, ngày ${String(ngayCuoiThang).padStart(2, "0")} tháng ${mm2} năm ${namNum}`;
+
+        const printWindow = window.open("", "_blank", "width=1280,height=860");
+        if (!printWindow) {
+            alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html lang="vi">
+            <head>
+                <meta charset="UTF-8">
+                <title>Bảng Kê Phân Bổ Phí Xe Tháng ${mm2}/${namNum}</title>
+                <style>
+                    @page {
+                        size: A4 landscape;
+                        margin: 8mm 8mm 8mm 8mm;
+                    }
+                    body {
+                        font-family: "Times New Roman", Times, serif;
+                        font-size: 9.5px;
+                        color: #000;
+                        margin: 0;
+                        padding: 0;
+                    }
+                    .company-header {
+                        font-weight: bold;
+                        font-size: 9.5px;
+                        line-height: 1.25;
+                        text-align: left;
+                    }
+                    .doc-title {
+                        text-align: center;
+                        font-weight: bold;
+                        font-size: 13.5px;
+                        margin: 4px 0 6px 0;
+                        text-transform: uppercase;
+                    }
+                    .receiver-block {
+                        font-size: 9.5px;
+                        line-height: 1.35;
+                        margin-bottom: 5px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        table-layout: fixed;
+                    }
+                    th, td {
+                        border: 1px solid #000;
+                        padding: 2px 3px;
+                        font-size: 8.5px;
+                        line-height: 1.15;
+                        word-wrap: break-word;
+                    }
+                    th {
+                        background-color: #bfbfbf !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-weight: bold;
+                        text-align: center;
+                    }
+                    .txt-left { text-align: left; }
+                    .txt-right { text-align: right; }
+                    .txt-center { text-align: center; }
+                    .row-total td {
+                        background-color: #a6a6a6 !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-weight: bold;
+                    }
+                    .sub-section-title {
+                        margin-top: 8px;
+                        border: 1px solid #000;
+                        border-bottom: none;
+                        padding: 2px 4px;
+                        text-align: center;
+                        font-weight: bold;
+                        font-size: 9px;
+                    }
+                    .summary-tbvs td {
+                        font-weight: bold;
+                        text-align: right;
+                        padding: 3px 4px;
+                        font-size: 9px;
+                    }
+                    .footer-sign {
+                        margin-top: 10px;
+                        width: 100%;
+                    }
+                    .sign-date {
+                        text-align: right;
+                        font-style: italic;
+                        font-size: 9.5px;
+                        padding-right: 28px;
+                        margin-bottom: 4px;
+                    }
+                    .sign-cols {
+                        display: flex;
+                        justify-content: space-around;
+                        text-align: center;
+                        font-weight: bold;
+                        font-size: 9.5px;
+                    }
+                    @media print {
+                        .no-print { display: none !important; }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="no-print" style="background:#f1f5f9; padding:6px 10px; margin-bottom:8px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif;">
+                    <span style="font-size:11.5px; color:#334155;">Bảng kê phân bổ phí xe tháng <b>${mm2}/${namNum}</b> (Tất cả phương tiện)</span>
+                    <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:4px 10px; border-radius:4px; font-size:11.5px; cursor:pointer;">Đóng</button>
+                </div>
+
+                <div class="company-header">
+                    CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
+                    PHÒNG KINH DOANH SƠN
+                </div>
+
+                <div class="doc-title">BẢNG KÊ PHÂN BỔ PHÍ XE THÁNG ${mm2}/${namNum}</div>
+
+                <div class="receiver-block">
+                    <div><strong>Kính gửi: PHÒNG KINH DOANH THIẾT BỊ VỆ SINH</strong></div>
+                    <div>Phòng Kinh Doanh Sơn xin gửi bảng kê chi tiết vận chuyển trong tháng cụ thể như sau:</div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width: 17%;">NƠI GIAO</th>
+                            <th rowspan="2" style="width: 4%;">KHO</th>
+                            <th rowspan="2" style="width: 4%;">KM</th>
+                            <th colspan="3" style="width: 17%;">PHÍ DẦU</th>
+                            <th rowspan="2" style="width: 6.5%;">LƯƠNG KM</th>
+                            <th rowspan="2" style="width: 6.5%;">PHÍ TỈNH</th>
+                            <th rowspan="2" style="width: 7%;">EPASS<br>PHÀ, BẾN</th>
+                            <th rowspan="2" style="width: 7.5%;">TỔNG PHÍ</th>
+                            <th colspan="3" style="width: 13%;">TRỌNG TẢI</th>
+                            <th rowspan="2" style="width: 7.5%;">PHÂN BỔ<br>TBVS</th>
+                            <th rowspan="2" style="width: 10.5%;">CHỨNG TỪ</th>
+                        </tr>
+                        <tr>
+                            <th style="width: 5.5%;">Tiêu thụ<br>(lít)</th>
+                            <th style="width: 5.5%;">Đơn giá<br>(đ)</th>
+                            <th style="width: 6%;">Thành tiền<br>(đ)</th>
+                            <th style="width: 4.5%;">Sơn</th>
+                            <th style="width: 4.5%;">TBVS</th>
+                            <th style="width: 4%;">% TBVS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                        <tr class="row-total">
+                            <td colspan="2" class="txt-center">TỔNG</td>
+                            <td class="txt-right">${fmtInt(tongKm)}</td>
+                            <td class="txt-right">${fmtDec2(tongLit)}</td>
+                            <td class="txt-right"></td>
+                            <td class="txt-right">${fmtInt(tongTienDau)}</td>
+                            <td class="txt-right">${fmtInt(tongLuongKm)}</td>
+                            <td class="txt-right">${fmtInt(tongPhiTinh)}</td>
+                            <td class="txt-right">${fmtInt(tongEpassPhaBen)}</td>
+                            <td class="txt-right">${fmtInt(tongPhi)}</td>
+                            <td class="txt-right">${fmtInt(tongTaiSon)}</td>
+                            <td class="txt-right">${fmtInt(tongTaiTbvs)}</td>
+                            <td class="txt-right">${fmtPct(pctTbvsTong)}</td>
+                            <td class="txt-right">${fmtInt(tongPhanBoTbvs)}</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
+                <table class="summary-tbvs">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">PHÍ DẦU</th>
+                            <th style="width: 20%;">LƯƠNG KM</th>
+                            <th style="width: 20%;">PHÍ TỈNH</th>
+                            <th style="width: 20%;">EPAS, PHÀ, BẾN</th>
+                            <th style="width: 20%;">TỔNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>${fmtInt(tongThang.tbvs.phiDau)}</td>
+                            <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
+                            <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
+                            <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
+                            <td>${fmtInt(tongThang.tbvs.tongPhi)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="footer-sign">
+                    <div class="sign-date">${ngayLapStr}</div>
+                    <div class="sign-cols">
+                        <div style="width: 33%;">PHÒNG KINH DOANH SƠN</div>
+                        <div style="width: 33%;">PHÒNG KINH DOANH TBVS</div>
+                        <div style="width: 33%;">Người lập bảng</div>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+    } catch (err) {
+        console.error("Lỗi xuất PDF bảng kê phân bổ:", err);
+        alert("Lỗi khi xuất PDF bảng kê phân bổ: " + err.message);
+    } finally {
+        if (btnPdf) {
+            btnPdf.innerHTML = oldHtml;
+            btnPdf.disabled = false;
+        }
     }
 }
 
 window.renderTabPhanBo = renderTabPhanBo;
 window.taiDuLieuPhuTroPhanBo = taiDuLieuPhuTroPhanBo;
+window.xuatPdfBangKePhanBo = xuatPdfBangKePhanBo;
