@@ -894,7 +894,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
         }
 
         const mm2 = String(thangNum).padStart(2, "0");
-        const ngayCuoiThang = new Date(namNum, thangNum, 0).getDate();
 
         let dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
         if (dsDon.length === 0 && typeof window.taiLichSuVanChuyen === "function") {
@@ -1034,7 +1033,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             })
             .join("");
 
-        const ngayLapStr = `Cần Thơ, ngày ${String(ngayCuoiThang).padStart(2, "0")} tháng ${mm2} năm ${namNum}`;
         const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
 
         const printWindow = window.open("", "_blank", "width=1280,height=860");
@@ -1150,13 +1148,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         margin-top: 10px;
                         width: 100%;
                     }
-                    .sign-date {
-                        text-align: right;
-                        font-style: italic;
-                        font-size: 9.5px;
-                        padding-right: 28px;
-                        margin-bottom: 4px;
-                    }
                     .sign-cols {
                         display: flex;
                         justify-content: space-around;
@@ -1255,11 +1246,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 </table>
 
                 <div class="footer-sign">
-                    <div class="sign-date">${ngayLapStr}</div>
                     <div class="sign-cols">
                         <div style="width: 33%;">PHÒNG KINH DOANH SƠN</div>
                         <div style="width: 33%;">PHÒNG KINH DOANH TBVS</div>
-                        <div style="width: 33%;">Người lập bảng</div>
+                        <div style="width: 33%;">NGƯỜI LẬP BẢNG</div>
                     </div>
                 </div>
             </body>
