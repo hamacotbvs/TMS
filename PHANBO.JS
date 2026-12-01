@@ -1136,6 +1136,9 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         text-align: center;
                         font-weight: bold;
                         font-size: 9px;
+                        background-color: #bfbfbf !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
                     }
                     .summary-tbvs td {
                         font-weight: bold;
@@ -1189,26 +1192,22 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <tr>
                             <th rowspan="3" style="width: 28.8%;">NƠI GIAO</th>
                             <th rowspan="3" style="width: 3.2%;">KM</th>
-                            <th colspan="3" rowspan="2" style="width: 16.2%;">PHÍ DẦU</th>
-                            <th rowspan="1" style="width: 5.8%;">LƯƠNG KM</th>
-                            <th rowspan="1" style="width: 5.8%;">PHÍ TỈNH</th>
-                            <th rowspan="1" style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th rowspan="1" style="width: 6.8%;">TỔNG PHÍ</th>
+                            <th colspan="3" style="width: 16.2%;">PHÍ DẦU</th>
+                            <th rowspan="2" style="width: 5.8%;">LƯƠNG KM<br>(đ)</th>
+                            <th rowspan="2" style="width: 5.8%;">PHÍ TỈNH<br>(đ)</th>
+                            <th rowspan="2" style="width: 6.2%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
+                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ<br>(đ)</th>
                             <th rowspan="3" style="width: 3.2%;">KHO</th>
                             <th colspan="2" rowspan="2" style="width: 9.1%;">TRỌNG TẢI</th>
                             <th rowspan="3" style="width: 10.6%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:7.2px;">CHỨNG TỪ</span></th>
                         </tr>
                         <tr>
-                            <th colspan="7" class="sub-header-split">(đã chia theo tải)</th>
-                        </tr>
-                        <tr>
                             <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
                             <th style="width: 5.2%;">Đơn giá<br>(đ)</th>
                             <th style="width: 5.8%;">Thành tiền<br>(đ)</th>
-                            <th style="width: 5.8%;">LƯƠNG KM</th>
-                            <th style="width: 5.8%;">PHÍ TỈNH</th>
-                            <th style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th style="width: 6.8%;">TỔNG PHÍ</th>
+                        </tr>
+                        <tr>
+                            <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
                             <th style="width: 4.6%;">Kg</th>
                             <th style="width: 4.5%;">%</th>
                         </tr>
