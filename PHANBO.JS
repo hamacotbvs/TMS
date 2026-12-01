@@ -478,12 +478,16 @@ function tinhDuLieuChiTietPhanBo(
         let taiSon = 0;
         let taiTbvs = 0;
         let taiKhac = 0;
+        const khoXuatSet = new Set();
         sortedDons.forEach((d) => {
             const tai = Number(d.tTai) || 0;
             const nganh = layNganhTheoKhoXuat(d.khoXuat);
             if (nganh === "Sơn") taiSon += tai;
             else if (nganh === "TBVS") taiTbvs += tai;
             else taiKhac += tai;
+
+            const khoStr = d.khoXuat !== undefined && d.khoXuat !== null ? String(d.khoXuat).trim() : "";
+            if (khoStr && khoStr !== "--") khoXuatSet.add(khoStr);
         });
 
         const tongTaiChuyen = taiSon + taiTbvs;
@@ -626,7 +630,7 @@ function tinhDuLieuChiTietPhanBo(
             ngayStr: trip.ngayStr,
             soChuyen: trip.soChuyen,
             noiGiao: `${trip.ngayStr} - ${trip.bienSo} - CHUYẾN ${trip.soChuyen}`,
-            kho: "",
+            kho: Array.from(khoXuatSet).join(", "),
             km: kmChuyen,
             tieuThuLit: tieuHaoLit,
             donGiaDau,
@@ -1012,10 +1016,13 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     ? fmtInt(r.phanBoTbvs)
                     : (r.chungTu || "");
                 const lastColClass = r.isTongChuyen ? "txt-right num-cell" : "txt-left txt-cell";
+                const noiGiaoClass = r.isTongChuyen
+                    ? "txt-left txt-cell"
+                    : "txt-left doi-tuong-cell";
 
                 return `
                     <tr${trClass}>
-                        <td class="txt-left txt-cell">${r.noiGiao || ""}</td>
+                        <td class="${noiGiaoClass}">${r.noiGiao || ""}</td>
                         <td class="txt-right num-cell">${fmtKm(r.km)}</td>
                         <td class="txt-right num-cell">${fmtDec2(r.tieuThuLit)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.donGiaDau)}</td>
@@ -1054,26 +1061,26 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     }
                     body {
                         font-family: "Times New Roman", Times, serif;
-                        font-size: 9.5px;
+                        font-size: 11.5px;
                         color: #000;
                         margin: 0;
                         padding: 0;
                     }
                     .company-header {
                         font-weight: bold;
-                        font-size: 9.5px;
+                        font-size: 11.5px;
                         line-height: 1.25;
                         text-align: left;
                     }
                     .doc-title {
                         text-align: center;
                         font-weight: bold;
-                        font-size: 13.5px;
+                        font-size: 15.5px;
                         margin: 4px 0 6px 0;
                         text-transform: uppercase;
                     }
                     .receiver-block {
-                        font-size: 9.5px;
+                        font-size: 11.5px;
                         line-height: 1.35;
                         margin-bottom: 5px;
                     }
@@ -1084,16 +1091,19 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     }
                     th, td {
                         border: 1px solid #000;
-                        padding: 2px 2.5px;
-                        font-size: 8.3px;
+                        padding: 2px 2px;
+                        font-size: 10.3px;
                         line-height: 1.15;
                         word-wrap: break-word;
                     }
                     td.txt-cell {
-                        font-size: 8.3px;
+                        font-size: 10.3px;
+                    }
+                    td.doi-tuong-cell {
+                        font-size: 8.3px !important;
                     }
                     td.num-cell {
-                        font-size: 10.3px;
+                        font-size: 12.3px;
                     }
                     th {
                         background-color: #bfbfbf !important;
@@ -1108,16 +1118,17 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         print-color-adjust: exact;
                         color: #111827;
                         font-weight: normal;
-                        font-size: 7.5px;
+                        font-size: 9.5px;
+                    }
+                    .row-detail td {
+                        border: 0.4px solid #64748b !important;
                     }
                     .row-trip-sum td {
                         background-color: #e5e7eb !important;
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
-                    }
-                    .row-detail td {
-                        border: 0.4px solid #64748b !important;
+                        border: 1.4px solid #000 !important;
                     }
                     .row-kho41-italic,
                     .row-kho41-italic td {
@@ -1131,10 +1142,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
-                        font-size: 10.3px;
+                        font-size: 12.3px;
                     }
                     .row-total td.txt-center {
-                        font-size: 8.3px;
+                        font-size: 10.3px;
                     }
                     .sub-section-title {
                         margin-top: 8px;
@@ -1143,7 +1154,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         padding: 2px 4px;
                         text-align: center;
                         font-weight: bold;
-                        font-size: 9px;
+                        font-size: 11px;
                         background-color: #bfbfbf !important;
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
@@ -1152,7 +1163,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-weight: bold;
                         text-align: right;
                         padding: 3px 4px;
-                        font-size: 11px;
+                        font-size: 13px;
                     }
                     .footer-sign {
                         margin-top: 10px;
@@ -1163,7 +1174,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         justify-content: space-around;
                         text-align: center;
                         font-weight: bold;
-                        font-size: 9.5px;
+                        font-size: 11.5px;
                     }
                     @media print {
                         .no-print { display: none !important; }
@@ -1191,26 +1202,26 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 <table>
                     <thead>
                         <tr>
-                            <th rowspan="3" style="width: 28.8%;">NƠI GIAO</th>
-                            <th rowspan="3" style="width: 3.2%;">KM</th>
-                            <th colspan="3" style="width: 16.2%;">PHÍ DẦU</th>
-                            <th rowspan="2" style="width: 5.8%;">LƯƠNG KM<br>(đ)</th>
-                            <th rowspan="2" style="width: 5.8%;">PHÍ TỈNH<br>(đ)</th>
-                            <th rowspan="2" style="width: 6.2%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
-                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ<br>(đ)</th>
+                            <th rowspan="3" style="width: 37.6%;">NƠI GIAO</th>
+                            <th rowspan="3" style="width: 2.5%;">KM</th>
+                            <th colspan="3" style="width: 14.1%;">PHÍ DẦU</th>
+                            <th rowspan="2" style="width: 4.8%;">LƯƠNG KM<br>(đ)</th>
+                            <th rowspan="2" style="width: 4.3%;">PHÍ TỈNH<br>(đ)</th>
+                            <th rowspan="2" style="width: 5.0%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
+                            <th rowspan="2" style="width: 6.4%;">TỔNG PHÍ<br>(đ)</th>
                             <th rowspan="3" style="width: 3.2%;">KHO</th>
-                            <th colspan="2" rowspan="2" style="width: 9.1%;">TRỌNG TẢI</th>
-                            <th rowspan="3" style="width: 10.6%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:7.2px;">CHỨNG TỪ</span></th>
+                            <th colspan="2" rowspan="2" style="width: 8.0%;">TRỌNG TẢI</th>
+                            <th rowspan="3" style="width: 9.4%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:9px;">CHỨNG TỪ</span></th>
                         </tr>
                         <tr>
-                            <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
-                            <th style="width: 5.2%;">Đơn giá<br>(đ)</th>
-                            <th style="width: 5.8%;">Thành tiền<br>(đ)</th>
+                            <th style="width: 4.3%;">Tiêu thụ<br>(lít)</th>
+                            <th style="width: 4.4%;">Đơn giá<br>(đ)</th>
+                            <th style="width: 5.4%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
                             <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
-                            <th style="width: 4.6%;">Kg</th>
-                            <th style="width: 4.5%;">%</th>
+                            <th style="width: 4.1%;">Kg</th>
+                            <th style="width: 3.9%;">%</th>
                         </tr>
                     </thead>
                     <tbody>
