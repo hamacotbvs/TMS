@@ -27,6 +27,14 @@ function vietHoaChuCaiDau(str) {
         .replace(/(^|\s|[-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
 }
 
+function escapeHtml(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
 function parseDateObj(ngayStr) {
     if (!ngayStr || typeof ngayStr !== "string") return null;
     const clean = ngayStr.trim().split(" ")[0];
@@ -576,7 +584,10 @@ function tinhDuLieuChiTietPhanBo(
             phanBoTbvs: phanBoTbvsChuyen
         });
 
-        // 2. Các dòng chi tiết bên dưới chuyến: NƠI GIAO = vungTieuThu, các cột còn lại gom (doiTuong - khoXuat - KM - tTai - Chứng từ)
+        // 2. Một dòng chi tiết duy nhất cho chuyến: NƠI GIAO = vungTieuThu (xuống dòng nếu nhiều), các cột còn lại gom (doiTuong - khoXuat - KM - tTai - Chứng từ) xuống dòng từng đơn
+        const vungSet = new Set();
+        const chiTietLines = [];
+
         sortedDons.forEach((don, idx) => {
             let kmDon = 0;
             const kmKT = laySoHopLe(don.kmKetThucGiaoHang);
@@ -594,21 +605,33 @@ function tinhDuLieuChiTietPhanBo(
                 }
             }
 
-            const vung = don.vungTieuThu ? vietHoaChuCaiDau(don.vungTieuThu) : "";
-            const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
-            const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+            const vungRaw = don.vungTieuThu !== undefined && don.vungTieuThu !== null ? String(don.vungTieuThu).trim() : "";
+            if (vungRaw) {
+                vungSet.add(vietHoaChuCaiDau(vungRaw));
+            }
+
+            const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "---";
+            const kho = don.khoXuat !== undefined && don.khoXuat !== null && String(don.khoXuat).trim() !== ""
+                ? String(don.khoXuat).trim()
+                : "---";
             const kmStr = fmtKmVal(kmDon);
             const taiVal = Number(don.tTai) || 0;
             const taiStr = taiVal.toLocaleString("vi-VN");
-            const ct = layChungTuDon(don);
+            const ct = layChungTuDon(don) || "---";
 
-            const infoGom = `${dt || "---"} - ${kho || "---"} - ${kmStr} - ${taiStr} - ${ct || "---"}`;
+            chiTietLines.push(
+                `${escapeHtml(dt)} - ${escapeHtml(kho)} - ${escapeHtml(kmStr)} - ${escapeHtml(taiStr)} - ${escapeHtml(ct)}`
+            );
+        });
 
-            bangKeRows.push({
-                type: "detail",
-                noiGiao: vung || "---",
-                infoGom
-            });
+        const vungHtml = vungSet.size > 0
+            ? Array.from(vungSet).map((v) => escapeHtml(v)).join("<br>")
+            : "---";
+
+        bangKeRows.push({
+            type: "detail",
+            noiGiaoHtml: vungHtml,
+            infoGomHtml: chiTietLines.join("<br>")
         });
 
         return {
@@ -903,14 +926,14 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 if (r.type === "detail") {
                     return `
                         <tr class="row-detail">
-                            <td class="txt-left">${r.noiGiao}</td>
-                            <td colspan="12" class="txt-left">${r.infoGom}</td>
+                            <td class="txt-left">${r.noiGiaoHtml}</td>
+                            <td colspan="12" class="txt-left">${r.infoGomHtml}</td>
                         </tr>
                     `;
                 }
                 return `
                     <tr class="row-trip-sum">
-                        <td class="txt-left">${r.noiGiao || ""}</td>
+                        <td class="txt-left">${escapeHtml(r.noiGiao || "")}</td>
                         <td class="txt-right">${fmtKm(r.km)}</td>
                         <td class="txt-right">${fmtDec2(r.tieuThuLit)}</td>
                         <td class="txt-right">${fmtInt(r.donGiaDau)}</td>
@@ -982,7 +1005,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         border: 1px solid #000;
                         padding: 2px 3px;
                         font-size: 8.5px;
-                        line-height: 1.15;
+                        line-height: 1.2;
                         word-wrap: break-word;
                     }
                     th {
@@ -1005,7 +1028,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-size: 8px;
                         font-style: italic;
                         color: #1e293b;
-                        padding: 1.5px 4px;
+                        padding: 2px 4px;
                     }
                     .txt-left { text-align: left; }
                     .txt-right { text-align: right; }
