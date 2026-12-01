@@ -1011,22 +1011,22 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 const lastColVal = r.isTongChuyen
                     ? fmtInt(r.phanBoTbvs)
                     : (r.chungTu || "");
-                const lastColClass = r.isTongChuyen ? "txt-right" : "txt-left";
+                const lastColClass = r.isTongChuyen ? "txt-right num-cell" : "txt-left txt-cell";
 
                 return `
                     <tr${trClass}>
-                        <td class="txt-left">${r.noiGiao || ""}</td>
-                        <td class="txt-right">${fmtKm(r.km)}</td>
-                        <td class="txt-right">${fmtDec2(r.tieuThuLit)}</td>
-                        <td class="txt-right">${fmtInt(r.donGiaDau)}</td>
-                        <td class="txt-right">${fmtInt(r.thanhTienDau)}</td>
-                        <td class="txt-right">${fmtInt(r.luongKm)}</td>
-                        <td class="txt-right">${fmtInt(r.phiTinh)}</td>
-                        <td class="txt-right">${fmtInt(r.epassPhaBen)}</td>
-                        <td class="txt-right">${fmtInt(r.tongPhi)}</td>
-                        <td class="txt-center">${r.kho || ""}</td>
-                        <td class="txt-right">${fmtInt(r.trongTai)}</td>
-                        <td class="txt-right">${fmtPct(r.pctTbvs)}</td>
+                        <td class="txt-left txt-cell">${r.noiGiao || ""}</td>
+                        <td class="txt-right num-cell">${fmtKm(r.km)}</td>
+                        <td class="txt-right num-cell">${fmtDec2(r.tieuThuLit)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.donGiaDau)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.thanhTienDau)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.luongKm)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.phiTinh)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.epassPhaBen)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.tongPhi)}</td>
+                        <td class="txt-center num-cell">${r.kho || ""}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.trongTai)}</td>
+                        <td class="txt-right num-cell">${fmtPct(r.pctTbvs)}</td>
                         <td class="${lastColClass}">${lastColVal}</td>
                     </tr>
                 `;
@@ -1089,6 +1089,12 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         line-height: 1.15;
                         word-wrap: break-word;
                     }
+                    td.txt-cell {
+                        font-size: 8.3px;
+                    }
+                    td.num-cell {
+                        font-size: 10.3px;
+                    }
                     th {
                         background-color: #bfbfbf !important;
                         -webkit-print-color-adjust: exact;
@@ -1125,6 +1131,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
+                        font-size: 10.3px;
+                    }
+                    .row-total td.txt-center {
+                        font-size: 8.3px;
                     }
                     .sub-section-title {
                         margin-top: 8px;
@@ -1142,7 +1152,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-weight: bold;
                         text-align: right;
                         padding: 3px 4px;
-                        font-size: 9px;
+                        font-size: 11px;
                     }
                     .footer-sign {
                         margin-top: 10px;
