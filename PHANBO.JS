@@ -97,11 +97,24 @@ function layGiaTriKmKetThuc(don) {
     return Number.isNaN(n) ? Infinity : n;
 }
 
+function laySoHopLe(val) {
+    if (val === undefined || val === null) return NaN;
+    const s = String(val).trim();
+    if (!s) return NaN;
+    const n = Number(s);
+    return Number.isNaN(n) ? NaN : n;
+}
+
 function layNganhTheoKhoXuat(khoXuat) {
     const kho = khoXuat !== undefined && khoXuat !== null ? String(khoXuat).trim() : "";
     if (kho === "41") return "Sơn";
     if (kho === "61" || kho === "69") return "TBVS";
     return "Khác";
+}
+
+function laKhoTbvs(khoXuat) {
+    const kho = khoXuat !== undefined && khoXuat !== null ? String(khoXuat).trim() : "";
+    return kho === "61" || kho === "69";
 }
 
 function layNguongNoiO(ptList, bienSo, dateObj) {
@@ -206,45 +219,37 @@ function khopChuyenPhi(record, bienSo, ngayChuan, soChuyen) {
     return String(rawChuyen).trim() === String(soChuyen).trim();
 }
 
-function tinhKmDiVeChoPhiTinh(trip, allTrips, fallbackKm = 0) {
-    const sorted = [...(trip.dons || [])].sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
-    let kmDi = 0;
-    let kmVe = 0;
+function tinhKmDiChuyen(sortedDons) {
+    if (!Array.isArray(sortedDons) || sortedDons.length === 0) return 0;
+    const kmBD = laySoHopLe(sortedDons[0].kmBatDauGiaoHang);
+    const kmKT = laySoHopLe(sortedDons[sortedDons.length - 1].kmKetThucGiaoHang);
+    if (!Number.isNaN(kmBD) && !Number.isNaN(kmKT)) {
+        return Math.max(0, kmKT - kmBD);
+    }
+    return 0;
+}
 
-    if (sorted.length > 0) {
-        const rawBD = sorted[0].kmBatDauGiaoHang;
-        const rawKT = sorted[sorted.length - 1].kmKetThucGiaoHang;
-        const hasBD = rawBD !== undefined && rawBD !== null && String(rawBD).trim() !== "";
-        const hasKT = rawKT !== undefined && rawKT !== null && String(rawKT).trim() !== "";
-        const kmBD = Number(rawBD);
-        const kmKT = Number(rawKT);
+function tinhKmVeChuyen(trip, allTrips) {
+    if (!trip || !Array.isArray(trip.dons) || trip.dons.length === 0) return 0;
+    const sorted = [...trip.dons].sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
+    const kmKT = laySoHopLe(sorted[sorted.length - 1].kmKetThucGiaoHang);
+    if (Number.isNaN(kmKT) || !Array.isArray(allTrips)) return 0;
 
-        if (hasBD && hasKT && !Number.isNaN(kmBD) && !Number.isNaN(kmKT)) {
-            kmDi = kmKT - kmBD;
-        }
+    const idx = allTrips.findIndex((t) => t.key === trip.key);
+    if (idx < 0) return 0;
 
-        if (hasKT && !Number.isNaN(kmKT) && Array.isArray(allTrips)) {
-            const idx = allTrips.findIndex((t) => t.key === trip.key);
-            if (idx >= 0) {
-                for (let i = idx + 1; i < allTrips.length; i++) {
-                    const nextTrip = allTrips[i];
-                    if (nextTrip.bienSo === trip.bienSo && Array.isArray(nextTrip.dons) && nextTrip.dons.length > 0) {
-                        const nextSorted = [...nextTrip.dons].sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
-                        const rawBDSau = nextSorted[0].kmBatDauGiaoHang;
-                        const hasBDSau = rawBDSau !== undefined && rawBDSau !== null && String(rawBDSau).trim() !== "";
-                        const kmBDSau = Number(rawBDSau);
-                        if (hasBDSau && !Number.isNaN(kmBDSau)) {
-                            kmVe = kmBDSau - kmKT;
-                        }
-                        break;
-                    }
-                }
+    for (let i = idx + 1; i < allTrips.length; i++) {
+        const nextTrip = allTrips[i];
+        if (nextTrip.bienSo === trip.bienSo && Array.isArray(nextTrip.dons) && nextTrip.dons.length > 0) {
+            const nextSorted = [...nextTrip.dons].sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
+            const kmBDSau = laySoHopLe(nextSorted[0].kmBatDauGiaoHang);
+            if (!Number.isNaN(kmBDSau)) {
+                return Math.max(0, kmBDSau - kmKT);
             }
+            break;
         }
     }
-
-    const tong = kmDi + kmVe;
-    return tong > 0 ? tong : (Number(fallbackKm) || 0);
+    return 0;
 }
 
 function tinhPhiTinhChuyen(trip, allTrips, kmChuyen, nguongNoiO, dsTaiXe, dsGiaoNhan) {
@@ -257,7 +262,7 @@ function tinhPhiTinhChuyen(trip, allTrips, kmChuyen, nguongNoiO, dsTaiXe, dsGiao
         return sum + (Number(d.sonTbvsKg) || 0) + (Number(d.botTretKg) || 0);
     }, 0);
 
-    const kmDiVe = tinhKmDiVeChoPhiTinh(trip, allTrips, kmChuyen);
+    const kmDiVe = Number(kmChuyen) || 0;
 
     if (typeof window.tinhPhiTinhChuyen === "function") {
         const kq = window.tinhPhiTinhChuyen(
@@ -372,7 +377,13 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
     return _refCache;
 }
 
-function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = "", tuKhoaLoc = "") {
+function tinhDuLieuChiTietPhanBo(
+    dsDonVanChuyen = [],
+    refData = {},
+    bienSoLoc = "",
+    tuKhoaLoc = "",
+    cheDoXuat = "tat-ca"
+) {
     const keySearch = loaiBoDau(tuKhoaLoc);
     let donsHopLe = (dsDonVanChuyen || []).filter(laDonDaGiao);
 
@@ -424,13 +435,19 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
         }
     });
 
-    const dsChuyen = Object.values(tripMap).sort((a, b) => {
+    let dsChuyen = Object.values(tripMap).sort((a, b) => {
         const ta = a.dateObj?.getTime() || 0;
         const tb = b.dateObj?.getTime() || 0;
         if (ta !== tb) return ta - tb;
         if (a.bienSo !== b.bienSo) return a.bienSo.localeCompare(b.bienSo);
         return a.soChuyen - b.soChuyen;
     });
+
+    if (cheDoXuat === "tbvs") {
+        dsChuyen = dsChuyen.filter((trip) =>
+            (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat))
+        );
+    }
 
     const tongThang = {
         soChuyen: dsChuyen.length,
@@ -444,19 +461,13 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
     const bangKeChiTiet = [];
 
     const rows = dsChuyen.map((trip) => {
-        trip.dons.sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
+        const sortedDons = [...trip.dons].sort((a, b) => layGiaTriKmKetThuc(a) - layGiaTriKmKetThuc(b));
 
-        const donCoKm = trip.dons.find(
-            (d) => d.kmChuyen !== undefined && d.kmChuyen !== null && !Number.isNaN(Number(d.kmChuyen))
-        );
-        let kmChuyen = donCoKm ? Number(donCoKm.kmChuyen) : 0;
-        if (!donCoKm && trip.dons.length > 0) {
-            const kmBD = Number(trip.dons[0].kmBatDauGiaoHang) || 0;
-            const kmKT = Number(trip.dons[trip.dons.length - 1].kmKetThucGiaoHang) || 0;
-            kmChuyen = Math.max(0, kmKT - kmBD);
-        }
+        const kmDi = tinhKmDiChuyen(sortedDons);
+        const kmVe = tinhKmVeChuyen(trip, dsChuyen);
+        const kmChuyen = kmDi + kmVe;
 
-        const donCoNhienLieu = trip.dons.find(
+        const donCoNhienLieu = sortedDons.find(
             (d) =>
                 d.tieuHaoNhienLieu !== undefined &&
                 d.tieuHaoNhienLieu !== null &&
@@ -467,14 +478,13 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
         let taiSon = 0;
         let taiTbvs = 0;
         let taiKhac = 0;
-        trip.dons.forEach((d) => {
+        sortedDons.forEach((d) => {
             const tai = Number(d.tTai) || 0;
             const nganh = layNganhTheoKhoXuat(d.khoXuat);
             if (nganh === "Sơn") taiSon += tai;
             else if (nganh === "TBVS") taiTbvs += tai;
             else taiKhac += tai;
         });
-        const tongTaiChuyen = taiSon + taiTbvs + taiKhac;
 
         const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
         const dsTaiXe = Array.from(trip.taiXeSet);
@@ -540,22 +550,32 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
         tongThang.tbvs.epassPhaBen += tbvsEpassPhaBen;
         tongThang.tbvs.tongPhi += phanBoTbvsChuyen;
 
-        // Gom nhóm theo từng đơn trong chuyến giống cấu trúc BẢNG KÊ VẬN CHUYỂN THÁNG
+        // Tính KM từng chặng thực tế theo đồng hồ kmBatDauGiaoHang / kmKetThucGiaoHang
         const groupedStops = [];
         const stopIndexMap = {};
-        const totalTaiDon = trip.dons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
-        const donCount = trip.dons.length || 1;
+        const totalTaiDon = sortedDons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
+        const donCount = sortedDons.length || 1;
 
-        trip.dons.forEach((don, idx) => {
+        sortedDons.forEach((don, idx) => {
+            let kmDon = 0;
+            const kmKT = laySoHopLe(don.kmKetThucGiaoHang);
+            if (!Number.isNaN(kmKT)) {
+                if (idx === 0) {
+                    const kmBD = laySoHopLe(don.kmBatDauGiaoHang);
+                    if (!Number.isNaN(kmBD)) {
+                        kmDon = kmKT - kmBD;
+                    }
+                } else {
+                    const kmKTTruoc = laySoHopLe(sortedDons[idx - 1]?.kmKetThucGiaoHang);
+                    if (!Number.isNaN(kmKTTruoc)) {
+                        kmDon = kmKT - kmKTTruoc;
+                    }
+                }
+            }
+
             const taiDon = Number(don.tTai) || 0;
             const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
             const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
-
-            const kmDon =
-                idx === donCount - 1
-                    ? Math.max(0, kmChuyen - trip.dons.slice(0, -1).reduce((s, d) => s + (Number(d.kmDonTinh) || 0), 0))
-                    : Math.round(kmChuyen * ratioDon * 10) / 10;
-            don.kmDonTinh = kmDon;
 
             const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
             const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
@@ -599,7 +619,6 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
             }
         });
 
-        // 1. Dòng tổng của chuyến (giống dòng tổng từng chuyến trong BẢNG KÊ VẬN CHUYỂN THÁNG)
         bangKeChiTiet.push({
             isTongChuyen: true,
             bienSo: trip.bienSo,
@@ -622,7 +641,6 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
             chungTu: ""
         });
 
-        // 2. Các dòng chi tiết bên dưới chuyến
         groupedStops.forEach((stop) => {
             const tongTaiStop = stop.trongTaiSon + stop.trongTaiTbvs;
             const pctTbvsStop = tongTaiStop > 0 ? (stop.trongTaiTbvs / tongTaiStop) * 100 : tyLeTbvsFrac * 100;
@@ -651,6 +669,30 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
             });
         });
 
+        if (kmVe > 0) {
+            bangKeChiTiet.push({
+                isTongChuyen: false,
+                bienSo: trip.bienSo,
+                ngayStr: trip.ngayStr,
+                soChuyen: trip.soChuyen,
+                noiGiao: "Về kho",
+                kho: "",
+                km: kmVe,
+                tieuThuLit: 0,
+                donGiaDau,
+                thanhTienDau: 0,
+                luongKm: 0,
+                phiTinh: 0,
+                epassPhaBen: 0,
+                tongPhi: 0,
+                trongTaiSon: 0,
+                trongTaiTbvs: 0,
+                pctTbvs: 0,
+                phanBoTbvs: 0,
+                chungTu: ""
+            });
+        }
+
         return {
             ...trip,
             taiXeLabel,
@@ -668,6 +710,60 @@ function tinhDuLieuChiTietPhanBo(dsDonVanChuyen = [], refData = {}, bienSoLoc = 
     return { rows, tongThang, bangKeChiTiet };
 }
 
+function moChonCheDoXuatPdf(btnPdf) {
+    let popover = document.getElementById("popoverCheDoPdfPhanBo");
+    if (popover) {
+        popover.remove();
+        return;
+    }
+
+    popover = document.createElement("div");
+    popover.id = "popoverCheDoPdfPhanBo";
+    popover.style.cssText =
+        "position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px; box-shadow: 0 6px 18px rgba(0,0,0,0.15); display: flex; flex-direction: column; gap: 5px; min-width: 175px; font-family: Arial, sans-serif;";
+
+    if (btnPdf) {
+        const rect = btnPdf.getBoundingClientRect();
+        popover.style.top = `${Math.min(window.innerHeight - 105, rect.bottom + 6)}px`;
+        popover.style.left = `${Math.max(8, Math.min(window.innerWidth - 190, rect.left))}px`;
+    } else {
+        popover.style.top = "80px";
+        popover.style.left = "50%";
+    }
+
+    popover.innerHTML = `
+        <div style="font-size:11px; font-weight:700; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
+            Xuất PDF Bảng kê phân bổ
+        </div>
+        <button type="button" data-mode="tat-ca" style="text-align:left; padding:6px 8px; border:1px solid #bfdbfe; background:#eff6ff; color:#1e40af; border-radius:5px; font-size:11.5px; font-weight:600; cursor:pointer;">
+            Tất cả (tất cả chuyến)
+        </button>
+        <button type="button" data-mode="tbvs" style="text-align:left; padding:6px 8px; border:1px solid #e9d5ff; background:#faf5ff; color:#7e22ce; border-radius:5px; font-size:11.5px; font-weight:600; cursor:pointer;">
+            TBVS (chuyến có kho 61, 69)
+        </button>
+    `;
+
+    popover.querySelectorAll("button[data-mode]").forEach((b) => {
+        b.onclick = () => {
+            const mode = b.getAttribute("data-mode") || "tat-ca";
+            popover.remove();
+            window.xuatPdfBangKePhanBo?.(mode);
+        };
+    });
+
+    document.body.appendChild(popover);
+
+    setTimeout(() => {
+        const closeOutside = (ev) => {
+            if (!popover.contains(ev.target) && ev.target !== btnPdf && !(btnPdf && btnPdf.contains(ev.target))) {
+                popover.remove();
+                document.removeEventListener("click", closeOutside);
+            }
+        };
+        document.addEventListener("click", closeOutside);
+    }, 0);
+}
+
 function ganNutXuatPdfVaoPanelPhanBo() {
     const btnTai = document.getElementById("btnTaiPhanBo");
     if (!btnTai || !btnTai.parentNode || document.getElementById("btnXuatPdfPhanBo")) return;
@@ -675,12 +771,12 @@ function ganNutXuatPdfVaoPanelPhanBo() {
     const btnPdf = document.createElement("button");
     btnPdf.id = "btnXuatPdfPhanBo";
     btnPdf.type = "button";
-    btnPdf.title = "Xuất PDF Bảng kê phân bổ phí xe (tất cả phương tiện)";
+    btnPdf.title = "Xuất PDF Bảng kê phân bổ phí xe";
     btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
     btnPdf.style.cssText =
         "padding: 8px 11px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;";
     btnPdf.addEventListener("click", () => {
-        window.xuatPdfBangKePhanBo?.();
+        moChonCheDoXuatPdf(btnPdf);
     });
 
     btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
@@ -706,7 +802,8 @@ export async function renderTabPhanBo({
             dsDonVanChuyen,
             refData,
             bienSoLoc,
-            tuKhoaLoc
+            tuKhoaLoc,
+            "tat-ca"
         );
 
         const fmtVnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")} đ`;
@@ -768,7 +865,8 @@ export async function renderTabPhanBo({
     }
 }
 
-export async function xuatPdfBangKePhanBo() {
+export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
+    const mode = cheDoXuat === "tbvs" ? "tbvs" : "tat-ca";
     const btnPdf = document.getElementById("btnXuatPdfPhanBo");
     const oldHtml = btnPdf ? btnPdf.innerHTML : "";
     if (btnPdf) {
@@ -800,9 +898,23 @@ export async function xuatPdfBangKePhanBo() {
         }
 
         const refData = await taiDuLieuPhuTroPhanBo(false);
-        const { tongThang, bangKeChiTiet } = tinhDuLieuChiTietPhanBo(dsDon, refData, "", "");
+        const { tongThang, bangKeChiTiet } = tinhDuLieuChiTietPhanBo(
+            dsDon,
+            refData,
+            "",
+            "",
+            mode
+        );
 
         const fmtInt = (v) => Math.round(Number(v) || 0).toLocaleString("vi-VN");
+        const fmtKm = (v) => {
+            const num = Number(v) || 0;
+            const hasDec = Math.abs(num % 1) > 0.0001;
+            return num.toLocaleString("vi-VN", {
+                minimumFractionDigits: hasDec ? 1 : 0,
+                maximumFractionDigits: hasDec ? 1 : 0
+            });
+        };
         const fmtDec2 = (v) =>
             (Number(v) || 0).toLocaleString("vi-VN", {
                 minimumFractionDigits: 2,
@@ -825,7 +937,6 @@ export async function xuatPdfBangKePhanBo() {
         let tongTaiTbvs = 0;
         let tongPhanBoTbvs = 0;
 
-        // Cộng tổng từ các dòng tổng chuyến để tránh cộng trùng các dòng chi tiết bên dưới
         const tongChuyenRows = bangKeChiTiet.filter((r) => r.isTongChuyen);
         tongChuyenRows.forEach((r) => {
             tongKm += Number(r.km) || 0;
@@ -877,7 +988,7 @@ export async function xuatPdfBangKePhanBo() {
                     <tr${trClass}>
                         <td class="txt-left">${r.noiGiao || ""}</td>
                         <td class="txt-center">${r.kho || ""}</td>
-                        <td class="txt-right">${fmtInt(r.km)}</td>
+                        <td class="txt-right">${fmtKm(r.km)}</td>
                         <td class="txt-right">${fmtDec2(r.tieuThuLit)}</td>
                         <td class="txt-right">${fmtInt(r.donGiaDau)}</td>
                         <td class="txt-right">${fmtInt(r.thanhTienDau)}</td>
@@ -896,6 +1007,7 @@ export async function xuatPdfBangKePhanBo() {
             .join("");
 
         const ngayLapStr = `Cần Thơ, ngày ${String(ngayCuoiThang).padStart(2, "0")} tháng ${mm2} năm ${namNum}`;
+        const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
 
         const printWindow = window.open("", "_blank", "width=1280,height=860");
         if (!printWindow) {
@@ -908,7 +1020,7 @@ export async function xuatPdfBangKePhanBo() {
             <html lang="vi">
             <head>
                 <meta charset="UTF-8">
-                <title>Bảng Kê Phân Bổ Phí Xe Tháng ${mm2}/${namNum}</title>
+                <title>Bảng Kê Phân Bổ Phí Xe Tháng ${mm2}/${namNum} - ${labelCheDo}</title>
                 <style>
                     @page {
                         size: A4 landscape;
@@ -1013,7 +1125,7 @@ export async function xuatPdfBangKePhanBo() {
             </head>
             <body>
                 <div class="no-print" style="background:#f1f5f9; padding:6px 10px; margin-bottom:8px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif;">
-                    <span style="font-size:11.5px; color:#334155;">Bảng kê phân bổ phí xe tháng <b>${mm2}/${namNum}</b> (Tất cả phương tiện)</span>
+                    <span style="font-size:11.5px; color:#334155;">Bảng kê phân bổ phí xe tháng <b>${mm2}/${namNum}</b> — Chế độ: <b>${labelCheDo}</b></span>
                     <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:4px 10px; border-radius:4px; font-size:11.5px; cursor:pointer;">Đóng</button>
                 </div>
 
@@ -1057,7 +1169,7 @@ export async function xuatPdfBangKePhanBo() {
                         ${rowsHtml}
                         <tr class="row-total">
                             <td colspan="2" class="txt-center">TỔNG</td>
-                            <td class="txt-right">${fmtInt(tongKm)}</td>
+                            <td class="txt-right">${fmtKm(tongKm)}</td>
                             <td class="txt-right">${fmtDec2(tongLit)}</td>
                             <td class="txt-right"></td>
                             <td class="txt-right">${fmtInt(tongTienDau)}</td>
