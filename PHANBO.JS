@@ -1103,13 +1103,13 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-size: 10.3px;
                     }
                     td.doi-tuong-cell {
-                        font-size: 8.3px !important;
+                        font-size: 9.3px !important;
                     }
                     td.num-cell {
-                        font-size: 11.3px;
+                        font-size: 10.3px;
                     }
                     td.kho-trip-sum {
-                        font-size: 10px !important;
+                        font-size: 9px !important;
                     }
                     th {
                         background-color: #bfbfbf !important;
@@ -1148,7 +1148,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
-                        font-size: 11.3px;
+                        font-size: 10.3px;
                     }
                     .row-total td.txt-center {
                         font-size: 10.3px;
@@ -1169,7 +1169,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-weight: bold;
                         text-align: right;
                         padding: 3px 4px;
-                        font-size: 12px;
+                        font-size: 11px;
                     }
                     .footer-sign {
                         margin-top: 10px;
