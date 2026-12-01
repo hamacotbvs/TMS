@@ -944,6 +944,12 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 maximumFractionDigits: 1
             })}%`;
         };
+        const fmtTbvsSlashTong = (tbvsVal, tongVal) => {
+            const sTbvs = fmtInt(tbvsVal);
+            const sTong = fmtInt(tongVal);
+            if (!sTbvs && !sTong) return "";
+            return `${sTbvs || "0"} / ${sTong || "0"}`;
+        };
 
         let tongKm = 0;
         let tongLit = 0;
@@ -952,6 +958,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
         let tongPhiTinh = 0;
         let tongEpassPhaBen = 0;
         let tongPhi = 0;
+        let tongPhanBoTbvs = 0;
         let tongTai = 0;
         let tongTaiSon = 0;
         let tongTaiTbvs = 0;
@@ -965,6 +972,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             tongPhiTinh += Number(r.phiTinh) || 0;
             tongEpassPhaBen += Number(r.epassPhaBen) || 0;
             tongPhi += Number(r.tongPhi) || 0;
+            tongPhanBoTbvs += Number(r.phanBoTbvs) || 0;
             tongTai += Number(r.trongTai) || 0;
             tongTaiSon += Number(r.trongTaiSon) || 0;
             tongTaiTbvs += Number(r.trongTaiTbvs) || 0;
@@ -1000,7 +1008,17 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         </tr>
                     `;
                 }
-                const trClass = r.isTongChuyen ? ' class="row-trip-sum"' : ' class="row-detail"';
+                const isKho41Detail = !r.isTongChuyen && String(r.kho || "").trim() === "41";
+                const classes = [];
+                if (r.isTongChuyen) classes.push("row-trip-sum");
+                else classes.push("row-detail");
+                if (isKho41Detail) classes.push("row-kho41-italic");
+                const trClass = classes.length ? ` class="${classes.join(" ")}"` : "";
+
+                const tongPhiCell = r.isTongChuyen
+                    ? fmtTbvsSlashTong(r.phanBoTbvs, r.tongPhi)
+                    : fmtInt(r.tongPhi);
+
                 return `
                     <tr${trClass}>
                         <td class="txt-left">${r.noiGiao || ""}</td>
@@ -1011,7 +1029,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <td class="txt-right">${fmtInt(r.luongKm)}</td>
                         <td class="txt-right">${fmtInt(r.phiTinh)}</td>
                         <td class="txt-right">${fmtInt(r.epassPhaBen)}</td>
-                        <td class="txt-right">${fmtInt(r.tongPhi)}</td>
+                        <td class="txt-right">${tongPhiCell}</td>
                         <td class="txt-center">${r.kho || ""}</td>
                         <td class="txt-right">${fmtInt(r.trongTai)}</td>
                         <td class="txt-right">${fmtPct(r.pctTbvs)}</td>
@@ -1085,6 +1103,14 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-weight: bold;
                         text-align: center;
                     }
+                    th.sub-header-split {
+                        background-color: #e5e7eb !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        color: #111827;
+                        font-weight: normal;
+                        font-size: 7.5px;
+                    }
                     .row-trip-sum td {
                         background-color: #e5e7eb !important;
                         -webkit-print-color-adjust: exact;
@@ -1093,6 +1119,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     }
                     .row-detail td {
                         border: 0.4px solid #64748b !important;
+                    }
+                    .row-kho41-italic,
+                    .row-kho41-italic td {
+                        font-style: italic !important;
                     }
                     .txt-left { text-align: left; }
                     .txt-right { text-align: right; }
@@ -1168,7 +1198,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th rowspan="2" style="width: 5.8%;">LƯƠNG KM</th>
                             <th rowspan="2" style="width: 5.8%;">PHÍ TỈNH</th>
                             <th rowspan="2" style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ</th>
+                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ<br><span style="font-weight:normal; font-size:7.2px;">TBVS / TỔNG</span></th>
                             <th rowspan="3" style="width: 3.2%;">KHO</th>
                             <th colspan="2" style="width: 9.1%;">TRỌNG TẢI</th>
                             <th rowspan="3" style="width: 10.6%;">CHỨNG TỪ</th>
@@ -1181,7 +1211,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th rowspan="2" style="width: 4.5%;">%</th>
                         </tr>
                         <tr>
-                            <th colspan="7" style="font-weight:normal; font-size:7.5px;">(đã chia theo tải)</th>
+                            <th colspan="7" class="sub-header-split">(đã chia theo tải)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1195,7 +1225,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <td class="txt-right">${fmtInt(tongLuongKm)}</td>
                             <td class="txt-right">${fmtInt(tongPhiTinh)}</td>
                             <td class="txt-right">${fmtInt(tongEpassPhaBen)}</td>
-                            <td class="txt-right">${fmtInt(tongPhi)}</td>
+                            <td class="txt-right">${fmtTbvsSlashTong(tongPhanBoTbvs, tongPhi)}</td>
                             <td></td>
                             <td class="txt-right">${fmtInt(tongTai)}</td>
                             <td class="txt-right">${fmtPct(pctTbvsTong)}</td>
