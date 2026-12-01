@@ -944,12 +944,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 maximumFractionDigits: 1
             })}%`;
         };
-        const fmtTbvsSlashTong = (tbvsVal, tongVal) => {
-            const sTbvs = fmtInt(tbvsVal);
-            const sTong = fmtInt(tongVal);
-            if (!sTbvs && !sTong) return "";
-            return `${sTbvs || "0"} / ${sTong || "0"}`;
-        };
 
         let tongKm = 0;
         let tongLit = 0;
@@ -1015,9 +1009,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 if (isKho41Detail) classes.push("row-kho41-italic");
                 const trClass = classes.length ? ` class="${classes.join(" ")}"` : "";
 
-                const tongPhiCell = r.isTongChuyen
-                    ? fmtTbvsSlashTong(r.phanBoTbvs, r.tongPhi)
-                    : fmtInt(r.tongPhi);
+                const lastColVal = r.isTongChuyen
+                    ? fmtInt(r.phanBoTbvs)
+                    : (r.chungTu || "");
+                const lastColClass = r.isTongChuyen ? "txt-right" : "txt-left";
 
                 return `
                     <tr${trClass}>
@@ -1029,11 +1024,11 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <td class="txt-right">${fmtInt(r.luongKm)}</td>
                         <td class="txt-right">${fmtInt(r.phiTinh)}</td>
                         <td class="txt-right">${fmtInt(r.epassPhaBen)}</td>
-                        <td class="txt-right">${tongPhiCell}</td>
+                        <td class="txt-right">${fmtInt(r.tongPhi)}</td>
                         <td class="txt-center">${r.kho || ""}</td>
                         <td class="txt-right">${fmtInt(r.trongTai)}</td>
                         <td class="txt-right">${fmtPct(r.pctTbvs)}</td>
-                        <td class="txt-left">${r.chungTu || ""}</td>
+                        <td class="${lastColClass}">${lastColVal}</td>
                     </tr>
                 `;
             })
@@ -1198,10 +1193,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th rowspan="1" style="width: 5.8%;">LƯƠNG KM</th>
                             <th rowspan="1" style="width: 5.8%;">PHÍ TỈNH</th>
                             <th rowspan="1" style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th rowspan="1" style="width: 6.8%;">TỔNG PHÍ<br><span style="font-weight:normal; font-size:7.2px;">TBVS / TỔNG</span></th>
+                            <th rowspan="1" style="width: 6.8%;">TỔNG PHÍ</th>
                             <th rowspan="3" style="width: 3.2%;">KHO</th>
                             <th colspan="2" rowspan="2" style="width: 9.1%;">TRỌNG TẢI</th>
-                            <th rowspan="3" style="width: 10.6%;">CHỨNG TỪ</th>
+                            <th rowspan="3" style="width: 10.6%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:7.2px;">CHỨNG TỪ</span></th>
                         </tr>
                         <tr>
                             <th colspan="7" class="sub-header-split">(đã chia theo tải)</th>
@@ -1213,7 +1208,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th style="width: 5.8%;">LƯƠNG KM</th>
                             <th style="width: 5.8%;">PHÍ TỈNH</th>
                             <th style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th style="width: 6.8%;">TỔNG PHÍ<br><span style="font-weight:normal; font-size:7.2px;">TBVS / TỔNG</span></th>
+                            <th style="width: 6.8%;">TỔNG PHÍ</th>
                             <th style="width: 4.6%;">Kg</th>
                             <th style="width: 4.5%;">%</th>
                         </tr>
@@ -1229,11 +1224,11 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <td class="txt-right">${fmtInt(tongLuongKm)}</td>
                             <td class="txt-right">${fmtInt(tongPhiTinh)}</td>
                             <td class="txt-right">${fmtInt(tongEpassPhaBen)}</td>
-                            <td class="txt-right">${fmtTbvsSlashTong(tongPhanBoTbvs, tongPhi)}</td>
+                            <td class="txt-right">${fmtInt(tongPhi)}</td>
                             <td></td>
                             <td class="txt-right">${fmtInt(tongTai)}</td>
                             <td class="txt-right">${fmtPct(pctTbvsTong)}</td>
-                            <td></td>
+                            <td class="txt-right">${fmtInt(tongPhanBoTbvs)}</td>
                         </tr>
                     </tbody>
                 </table>
