@@ -1143,7 +1143,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 <table>
                     <thead>
                         <tr>
-                            <th rowspan="2" style="width: 22.4%;">NƠI GIAO</th>
+                            <th rowspan="2" style="width: 25.4%;">NƠI GIAO</th>
                             <th rowspan="2" style="width: 3.2%;">KHO</th>
                             <th rowspan="2" style="width: 3.2%;">KM</th>
                             <th colspan="3" style="width: 16.2%;">PHÍ DẦU</th>
@@ -1153,7 +1153,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ</th>
                             <th colspan="3" style="width: 12.9%;">TRỌNG TẢI</th>
                             <th rowspan="2" style="width: 6.8%;">PHÂN BỔ<br>TBVS</th>
-                            <th rowspan="2" style="width: 12.5%;">CHỨNG TỪ</th>
+                            <th rowspan="2" style="width: 9.5%;">CHỨNG TỪ</th>
                         </tr>
                         <tr>
                             <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
