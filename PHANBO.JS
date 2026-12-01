@@ -1019,6 +1019,9 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 const noiGiaoClass = r.isTongChuyen
                     ? "txt-left txt-cell"
                     : "txt-left doi-tuong-cell";
+                const khoClass = r.isTongChuyen
+                    ? "txt-center num-cell kho-trip-sum"
+                    : "txt-center num-cell";
 
                 return `
                     <tr${trClass}>
@@ -1031,7 +1034,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <td class="txt-right num-cell">${fmtInt(r.phiTinh)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.epassPhaBen)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.tongPhi)}</td>
-                        <td class="txt-center num-cell">${r.kho || ""}</td>
+                        <td class="${khoClass}">${r.kho || ""}</td>
                         <td class="txt-right num-cell">${fmtInt(r.trongTai)}</td>
                         <td class="txt-right num-cell">${fmtPct(r.pctTbvs)}</td>
                         <td class="${lastColClass}">${lastColVal}</td>
@@ -1103,7 +1106,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-size: 8.3px !important;
                     }
                     td.num-cell {
-                        font-size: 12.3px;
+                        font-size: 11.3px;
+                    }
+                    td.kho-trip-sum {
+                        font-size: 10px !important;
                     }
                     th {
                         background-color: #bfbfbf !important;
@@ -1118,7 +1124,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         print-color-adjust: exact;
                         color: #111827;
                         font-weight: normal;
-                        font-size: 9.5px;
+                        font-size: 10.5px;
                     }
                     .row-detail td {
                         border: 0.4px solid #64748b !important;
@@ -1142,7 +1148,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
-                        font-size: 12.3px;
+                        font-size: 11.3px;
                     }
                     .row-total td.txt-center {
                         font-size: 10.3px;
@@ -1163,7 +1169,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-weight: bold;
                         text-align: right;
                         padding: 3px 4px;
-                        font-size: 13px;
+                        font-size: 12px;
                     }
                     .footer-sign {
                         margin-top: 10px;
