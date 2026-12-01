@@ -1158,18 +1158,18 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <tr>
                             <th rowspan="3" style="width: 27.8%;">NƠI GIAO</th>
                             <th rowspan="3" style="width: 3.2%;">KM</th>
-                            <th colspan="3" style="width: 17.8%;">PHÍ DẦU</th>
+                            <th colspan="3" style="width: 16.8%;">PHÍ DẦU</th>
                             <th rowspan="2" style="width: 5.6%;">LƯƠNG KM<br>(đ)</th>
                             <th rowspan="2" style="width: 5.6%;">PHÍ TỈNH<br>(đ)</th>
                             <th rowspan="2" style="width: 6.0%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
                             <th rowspan="2" style="width: 6.6%;">TỔNG PHÍ<br>(đ)</th>
-                            <th rowspan="3" style="width: 3.2%;">KHO</th>
+                            <th rowspan="3" style="width: 4.2%;">KHO</th>
                             <th colspan="2" rowspan="2" style="width: 8.8%;">TRỌNG TẢI</th>
                             <th rowspan="3" style="width: 10.4%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:9.2px;">CHỨNG TỪ</span></th>
                         </tr>
                         <tr>
                             <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
-                            <th style="width: 5.2%;">Đơn giá<br>(đ)</th>
+                            <th style="width: 4.2%;">Đơn giá<br>(đ)</th>
                             <th style="width: 7.4%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
