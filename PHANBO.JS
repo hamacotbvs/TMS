@@ -641,6 +641,10 @@ function tinhDuLieuChiTietPhanBo(
         });
 
         groupedStops.forEach((stop) => {
+            const kmStop = Number(stop.km) || 0;
+            const tieuThuTheoKm = kmChuyen > 0 ? tieuHaoLit * (kmStop / kmChuyen) : 0;
+            const luongKmTheoKm = Math.round(kmStop * donGiaKm);
+
             const tongTaiStop = stop.trongTaiSon + stop.trongTaiTbvs;
             const pctTbvsStop = tongTaiStop > 0 ? (stop.trongTaiTbvs / tongTaiStop) * 100 : tyLeTbvsFrac * 100;
             const phanBoTbvsStop = Math.round(stop.tongPhi * (pctTbvsStop / 100));
@@ -652,13 +656,13 @@ function tinhDuLieuChiTietPhanBo(
                 soChuyen: trip.soChuyen,
                 noiGiao: stop.noiGiao,
                 kho: stop.kho,
-                km: stop.km,
-                tieuThuLit: stop.tieuThuLit,
+                km: kmStop,
+                tieuThuLit: tieuThuTheoKm,
                 donGiaDau: stop.donGiaDau,
                 thanhTienDau: stop.thanhTienDau,
-                luongKm: stop.luongKm,
-                phiTinh: stop.phiTinh,
-                epassPhaBen: stop.epassPhaBen,
+                luongKm: luongKmTheoKm,
+                phiTinh: "",
+                epassPhaBen: "",
                 tongPhi: stop.tongPhi,
                 trongTaiSon: stop.trongTaiSon,
                 trongTaiTbvs: stop.trongTaiTbvs,
@@ -669,6 +673,9 @@ function tinhDuLieuChiTietPhanBo(
         });
 
         if (kmVe > 0) {
+            const tieuThuVe = kmChuyen > 0 ? tieuHaoLit * (kmVe / kmChuyen) : 0;
+            const luongKmVe = Math.round(kmVe * donGiaKm);
+
             bangKeChiTiet.push({
                 isTongChuyen: false,
                 bienSo: trip.bienSo,
@@ -677,12 +684,12 @@ function tinhDuLieuChiTietPhanBo(
                 noiGiao: "Về kho",
                 kho: "",
                 km: kmVe,
-                tieuThuLit: 0,
+                tieuThuLit: tieuThuVe,
                 donGiaDau,
                 thanhTienDau: 0,
-                luongKm: 0,
-                phiTinh: 0,
-                epassPhaBen: 0,
+                luongKm: luongKmVe,
+                phiTinh: "",
+                epassPhaBen: "",
                 tongPhi: 0,
                 trongTaiSon: 0,
                 trongTaiTbvs: 0,
@@ -905,8 +912,12 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             mode
         );
 
-        const fmtInt = (v) => Math.round(Number(v) || 0).toLocaleString("vi-VN");
+        const fmtInt = (v) => {
+            if (v === "" || v === null || v === undefined) return "";
+            return Math.round(Number(v) || 0).toLocaleString("vi-VN");
+        };
         const fmtKm = (v) => {
+            if (v === "" || v === null || v === undefined) return "";
             const num = Number(v) || 0;
             const hasDec = Math.abs(num % 1) > 0.0001;
             return num.toLocaleString("vi-VN", {
@@ -914,11 +925,13 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 maximumFractionDigits: hasDec ? 1 : 0
             });
         };
-        const fmtDec2 = (v) =>
-            (Number(v) || 0).toLocaleString("vi-VN", {
+        const fmtDec2 = (v) => {
+            if (v === "" || v === null || v === undefined) return "";
+            return (Number(v) || 0).toLocaleString("vi-VN", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
             });
+        };
         const fmtPct = (v) =>
             `${(Number(v) || 0).toLocaleString("vi-VN", {
                 minimumFractionDigits: 0,
@@ -982,7 +995,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         </tr>
                     `;
                 }
-                const trClass = r.isTongChuyen ? ' class="row-trip-sum"' : "";
+                const trClass = r.isTongChuyen ? ' class="row-trip-sum"' : ' class="row-detail"';
                 return `
                     <tr${trClass}>
                         <td class="txt-left">${r.noiGiao || ""}</td>
@@ -1074,6 +1087,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
+                    }
+                    .row-detail td {
+                        border-top: 0.4px solid #64748b !important;
+                        border-bottom: 0.4px solid #64748b !important;
                     }
                     .txt-left { text-align: left; }
                     .txt-right { text-align: right; }
