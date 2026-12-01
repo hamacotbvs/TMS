@@ -486,6 +486,8 @@ function tinhDuLieuChiTietPhanBo(
             else taiKhac += tai;
         });
 
+        const tongTaiChuyen = taiSon + taiTbvs;
+
         const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
         const dsTaiXe = Array.from(trip.taiXeSet);
         const dsGiaoNhan = Array.from(trip.giaoNhanSet);
@@ -633,7 +635,7 @@ function tinhDuLieuChiTietPhanBo(
             phiTinh: phiTinhChuyen,
             epassPhaBen: epassPhaBenChuyen,
             tongPhi: tongPhiChuyen,
-            trongTai: taiSon + taiTbvs,
+            trongTai: tongTaiChuyen,
             trongTaiSon: taiSon,
             trongTaiTbvs: taiTbvs,
             pctTbvs: tyLeTbvsFrac * 100,
@@ -644,9 +646,11 @@ function tinhDuLieuChiTietPhanBo(
         groupedStops.forEach((stop) => {
             const kmStop = Number(stop.km) || 0;
             const tieuThuTheoKm = kmChuyen > 0 ? tieuHaoLit * (kmStop / kmChuyen) : 0;
+            const thanhTienTheoTieuThu = Math.round(tieuThuTheoKm * donGiaDau);
             const luongKmTheoKm = Math.round(kmStop * donGiaKm);
 
             const tongTaiStop = stop.trongTaiSon + stop.trongTaiTbvs;
+            const pctSoVoiChuyen = tongTaiChuyen > 0 ? (tongTaiStop / tongTaiChuyen) * 100 : 0;
             const pctTbvsStop = tongTaiStop > 0 ? (stop.trongTaiTbvs / tongTaiStop) * 100 : tyLeTbvsFrac * 100;
             const phanBoTbvsStop = Math.round(stop.tongPhi * (pctTbvsStop / 100));
 
@@ -660,7 +664,7 @@ function tinhDuLieuChiTietPhanBo(
                 km: kmStop,
                 tieuThuLit: tieuThuTheoKm,
                 donGiaDau: stop.donGiaDau,
-                thanhTienDau: stop.thanhTienDau,
+                thanhTienDau: thanhTienTheoTieuThu,
                 luongKm: luongKmTheoKm,
                 phiTinh: "",
                 epassPhaBen: "",
@@ -668,7 +672,7 @@ function tinhDuLieuChiTietPhanBo(
                 trongTai: tongTaiStop,
                 trongTaiSon: stop.trongTaiSon,
                 trongTaiTbvs: stop.trongTaiTbvs,
-                pctTbvs: pctTbvsStop,
+                pctTbvs: pctSoVoiChuyen,
                 phanBoTbvs: phanBoTbvsStop,
                 chungTu: stop.chungTuList.join(", ")
             });
@@ -676,6 +680,7 @@ function tinhDuLieuChiTietPhanBo(
 
         if (kmVe > 0) {
             const tieuThuVe = kmChuyen > 0 ? tieuHaoLit * (kmVe / kmChuyen) : 0;
+            const thanhTienVe = Math.round(tieuThuVe * donGiaDau);
             const luongKmVe = Math.round(kmVe * donGiaKm);
 
             bangKeChiTiet.push({
@@ -688,7 +693,7 @@ function tinhDuLieuChiTietPhanBo(
                 km: kmVe,
                 tieuThuLit: tieuThuVe,
                 donGiaDau,
-                thanhTienDau: 0,
+                thanhTienDau: thanhTienVe,
                 luongKm: luongKmVe,
                 phiTinh: "",
                 epassPhaBen: "",
@@ -1159,22 +1164,22 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 <table>
                     <thead>
                         <tr>
-                            <th rowspan="2" style="width: 31.8%;">NƠI GIAO</th>
+                            <th rowspan="2" style="width: 28.8%;">NƠI GIAO</th>
                             <th rowspan="2" style="width: 3.2%;">KM</th>
                             <th colspan="3" style="width: 16.2%;">PHÍ DẦU</th>
                             <th rowspan="2" style="width: 5.8%;">LƯƠNG KM</th>
                             <th rowspan="2" style="width: 5.8%;">PHÍ TỈNH</th>
                             <th rowspan="2" style="width: 6.2%;">EPASS<br>PHÀ, BẾN</th>
-                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ</th>
+                            <th rowspan="2" style="width: 6.8%;">TỔNG PHÍ<br><span style="font-weight:normal; font-size:7.5px;">(đã chia theo tải)</span></th>
                             <th rowspan="2" style="width: 3.2%;">KHO</th>
                             <th colspan="2" style="width: 9.1%;">TRỌNG TẢI</th>
-                            <th rowspan="2" style="width: 7.6%;">CHỨNG TỪ</th>
+                            <th rowspan="2" style="width: 10.6%;">CHỨNG TỪ</th>
                         </tr>
                         <tr>
                             <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
                             <th style="width: 5.2%;">Đơn giá<br>(đ)</th>
                             <th style="width: 5.8%;">Thành tiền<br>(đ)</th>
-                            <th style="width: 4.6%;">tTải</th>
+                            <th style="width: 4.6%;">Kg</th>
                             <th style="width: 4.5%;">%</th>
                         </tr>
                     </thead>
