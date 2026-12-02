@@ -618,6 +618,24 @@ function layGiaTriKmKetThucSoNapFire(don) {
   return isNaN(num) ? Infinity : num;
 }
 
+function layThoiGianSoSanhDonNapFire(don) {
+  return String(don?.ketThucGiaoHang || don?.batDauGiaoHang || "").trim();
+}
+
+function soSanhDonTrongCungChuyenNapFire(a, b) {
+  const kmA = layGiaTriKmKetThucSoNapFire(a);
+  const kmB = layGiaTriKmKetThucSoNapFire(b);
+  if (kmA !== kmB) return kmA - kmB;
+
+  const timeA = layThoiGianSoSanhDonNapFire(a);
+  const timeB = layThoiGianSoSanhDonNapFire(b);
+  if (timeA !== timeB) return timeA.localeCompare(timeB);
+
+  const mpA = String(a?.maPhieu || a?.id || "");
+  const mpB = String(b?.maPhieu || b?.id || "");
+  return mpA.localeCompare(mpB);
+}
+
 function parseSoKmHopLe(val) {
   if (val === undefined || val === null) return NaN;
   const str = String(val).trim();
@@ -702,7 +720,7 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
 
   const tripsByVehicle = {};
   Object.values(tripMap).forEach(trip => {
-    trip.dons.sort((a, b) => layGiaTriKmKetThucSoNapFire(a) - layGiaTriKmKetThucSoNapFire(b));
+    trip.dons.sort(soSanhDonTrongCungChuyenNapFire);
 
     trip.dons.forEach((don, idx) => {
       const kmKT = parseSoKmHopLe(don.kmKetThucGiaoHang);
