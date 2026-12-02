@@ -636,24 +636,6 @@ function soSanhDonTrongCungChuyenNapFire(a, b) {
   return mpA.localeCompare(mpB);
 }
 
-function layMocThoiGianChuyenNapFire(trip) {
-  const firstDon = Array.isArray(trip?.dons) && trip.dons.length > 0 ? trip.dons[0] : null;
-  if (!firstDon) return trip?.ngaySortKey || "";
-  return String(
-    firstDon.batDauGiaoHang ||
-    firstDon.ketThucGiaoHang ||
-    firstDon.ngayxuatKho ||
-    firstDon.ngayXuLy ||
-    trip?.ngaySortKey ||
-    ""
-  ).trim();
-}
-
-function laPhuongTienXeMayNapFire(bienSo) {
-  const xe = String(bienSo || "").trim().toUpperCase();
-  return xe === "" || xe === "XE MÁY" || xe === "XE MAY";
-}
-
 function parseSoKmHopLe(val) {
   if (val === undefined || val === null) return NaN;
   const str = String(val).trim();
@@ -677,6 +659,17 @@ function chuyenNgaySangSortKey(ngayStr) {
     }
   }
   return "00000000";
+}
+
+function layNgayKySauCuaChuyen(dateObj) {
+  if (!dateObj || isNaN(dateObj.getTime())) return null;
+  const nam = dateObj.getFullYear();
+  const thang = dateObj.getMonth();
+  const ngay = dateObj.getDate();
+  if (ngay <= 15) {
+    return new Date(nam, thang, 16);
+  }
+  return new Date(nam, thang + 1, 1);
 }
 
 function layDinhMucTaiNgay(dsCauHinhXe, dateObj) {
@@ -715,7 +708,6 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
     if (!tripMap[tripKey]) {
       tripMap[tripKey] = {
         phuongTien: xe,
-        isXeMay: laPhuongTienXeMayNapFire(xe),
         ngay: ngay,
         dateObj: parseDateObjNapFire(ngay),
         ngaySortKey: chuyenNgaySangSortKey(ngay),
@@ -770,11 +762,6 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
 
   Object.entries(tripsByVehicle).forEach(([bienSo, vehicleTrips]) => {
     vehicleTrips.sort((a, b) => {
-      const timeA = layMocThoiGianChuyenNapFire(a);
-      const timeB = layMocThoiGianChuyenNapFire(b);
-      if (timeA !== timeB) {
-        return timeA.localeCompare(timeB);
-      }
       if (a.ngaySortKey !== b.ngaySortKey) {
         return a.ngaySortKey.localeCompare(b.ngaySortKey);
       }
@@ -785,26 +772,30 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
 
     for (let i = 0; i < vehicleTrips.length; i++) {
       const currTrip = vehicleTrips[i];
+      const nextTrip = vehicleTrips[i + 1];
       let kmVeVal = 0;
 
-      if (!currTrip.isXeMay && currTrip.dons.length > 0) {
+      if (currTrip.dons.length > 0) {
         const donCuoi = currTrip.dons[currTrip.dons.length - 1];
         const kmKTCuoi = parseSoKmHopLe(donCuoi.kmKetThucGiaoHang);
 
         if (!isNaN(kmKTCuoi)) {
-          let nextTrip = null;
-          for (let j = i + 1; j < vehicleTrips.length; j++) {
-            if (!vehicleTrips[j].isXeMay && vehicleTrips[j].dons.length > 0) {
-              nextTrip = vehicleTrips[j];
-              break;
-            }
-          }
-
-          if (nextTrip) {
+          if (nextTrip && nextTrip.dons.length > 0) {
             const donDauSau = nextTrip.dons[0];
             const kmBDSau = parseSoKmHopLe(donDauSau.kmBatDauGiaoHang);
             if (!isNaN(kmBDSau)) {
               kmVeVal = kmBDSau - kmKTCuoi;
+            }
+          } else if (dsCauHinhXe.length > 0) {
+            const ngayKySau = layNgayKySauCuaChuyen(currTrip.dateObj);
+            const cauHinhKySau = ngayKySau
+              ? dsCauHinhXe.find(cfg => cfg._dateApDung >= ngayKySau)
+              : null;
+            if (cauHinhKySau) {
+              const kmDauKySau = parseSoKmHopLe(cauHinhKySau.kmDauKy);
+              if (!isNaN(kmDauKySau)) {
+                kmVeVal = kmDauKySau - kmKTCuoi;
+              }
             }
           }
         }
