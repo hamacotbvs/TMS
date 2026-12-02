@@ -109,6 +109,16 @@ function laySoHopLe(val) {
     return Number.isNaN(n) ? NaN : n;
 }
 
+function laySoDauTienHopLe(dons, fieldNames = []) {
+    for (const don of dons || []) {
+        for (const field of fieldNames) {
+            const n = laySoHopLe(don?.[field]);
+            if (!Number.isNaN(n)) return n;
+        }
+    }
+    return NaN;
+}
+
 function layNganhTheoKhoXuat(khoXuat) {
     const kho = khoXuat !== undefined && khoXuat !== null ? String(khoXuat).trim() : "";
     if (kho === "41") return "Sơn";
@@ -221,43 +231,6 @@ function khopChuyenPhi(record, bienSo, ngayChuan, soChuyen) {
         return recNum === tripNum;
     }
     return String(rawChuyen).trim() === String(soChuyen).trim();
-}
-
-// Khớp tinhKmDiCuaChuyen trong LICHSU-VANCHUYEN.JS
-function tinhKmDiChuyen(sortedDons) {
-    if (!Array.isArray(sortedDons) || sortedDons.length === 0) return 0;
-    const donDau = sortedDons[0];
-    const donCuoi = sortedDons[sortedDons.length - 1];
-    const kmBD = laySoHopLe(donDau.kmBatDauGiaoHang);
-    const kmKT = laySoHopLe(donCuoi.kmKetThucGiaoHang);
-    if (!Number.isNaN(kmBD) && !Number.isNaN(kmKT)) {
-        return kmKT - kmBD;
-    }
-    return 0;
-}
-
-// Khớp tinhKmVeCuaChuyen (tìm chuyến kế tiếp cùng xe trên danh sách đầy đủ allTrips)
-function tinhKmVeChuyen(trip, allTrips) {
-    if (!trip || !Array.isArray(trip.dons) || trip.dons.length === 0) return 0;
-    const sorted = sapXepDonTheoKmKetThuc(trip.dons);
-    const kmKT = laySoHopLe(sorted[sorted.length - 1].kmKetThucGiaoHang);
-    if (Number.isNaN(kmKT) || !Array.isArray(allTrips)) return 0;
-
-    const idx = allTrips.findIndex((t) => t.key === trip.key);
-    if (idx < 0) return 0;
-
-    for (let i = idx + 1; i < allTrips.length; i++) {
-        const nextTrip = allTrips[i];
-        if (nextTrip.bienSo === trip.bienSo && Array.isArray(nextTrip.dons) && nextTrip.dons.length > 0) {
-            const nextSorted = sapXepDonTheoKmKetThuc(nextTrip.dons);
-            const kmBDSau = laySoHopLe(nextSorted[0].kmBatDauGiaoHang);
-            if (!Number.isNaN(kmBDSau)) {
-                return kmBDSau - kmKT;
-            }
-            break;
-        }
-    }
-    return 0;
 }
 
 function tinhPhiTinhChuyen(trip, kmChuyen, nguongNoiO, dsTaiXe, dsGiaoNhan) {
@@ -474,9 +447,6 @@ function tinhDuLieuChiTietPhanBo(
     const rows = dsChuyen.map((trip) => {
         const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
 
-        const kmDi = tinhKmDiChuyen(sortedDons);
-        const kmVe = tinhKmVeChuyen(trip, dsChuyenDayDu);
-
         const donCoNhienLieu = sortedDons.find(
             (d) =>
                 d.tieuHaoNhienLieu !== undefined &&
@@ -512,20 +482,13 @@ function tinhDuLieuChiTietPhanBo(
         const donCount = sortedDons.length || 1;
         let tongKmCacDiem = 0;
 
-        sortedDons.forEach((don, idx) => {
-            let kmGiaoDon = 0;
-            const kmKT = laySoHopLe(don.kmKetThucGiaoHang);
-            if (!Number.isNaN(kmKT)) {
-                const kmMoc =
-                    idx === 0
-                        ? laySoHopLe(don.kmBatDauGiaoHang)
-                        : laySoHopLe(sortedDons[idx - 1]?.kmKetThucGiaoHang);
-                if (!Number.isNaN(kmMoc)) {
-                    kmGiaoDon = kmKT - kmMoc;
-                }
-            }
+        sortedDons.forEach((don) => {
+            // KM dòng chi tiết lấy từ trường kmKhach (fallback kmKhachVtracking nếu có) trên TUYENDUONG
+            const kmKhachVal = laySoHopLe(don.kmKhach);
+            const kmKhachFallback = !Number.isNaN(kmKhachVal) ? kmKhachVal : laySoHopLe(don.kmKhachVtracking);
+            const kmDon = !Number.isNaN(kmKhachFallback) ? kmKhachFallback : 0;
 
-            tongKmCacDiem += kmGiaoDon;
+            tongKmCacDiem += kmDon;
 
             const taiDon = Number(don.tTai) || 0;
             const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
@@ -539,7 +502,7 @@ function tinhDuLieuChiTietPhanBo(
             const stopValues = {
                 noiGiao: dt,
                 kho,
-                km: kmGiaoDon,
+                km: kmDon,
                 tieuThuLit: tieuHaoLit * ratioDon,
                 donGiaDau: 0,
                 thanhTienDau: 0,
@@ -566,8 +529,13 @@ function tinhDuLieuChiTietPhanBo(
             }
         });
 
-        // KM chuyến khớp LICHSU-VANCHUYEN.JS: tổng KM các điểm giao + KM về
-        const kmChuyen = tongKmCacDiem + kmVe;
+        // KM dòng "Về kho" lấy từ trường kmChuyenVe trên TUYENDUONG
+        const kmChuyenVeDoc = laySoDauTienHopLe(sortedDons, ["kmChuyenVe"]);
+        const kmVe = !Number.isNaN(kmChuyenVeDoc) ? kmChuyenVeDoc : 0;
+
+        // KM dòng gom nhóm chuyến lấy từ trường kmChuyen trên TUYENDUONG
+        const kmChuyenDoc = laySoDauTienHopLe(sortedDons, ["kmChuyen"]);
+        const kmChuyen = !Number.isNaN(kmChuyenDoc) ? kmChuyenDoc : (tongKmCacDiem + kmVe);
         const isNoiO = kmChuyen <= noiO;
 
         const donGiaKm = cocauTx
