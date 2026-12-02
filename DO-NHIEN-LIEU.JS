@@ -1,11 +1,25 @@
-import { collection, doc, setDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { collection, doc, setDoc, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const db = window.db;
+
+function layNgayMocNhienLieu() {
+    const inputNgayDo = document.getElementById("nlNgayDo");
+    if (inputNgayDo && inputNgayDo.value) {
+        return inputNgayDo.value.trim();
+    }
+    return new Date().toISOString().slice(0, 10);
+}
 
 function khoiTaoMacDinhNhienLieu() {
     const inputNgayDo = document.getElementById("nlNgayDo");
     if (inputNgayDo && !inputNgayDo.value) {
         inputNgayDo.value = new Date().toISOString().slice(0, 10);
+    }
+    if (inputNgayDo && !inputNgayDo.dataset.boundGoiY) {
+        inputNgayDo.addEventListener("change", () => {
+            window.goiYDonGiaGanNhat();
+        });
+        inputNgayDo.dataset.boundGoiY = "1";
     }
     window.tinhThanhTienNhienLieu();
     window.goiYDonGiaGanNhat();
@@ -49,14 +63,17 @@ function taoDocIdNhienLieu(ngayDo, bienSo, nowDate = new Date()) {
     return `${ngayDo}_${bienSoClean}_${hh}:${mm}:${ss}`;
 }
 
-function chonBanGhiMoiNhat(docsSnap) {
+function chonBanGhiGanNhatTruocNgay(docsSnap, ngayMoc) {
     let best = null;
     docsSnap.forEach((d) => {
         const data = d.data() || {};
         const donGia = Number(data.donGia) || 0;
-        if (donGia <= 0) return;
+        const ngayDo = String(data.ngayDo || "").trim();
+        if (donGia <= 0 || !ngayDo) return;
+        if (ngayMoc && ngayDo > ngayMoc) return;
 
-        const key = `${data.ngayDo || ""}|${data.ngayTaoHeThong || ""}|${d.id}`;
+        // d.id có dạng YYYY-MM-DD_bienSo_hh:mm:ss nên so sánh chuẩn theo thời gian
+        const key = `${ngayDo}|${d.id}|${data.ngayTaoHeThong || ""}`;
         if (!best || key > best.key) {
             best = { key, id: d.id, data };
         }
@@ -90,19 +107,22 @@ window.goiYDonGiaGanNhat = async function () {
     const labelGoiY = document.getElementById("goiYDonGiaNl");
     if (!labelGoiY || !db) return;
 
+    const ngayMoc = layNgayMocNhienLieu();
+
     try {
-        const qAll = query(
+        const qDoNguoc = query(
             collection(db, "NHIENLIEU"),
+            where("ngayDo", "<=", ngayMoc),
             orderBy("ngayDo", "desc"),
-            limit(10)
+            limit(20)
         );
-        const snapAll = await getDocs(qAll);
-        const banGhi = chonBanGhiMoiNhat(snapAll);
+        const snapDoNguoc = await getDocs(qDoNguoc);
+        const banGhi = chonBanGhiGanNhatTruocNgay(snapDoNguoc, ngayMoc);
         hienThiGoiYDonGia(banGhi);
     } catch (err) {
         try {
-            const snapFallback = await getDocs(query(collection(db, "NHIENLIEU"), limit(15)));
-            const banGhi = chonBanGhiMoiNhat(snapFallback);
+            const snapFallback = await getDocs(query(collection(db, "NHIENLIEU"), limit(50)));
+            const banGhi = chonBanGhiGanNhatTruocNgay(snapFallback, ngayMoc);
             hienThiGoiYDonGia(banGhi);
         } catch (err2) {
             console.warn("Không lấy được đơn giá gợi ý:", err2);
