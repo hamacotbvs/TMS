@@ -543,28 +543,29 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
-  const isEndNearKho55 = (rowItem) => {
-    if (!rowItem || !rowItem.toaDoKetThuc || !rowItem.toaDoKetThuc.includes(",")) return false;
-    const coords = rowItem.toaDoKetThuc.split(",");
-    const latEnd = parseFloat(coords[0]);
-    const lonEnd = parseFloat(coords[1]);
-    if (isNaN(latEnd) || isNaN(lonEnd)) return false;
-    return getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON) <= 200;
-  };
-
   Object.keys(groupedByVehicleAndDate).forEach(key => {
     const items = groupedByVehicleAndDate[key];
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
 
-    items.forEach((item, idx) => {
-      item.chuyenVtracking = currentChuyen;
-      if (isEndNearKho55(item)) {
-        const nextItem = items[idx + 1];
-        if (!nextItem || !isEndNearKho55(nextItem)) {
-          currentChuyen++;
+    items.forEach(item => {
+      let isKho55 = false;
+      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
+        const coords = item.toaDoKetThuc.split(",");
+        const latEnd = parseFloat(coords[0]);
+        const lonEnd = parseFloat(coords[1]);
+        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
+          const distanceMeters = getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON);
+          if (distanceMeters <= 200) {
+            isKho55 = true;
+          }
         }
+      }
+
+      item.chuyenVtracking = currentChuyen;
+      if (isKho55) {
+        currentChuyen++;
       }
     });
 
@@ -572,10 +573,17 @@ function parseVTrackingToMap(buffer, monthNum) {
       let thoiGianDau = "00:00:00";
 
       let isLastItemKho55 = false;
-      if (isEndNearKho55(item)) {
-        const nextItem = items[idx + 1];
-        if (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking) {
-          isLastItemKho55 = true;
+      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
+        const coords = item.toaDoKetThuc.split(",");
+        const latEnd = parseFloat(coords[0]);
+        const lonEnd = parseFloat(coords[1]);
+        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
+          if (getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON) <= 200) {
+            const nextItem = items[idx + 1];
+            if (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking) {
+              isLastItemKho55 = true;
+            }
+          }
         }
       }
 
@@ -616,24 +624,6 @@ function layGiaTriKmKetThucSoNapFire(don) {
   if (str === "") return Infinity;
   const num = Number(str);
   return isNaN(num) ? Infinity : num;
-}
-
-function layThoiGianSoSanhDonNapFire(don) {
-  return String(don?.ketThucGiaoHang || don?.batDauGiaoHang || "").trim();
-}
-
-function soSanhDonTrongCungChuyenNapFire(a, b) {
-  const kmA = layGiaTriKmKetThucSoNapFire(a);
-  const kmB = layGiaTriKmKetThucSoNapFire(b);
-  if (kmA !== kmB) return kmA - kmB;
-
-  const timeA = layThoiGianSoSanhDonNapFire(a);
-  const timeB = layThoiGianSoSanhDonNapFire(b);
-  if (timeA !== timeB) return timeA.localeCompare(timeB);
-
-  const mpA = String(a?.maPhieu || a?.id || "");
-  const mpB = String(b?.maPhieu || b?.id || "");
-  return mpA.localeCompare(mpB);
 }
 
 function parseSoKmHopLe(val) {
@@ -720,7 +710,7 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
 
   const tripsByVehicle = {};
   Object.values(tripMap).forEach(trip => {
-    trip.dons.sort(soSanhDonTrongCungChuyenNapFire);
+    trip.dons.sort((a, b) => layGiaTriKmKetThucSoNapFire(a) - layGiaTriKmKetThucSoNapFire(b));
 
     trip.dons.forEach((don, idx) => {
       const kmKT = parseSoKmHopLe(don.kmKetThucGiaoHang);
