@@ -676,6 +676,56 @@ function layDinhMucTaiNgay(dsCauHinhXe, dateObj) {
   return isNaN(dm) ? 0 : dm;
 }
 
+function laXeMayNapFire(bienSo) {
+  const xe = bienSo ? String(bienSo).trim().toUpperCase() : "";
+  return xe === "" || xe === "XE MÁY";
+}
+
+function tinhKmDiTheoLichSu(dons = []) {
+  if (!Array.isArray(dons) || dons.length === 0) return 0;
+  const donDau = dons[0];
+  const donCuoi = dons[dons.length - 1];
+  const kmBDDau = parseSoKmHopLe(donDau.kmBatDauGiaoHang);
+  const kmKTCuoi = parseSoKmHopLe(donCuoi.kmKetThucGiaoHang);
+  if (!isNaN(kmBDDau) && !isNaN(kmKTCuoi)) {
+    return kmKTCuoi - kmBDDau;
+  }
+  return 0;
+}
+
+function tinhKmVeTheoLichSu(currTrip, nextTrip, dsCauHinhXe = []) {
+  if (!currTrip || !currTrip.dons || currTrip.dons.length === 0) return 0;
+  if (laXeMayNapFire(currTrip.phuongTien)) return 0;
+
+  const donCuoi = currTrip.dons[currTrip.dons.length - 1];
+  const kmKTCuoi = parseSoKmHopLe(donCuoi.kmKetThucGiaoHang);
+  if (isNaN(kmKTCuoi)) return 0;
+
+  if (nextTrip && nextTrip.dons && nextTrip.dons.length > 0) {
+    const donDauSau = nextTrip.dons[0];
+    const kmBDSau = parseSoKmHopLe(donDauSau.kmBatDauGiaoHang);
+    if (!isNaN(kmBDSau)) {
+      return kmBDSau - kmKTCuoi;
+    }
+    return 0;
+  }
+
+  if (Array.isArray(dsCauHinhXe) && dsCauHinhXe.length > 0) {
+    const ngayKySau = layNgayKySauCuaChuyen(currTrip.dateObj);
+    const cauHinhKySau = ngayKySau
+      ? dsCauHinhXe.find(cfg => cfg._dateApDung >= ngayKySau)
+      : null;
+    if (cauHinhKySau) {
+      const kmDauKySau = parseSoKmHopLe(cauHinhKySau.kmDauKy);
+      if (!isNaN(kmDauKySau)) {
+        return kmDauKySau - kmKTCuoi;
+      }
+    }
+  }
+
+  return 0;
+}
+
 function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
   if (!Array.isArray(eligibleRoutes) || eligibleRoutes.length === 0) return;
 
@@ -731,17 +781,7 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
       don.kmKhach = Number(kmKhachVal.toFixed(2));
     });
 
-    let kmDiVal = 0;
-    if (trip.dons.length > 0) {
-      const donDau = trip.dons[0];
-      const donCuoi = trip.dons[trip.dons.length - 1];
-      const kmBDDau = parseSoKmHopLe(donDau.kmBatDauGiaoHang);
-      const kmKTCuoi = parseSoKmHopLe(donCuoi.kmKetThucGiaoHang);
-      if (!isNaN(kmBDDau) && !isNaN(kmKTCuoi)) {
-        kmDiVal = kmKTCuoi - kmBDDau;
-      }
-    }
-    trip.kmDi = Number(kmDiVal.toFixed(2));
+    trip.kmDi = tinhKmDiTheoLichSu(trip.dons);
     trip.kmVe = 0;
 
     if (!tripsByVehicle[trip.phuongTien]) {
@@ -763,37 +803,14 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
     for (let i = 0; i < vehicleTrips.length; i++) {
       const currTrip = vehicleTrips[i];
       const nextTrip = vehicleTrips[i + 1];
-      let kmVeVal = 0;
+      const kmVeVal = tinhKmVeTheoLichSu(currTrip, nextTrip, dsCauHinhXe);
 
-      if (currTrip.dons.length > 0) {
-        const donCuoi = currTrip.dons[currTrip.dons.length - 1];
-        const kmKTCuoi = parseSoKmHopLe(donCuoi.kmKetThucGiaoHang);
-
-        if (!isNaN(kmKTCuoi)) {
-          if (nextTrip && nextTrip.dons.length > 0) {
-            const donDauSau = nextTrip.dons[0];
-            const kmBDSau = parseSoKmHopLe(donDauSau.kmBatDauGiaoHang);
-            if (!isNaN(kmBDSau)) {
-              kmVeVal = kmBDSau - kmKTCuoi;
-            }
-          } else if (dsCauHinhXe.length > 0) {
-            const ngayKySau = layNgayKySauCuaChuyen(currTrip.dateObj);
-            const cauHinhKySau = ngayKySau
-              ? dsCauHinhXe.find(cfg => cfg._dateApDung >= ngayKySau)
-              : null;
-            if (cauHinhKySau) {
-              const kmDauKySau = parseSoKmHopLe(cauHinhKySau.kmDauKy);
-              if (!isNaN(kmDauKySau)) {
-                kmVeVal = kmDauKySau - kmKTCuoi;
-              }
-            }
-          }
-        }
-      }
-
-      const kmChuyenDiFinal = Number(currTrip.kmDi.toFixed(2));
-      const kmChuyenVeFinal = Number(kmVeVal.toFixed(2));
-      const kmChuyenFinal = Number((kmChuyenDiFinal + kmChuyenVeFinal).toFixed(2));
+      const kmChuyenDiFinal = Number(Number(currTrip.kmDi).toFixed(2));
+      const kmChuyenVeFinal = Number(Number(kmVeVal).toFixed(2));
+      const kmChuyenRaw = (kmChuyenVeFinal !== 0)
+        ? (kmChuyenDiFinal + kmChuyenVeFinal)
+        : kmChuyenDiFinal;
+      const kmChuyenFinal = Number(Number(kmChuyenRaw).toFixed(2));
       const dinhMuc1Km = layDinhMucTaiNgay(dsCauHinhXe, currTrip.dateObj);
       const tieuHaoFinal = Number((kmChuyenFinal * dinhMuc1Km).toFixed(2));
 
@@ -956,28 +973,9 @@ async function mainSync() {
     console.log(`📋 [Bộ nhớ tạm] Tổng ${tuyenDuongMemoryList.length} dòng Tuyến Đường; có ${eligibleRoutes.length} dòng đủ điều kiện tra cứu chéo V-Tracking (Đã giao hàng / Đang giao hàng / Đã xuất kho).`);
 
     eligibleRoutes.sort((a, b) => {
-      const parseDateStr = (dateStr) => {
-        if (!dateStr || !dateStr.includes("/")) return "00000000";
-        const parts = dateStr.split(" ")[0].split("/");
-        return `${parts[2] || "0000"}${parts[1] || "00"}${parts[0] || "00"}`;
-      };
-
-      const dateA = parseDateStr(a.ngayThangNam);
-      const dateB = parseDateStr(b.ngayThangNam);
-      if (dateA !== dateB) return dateA.localeCompare(dateB);
-
-      const timeA = a.ketThucGiaoHang ? a.ketThucGiaoHang.split(" ").pop() : "";
-      const timeB = b.ketThucGiaoHang ? b.ketThucGiaoHang.split(" ").pop() : "";
-
-      if (timeA && timeB) {
-        return timeA.localeCompare(timeB);
-      } else if (!timeA && timeB) {
-        return (a.kmKetThucGiaoHang || 0) - (b.kmKetThucGiaoHang || 0);
-      } else if (timeA && !timeB) {
-        return (a.kmKetThucGiaoHang || 0) - (b.kmKetThucGiaoHang || 0);
-      } else {
-        return (a.kmKetThucGiaoHang || 0) - (b.kmKetThucGiaoHang || 0);
-      }
+      const timeA = a.batDauGiaoHang || a.ketThucGiaoHang || a.ngayxuatKho || a.ngayXuLy || "";
+      const timeB = b.batDauGiaoHang || b.ketThucGiaoHang || b.ngayxuatKho || b.ngayXuLy || "";
+      return timeA.localeCompare(timeB);
     });
 
     const vtrackingCache = {};
