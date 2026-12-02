@@ -679,17 +679,6 @@ function chuyenNgaySangSortKey(ngayStr) {
   return "00000000";
 }
 
-function layNgayKySauCuaChuyen(dateObj) {
-  if (!dateObj || isNaN(dateObj.getTime())) return null;
-  const nam = dateObj.getFullYear();
-  const thang = dateObj.getMonth();
-  const ngay = dateObj.getDate();
-  if (ngay <= 15) {
-    return new Date(nam, thang, 16);
-  }
-  return new Date(nam, thang + 1, 1);
-}
-
 function layDinhMucTaiNgay(dsCauHinhXe, dateObj) {
   if (!Array.isArray(dsCauHinhXe) || dsCauHinhXe.length === 0) return 0;
   let chosen = dsCauHinhXe[0];
@@ -816,17 +805,6 @@ function tinhKmChuyenChoTuyenDuong(eligibleRoutes, ptByVehicle = {}) {
             const kmBDSau = parseSoKmHopLe(donDauSau.kmBatDauGiaoHang);
             if (!isNaN(kmBDSau)) {
               kmVeVal = kmBDSau - kmKTCuoi;
-            }
-          } else if (dsCauHinhXe.length > 0) {
-            const ngayKySau = layNgayKySauCuaChuyen(currTrip.dateObj);
-            const cauHinhKySau = ngayKySau
-              ? dsCauHinhXe.find(cfg => cfg._dateApDung >= ngayKySau)
-              : null;
-            if (cauHinhKySau) {
-              const kmDauKySau = parseSoKmHopLe(cauHinhKySau.kmDauKy);
-              if (!isNaN(kmDauKySau)) {
-                kmVeVal = kmDauKySau - kmKTCuoi;
-              }
             }
           }
         }
