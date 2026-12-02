@@ -543,29 +543,28 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
+  const isEndNearKho55 = (rowItem) => {
+    if (!rowItem || !rowItem.toaDoKetThuc || !rowItem.toaDoKetThuc.includes(",")) return false;
+    const coords = rowItem.toaDoKetThuc.split(",");
+    const latEnd = parseFloat(coords[0]);
+    const lonEnd = parseFloat(coords[1]);
+    if (isNaN(latEnd) || isNaN(lonEnd)) return false;
+    return getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON) <= 200;
+  };
+
   Object.keys(groupedByVehicleAndDate).forEach(key => {
     const items = groupedByVehicleAndDate[key];
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
 
-    items.forEach(item => {
-      let isKho55 = false;
-      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
-        const coords = item.toaDoKetThuc.split(",");
-        const latEnd = parseFloat(coords[0]);
-        const lonEnd = parseFloat(coords[1]);
-        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
-          const distanceMeters = getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON);
-          if (distanceMeters <= 200) {
-            isKho55 = true;
-          }
-        }
-      }
-
+    items.forEach((item, idx) => {
       item.chuyenVtracking = currentChuyen;
-      if (isKho55) {
-        currentChuyen++;
+      if (isEndNearKho55(item)) {
+        const nextItem = items[idx + 1];
+        if (!nextItem || !isEndNearKho55(nextItem)) {
+          currentChuyen++;
+        }
       }
     });
 
@@ -573,17 +572,10 @@ function parseVTrackingToMap(buffer, monthNum) {
       let thoiGianDau = "00:00:00";
 
       let isLastItemKho55 = false;
-      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
-        const coords = item.toaDoKetThuc.split(",");
-        const latEnd = parseFloat(coords[0]);
-        const lonEnd = parseFloat(coords[1]);
-        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
-          if (getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON) <= 200) {
-            const nextItem = items[idx + 1];
-            if (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking) {
-              isLastItemKho55 = true;
-            }
-          }
+      if (isEndNearKho55(item)) {
+        const nextItem = items[idx + 1];
+        if (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking) {
+          isLastItemKho55 = true;
         }
       }
 
