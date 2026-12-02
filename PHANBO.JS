@@ -432,7 +432,7 @@ function tinhDuLieuChiTietPhanBo(
         }
     });
 
-    let dsChuyen = Object.values(tripMap).sort((a, b) => {
+    const dsChuyenDayDu = Object.values(tripMap).sort((a, b) => {
         const ta = a.dateObj?.getTime() || 0;
         const tb = b.dateObj?.getTime() || 0;
         if (ta !== tb) return ta - tb;
@@ -440,9 +440,10 @@ function tinhDuLieuChiTietPhanBo(
         return a.soChuyen - b.soChuyen;
     });
 
-    if (cheDoXuat === "tbvs") {
-        dsChuyen = dsChuyen.filter((trip) => (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat)));
-    }
+    const dsChuyen =
+        cheDoXuat === "tbvs"
+            ? dsChuyenDayDu.filter((trip) => (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat)))
+            : dsChuyenDayDu;
 
     const tongThang = {
         soChuyen: dsChuyen.length,
@@ -470,7 +471,7 @@ function tinhDuLieuChiTietPhanBo(
         const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
 
         const kmDi = tinhKmDiChuyen(sortedDons);
-        const kmVe = tinhKmVeChuyen(trip, dsChuyen);
+        const kmVe = tinhKmVeChuyen(trip, dsChuyenDayDu);
         const kmChuyen = kmDi + kmVe;
 
         const donCoNhienLieu = sortedDons.find(
