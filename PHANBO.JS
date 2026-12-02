@@ -121,14 +121,12 @@ function laKhoTbvs(khoXuat) {
     return kho === "61" || kho === "69";
 }
 
-function layCauHinhXeTaiNgay(ptList, bienSo, dateObj) {
+function layNguongNoiO(ptList, bienSo, dateObj) {
     const xeClean = String(bienSo || "").trim().toUpperCase();
     const list = (ptList || []).filter(
         (p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean
     );
-    if (list.length === 0) {
-        return { noiO: 60, dinhMuc: 0.16 };
-    }
+    if (list.length === 0) return 60;
 
     list.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
     let chosen = list[0];
@@ -142,16 +140,7 @@ function layCauHinhXeTaiNgay(ptList, bienSo, dateObj) {
     }
 
     const noiO = Number(chosen.noiO);
-    const dinhMuc = Number(chosen.dinhMuc);
-    return {
-        ...chosen,
-        noiO: Number.isNaN(noiO) ? 60 : noiO,
-        dinhMuc: Number.isNaN(dinhMuc) ? 0.16 : dinhMuc
-    };
-}
-
-function layNguongNoiO(ptList, bienSo, dateObj) {
-    return layCauHinhXeTaiNgay(ptList, bienSo, dateObj).noiO;
+    return Number.isNaN(noiO) ? 60 : noiO;
 }
 
 function timCoCauLuong(cocauList, taiXe, dateObj) {
@@ -485,83 +474,16 @@ function tinhDuLieuChiTietPhanBo(
     const rows = dsChuyen.map((trip) => {
         const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
 
-        const cfgXe = layCauHinhXeTaiNgay(refData.ptList, trip.bienSo, trip.dateObj);
-        const noiO = cfgXe.noiO;
-        const dinhMucChuyen = cfgXe.dinhMuc;
-
         const kmDi = tinhKmDiChuyen(sortedDons);
         const kmVe = tinhKmVeChuyen(trip, dsChuyenDayDu);
 
-        // Gom điểm giao và tính KM từng điểm giống LICHSU-VANCHUYEN.JS
-        const groupedStops = [];
-        const stopIndexMap = {};
-
-        sortedDons.forEach((don, idx) => {
-            let kmGiaoDon = 0;
-            const kmKT = laySoHopLe(don.kmKetThucGiaoHang);
-            if (!Number.isNaN(kmKT)) {
-                const kmMoc =
-                    idx === 0
-                        ? laySoHopLe(don.kmBatDauGiaoHang)
-                        : laySoHopLe(sortedDons[idx - 1]?.kmKetThucGiaoHang);
-                if (!Number.isNaN(kmMoc)) {
-                    kmGiaoDon = kmKT - kmMoc;
-                }
-            }
-
-            const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
-            const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
-            const ct = layChungTuDon(don);
-            const groupKey = `${dt}___${kho}`;
-            const taiDon = Number(don.tTai) || 0;
-            const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
-
-            if (stopIndexMap[groupKey] === undefined) {
-                stopIndexMap[groupKey] = groupedStops.length;
-                groupedStops.push({
-                    noiGiao: dt,
-                    kho,
-                    km: kmGiaoDon,
-                    trongTaiSon: nganhDon === "Sơn" ? taiDon : 0,
-                    trongTaiTbvs: nganhDon === "TBVS" ? taiDon : 0,
-                    chungTuList: ct ? [ct] : []
-                });
-            } else {
-                const g = groupedStops[stopIndexMap[groupKey]];
-                g.km += kmGiaoDon;
-                if (nganhDon === "Sơn") g.trongTaiSon += taiDon;
-                else if (nganhDon === "TBVS") g.trongTaiTbvs += taiDon;
-                if (ct && !g.chungTuList.includes(ct)) {
-                    g.chungTuList.push(ct);
-                }
-            }
-        });
-
-        // Tính Tiêu thụ (lít) theo định mức giống LICHSU-VANCHUYEN.JS
-        const tongLitDiChuan = kmDi * dinhMucChuyen;
-        let congDonLitDi = 0;
-        let tongKmCuaChuyen = 0;
-        let tongLitCuaChuyen = 0;
-
-        const stopLitList = groupedStops.map((stop, i) => {
-            let litHang = 0;
-            if (i === groupedStops.length - 1 && groupedStops.length > 0 && kmDi !== 0) {
-                litHang = Number((tongLitDiChuan - congDonLitDi).toFixed(2));
-            } else {
-                litHang = Number((stop.km * dinhMucChuyen).toFixed(2));
-                congDonLitDi += litHang;
-            }
-            tongKmCuaChuyen += stop.km;
-            tongLitCuaChuyen = Number((tongLitCuaChuyen + litHang).toFixed(2));
-            return litHang;
-        });
-
-        const litVe = Number((kmVe * dinhMucChuyen).toFixed(2));
-        tongKmCuaChuyen += kmVe;
-        tongLitCuaChuyen = Number((tongLitCuaChuyen + litVe).toFixed(2));
-
-        const kmChuyen = tongKmCuaChuyen;
-        const tieuHaoLit = tongLitCuaChuyen;
+        const donCoNhienLieu = sortedDons.find(
+            (d) =>
+                d.tieuHaoNhienLieu !== undefined &&
+                d.tieuHaoNhienLieu !== null &&
+                !Number.isNaN(Number(d.tieuHaoNhienLieu))
+        );
+        const tieuHaoLit = donCoNhienLieu ? Number(donCoNhienLieu.tieuHaoNhienLieu) : 0;
 
         let taiSon = 0;
         let taiTbvs = 0;
@@ -578,10 +500,74 @@ function tinhDuLieuChiTietPhanBo(
 
         const tongTaiChuyen = taiSon + taiTbvs;
 
+        const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
         const dsTaiXe = Array.from(trip.taiXeSet);
         const dsGiaoNhan = Array.from(trip.giaoNhanSet);
         const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
         const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj);
+
+        const groupedStops = [];
+        const stopIndexMap = {};
+        const totalTaiDon = sortedDons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
+        const donCount = sortedDons.length || 1;
+        let tongKmCacDiem = 0;
+
+        sortedDons.forEach((don, idx) => {
+            let kmGiaoDon = 0;
+            const kmKT = laySoHopLe(don.kmKetThucGiaoHang);
+            if (!Number.isNaN(kmKT)) {
+                const kmMoc =
+                    idx === 0
+                        ? laySoHopLe(don.kmBatDauGiaoHang)
+                        : laySoHopLe(sortedDons[idx - 1]?.kmKetThucGiaoHang);
+                if (!Number.isNaN(kmMoc)) {
+                    kmGiaoDon = kmKT - kmMoc;
+                }
+            }
+
+            tongKmCacDiem += kmGiaoDon;
+
+            const taiDon = Number(don.tTai) || 0;
+            const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
+            const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
+
+            const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
+            const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+            const ct = layChungTuDon(don);
+            const groupKey = `${dt}___${kho}`;
+
+            const stopValues = {
+                noiGiao: dt,
+                kho,
+                km: kmGiaoDon,
+                tieuThuLit: tieuHaoLit * ratioDon,
+                donGiaDau: 0,
+                thanhTienDau: 0,
+                luongKm: 0,
+                phiTinh: 0,
+                epassPhaBen: 0,
+                tongPhi: 0,
+                trongTaiSon: nganhDon === "Sơn" ? taiDon : 0,
+                trongTaiTbvs: nganhDon === "TBVS" ? taiDon : 0,
+                chungTuList: ct ? [ct] : []
+            };
+
+            if (stopIndexMap[groupKey] === undefined) {
+                stopIndexMap[groupKey] = groupedStops.length;
+                groupedStops.push(stopValues);
+            } else {
+                const g = groupedStops[stopIndexMap[groupKey]];
+                numericStopFields.forEach((f) => {
+                    g[f] += stopValues[f];
+                });
+                if (ct && !g.chungTuList.includes(ct)) {
+                    g.chungTuList.push(ct);
+                }
+            }
+        });
+
+        // KM chuyến khớp LICHSU-VANCHUYEN.JS: tổng KM các điểm giao + KM về
+        const kmChuyen = tongKmCacDiem + kmVe;
         const isNoiO = kmChuyen <= noiO;
 
         const donGiaKm = cocauTx
@@ -654,18 +640,15 @@ function tinhDuLieuChiTietPhanBo(
             chungTu: ""
         });
 
-        const totalLitDon = Math.abs(tieuHaoLit) > 0 ? tieuHaoLit : 0;
-
-        groupedStops.forEach((stop, i) => {
-            const litStop = stopLitList[i] ?? 0;
-            const ratioLit = totalLitDon !== 0 ? litStop / totalLitDon : 0;
+        groupedStops.forEach((stop) => {
             const tongTaiStop = stop.trongTaiSon + stop.trongTaiTbvs;
             const pctSoVoiChuyen = tongTaiChuyen > 0 ? (tongTaiStop / tongTaiChuyen) * 100 : 0;
             const pctTbvsStop = tongTaiStop > 0 ? (stop.trongTaiTbvs / tongTaiStop) * 100 : tyLeTbvsFrac * 100;
-            const thanhTienStop = Math.round(phiDauChuyen * ratioLit);
-            const luongKmStop = Math.round(luongKmChuyen * ratioLit);
-            const phiTinhStop = Math.round(phiTinhChuyen * ratioLit);
-            const epassStop = Math.round(epassPhaBenChuyen * ratioLit);
+            const ratioDon = totalTaiDon > 0 ? tongTaiStop / totalTaiDon : 1 / donCount;
+            const thanhTienStop = phiDauChuyen * ratioDon;
+            const luongKmStop = luongKmChuyen * ratioDon;
+            const phiTinhStop = phiTinhChuyen * ratioDon;
+            const epassStop = epassPhaBenChuyen * ratioDon;
             const tongPhiStop = thanhTienStop + luongKmStop + phiTinhStop + epassStop;
             const phanBoTbvsStop = Math.round(tongPhiStop * (pctTbvsStop / 100));
 
@@ -677,7 +660,7 @@ function tinhDuLieuChiTietPhanBo(
                 noiGiao: stop.noiGiao,
                 kho: stop.kho,
                 km: stop.km,
-                tieuThuLit: litStop,
+                tieuThuLit: stop.tieuThuLit,
                 donGiaDau,
                 thanhTienDau: thanhTienStop,
                 luongKm: luongKmStop,
@@ -701,7 +684,7 @@ function tinhDuLieuChiTietPhanBo(
             noiGiao: "Về kho",
             kho: "",
             km: kmVe,
-            tieuThuLit: litVe,
+            tieuThuLit: 0,
             donGiaDau,
             thanhTienDau: 0,
             luongKm: 0,
@@ -933,7 +916,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             const rounded = Math.round(Number(v) || 0);
             return rounded === 0 ? "" : rounded.toLocaleString("vi-VN");
         };
-        // Khớp dinhDangKmPdf: chỉ ẩn khi num === 0, vẫn giữ số lẻ và số âm (nếu có)
         const fmtKm = (v) => {
             if (v === "" || v === null || v === undefined) return "";
             const num = Number(v) || 0;
@@ -944,7 +926,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 maximumFractionDigits: hasDec ? 1 : 0
             });
         };
-        // Khớp dinhDangSoVN(..., 2): chỉ ẩn khi num === 0, vẫn giữ tính toán khi nhỏ như 0.001
         const fmtDec2 = (v) => {
             if (v === "" || v === null || v === undefined) return "";
             const num = Number(v) || 0;
