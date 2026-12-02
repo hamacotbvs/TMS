@@ -10,6 +10,32 @@ function layNgayMocNhienLieu() {
     return new Date().toISOString().slice(0, 10);
 }
 
+function parseNgayTaoHeThongMs(ngayTaoHeThong) {
+    if (!ngayTaoHeThong || typeof ngayTaoHeThong !== "string") return 0;
+    const match = ngayTaoHeThong.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+    if (!match) {
+        const parsed = Date.parse(ngayTaoHeThong);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    const dd = Number(match[1]);
+    const mm = Number(match[2]);
+    const yyyy = Number(match[3]);
+    const hh = Number(match[4]);
+    const mi = Number(match[5]);
+    const ss = Number(match[6]);
+    return new Date(yyyy, mm - 1, dd, hh, mi, ss).getTime() || 0;
+}
+
+function soSanhBanGhiCungNgay(a, b) {
+    if (a.taoMs !== b.taoMs) {
+        return a.taoMs - b.taoMs;
+    }
+    if (a.id !== b.id) {
+        return a.id < b.id ? -1 : 1;
+    }
+    return 0;
+}
+
 function khoiTaoMacDinhNhienLieu() {
     const inputNgayDo = document.getElementById("nlNgayDo");
     if (inputNgayDo && !inputNgayDo.value) {
@@ -74,15 +100,21 @@ function chonBanGhiPhuHop(docsSnap, ngayMoc) {
         if (donGia <= 0 || !ngayDo) return;
         if (ngayMoc && ngayDo > ngayMoc) return;
 
-        // d.id có dạng YYYY-MM-DD_bienSo_hh:mm:ss nên so sánh chuẩn theo thời gian
-        const key = `${ngayDo}|${d.id}|${data.ngayTaoHeThong || ""}`;
+        const taoMs = parseNgayTaoHeThongMs(data.ngayTaoHeThong);
+        const item = { id: d.id, ngayDo, taoMs, data };
 
         if (ngayMoc && ngayDo === ngayMoc) {
-            if (!bestCungNgay || key > bestCungNgay.key) {
-                bestCungNgay = { key, id: d.id, data };
+            if (!bestCungNgay || soSanhBanGhiCungNgay(item, bestCungNgay) > 0) {
+                bestCungNgay = item;
             }
-        } else if (!bestTruocNgay || key > bestTruocNgay.key) {
-            bestTruocNgay = { key, id: d.id, data };
+        } else if (!bestTruocNgay) {
+            bestTruocNgay = item;
+        } else if (item.ngayDo !== bestTruocNgay.ngayDo) {
+            if (item.ngayDo > bestTruocNgay.ngayDo) {
+                bestTruocNgay = item;
+            }
+        } else if (soSanhBanGhiCungNgay(item, bestTruocNgay) > 0) {
+            bestTruocNgay = item;
         }
     });
 
@@ -122,7 +154,7 @@ window.goiYDonGiaGanNhat = async function () {
         const qCungNgay = query(
             collection(db, "NHIENLIEU"),
             where("ngayDo", "==", ngayMoc),
-            limit(10)
+            limit(25)
         );
         const snapCungNgay = await getDocs(qCungNgay);
         const banGhiCungNgay = chonBanGhiPhuHop(snapCungNgay, ngayMoc);
@@ -135,7 +167,7 @@ window.goiYDonGiaGanNhat = async function () {
             collection(db, "NHIENLIEU"),
             where("ngayDo", "<=", ngayMoc),
             orderBy("ngayDo", "desc"),
-            limit(20)
+            limit(30)
         );
         const snapDoNguoc = await getDocs(qDoNguoc);
         const banGhi = chonBanGhiPhuHop(snapDoNguoc, ngayMoc);
