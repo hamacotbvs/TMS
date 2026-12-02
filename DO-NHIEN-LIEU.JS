@@ -63,8 +63,10 @@ function taoDocIdNhienLieu(ngayDo, bienSo, nowDate = new Date()) {
     return `${ngayDo}_${bienSoClean}_${hh}:${mm}:${ss}`;
 }
 
-function chonBanGhiGanNhatTruocNgay(docsSnap, ngayMoc) {
-    let best = null;
+function chonBanGhiPhuHop(docsSnap, ngayMoc) {
+    let bestCungNgay = null;
+    let bestTruocNgay = null;
+
     docsSnap.forEach((d) => {
         const data = d.data() || {};
         const donGia = Number(data.donGia) || 0;
@@ -74,11 +76,18 @@ function chonBanGhiGanNhatTruocNgay(docsSnap, ngayMoc) {
 
         // d.id có dạng YYYY-MM-DD_bienSo_hh:mm:ss nên so sánh chuẩn theo thời gian
         const key = `${ngayDo}|${d.id}|${data.ngayTaoHeThong || ""}`;
-        if (!best || key > best.key) {
-            best = { key, id: d.id, data };
+
+        if (ngayMoc && ngayDo === ngayMoc) {
+            if (!bestCungNgay || key > bestCungNgay.key) {
+                bestCungNgay = { key, id: d.id, data };
+            }
+        } else if (!bestTruocNgay || key > bestTruocNgay.key) {
+            bestTruocNgay = { key, id: d.id, data };
         }
     });
-    return best ? best.data : null;
+
+    if (bestCungNgay) return bestCungNgay.data;
+    return bestTruocNgay ? bestTruocNgay.data : null;
 }
 
 window.apDungDonGiaGoiY = function (donGia) {
@@ -110,6 +119,18 @@ window.goiYDonGiaGanNhat = async function () {
     const ngayMoc = layNgayMocNhienLieu();
 
     try {
+        const qCungNgay = query(
+            collection(db, "NHIENLIEU"),
+            where("ngayDo", "==", ngayMoc),
+            limit(10)
+        );
+        const snapCungNgay = await getDocs(qCungNgay);
+        const banGhiCungNgay = chonBanGhiPhuHop(snapCungNgay, ngayMoc);
+        if (banGhiCungNgay) {
+            hienThiGoiYDonGia(banGhiCungNgay);
+            return;
+        }
+
         const qDoNguoc = query(
             collection(db, "NHIENLIEU"),
             where("ngayDo", "<=", ngayMoc),
@@ -117,12 +138,12 @@ window.goiYDonGiaGanNhat = async function () {
             limit(20)
         );
         const snapDoNguoc = await getDocs(qDoNguoc);
-        const banGhi = chonBanGhiGanNhatTruocNgay(snapDoNguoc, ngayMoc);
+        const banGhi = chonBanGhiPhuHop(snapDoNguoc, ngayMoc);
         hienThiGoiYDonGia(banGhi);
     } catch (err) {
         try {
             const snapFallback = await getDocs(query(collection(db, "NHIENLIEU"), limit(50)));
-            const banGhi = chonBanGhiGanNhatTruocNgay(snapFallback, ngayMoc);
+            const banGhi = chonBanGhiPhuHop(snapFallback, ngayMoc);
             hienThiGoiYDonGia(banGhi);
         } catch (err2) {
             console.warn("Không lấy được đơn giá gợi ý:", err2);
