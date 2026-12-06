@@ -24,7 +24,7 @@ function vietHoaChuCaiDau(str) {
         .trim()
         .replace(/\s+/g, " ")
         .toLocaleLowerCase("vi-VN")
-        .replace(/(^|\s|[-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
+        .replace(/(^|\s|[-/, (])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
 }
 
 function parseDateObj(ngayStr) {
@@ -109,14 +109,62 @@ function laySoHopLe(val) {
     return Number.isNaN(n) ? NaN : n;
 }
 
-function laySoDauTienHopLe(dons, fieldNames = []) {
-    for (const don of dons || []) {
-        for (const field of fieldNames) {
-            const n = laySoHopLe(don?.[field]);
-            if (!Number.isNaN(n)) return n;
-        }
+function tinhKmGiaoDon(sortedDons, index) {
+    const don = sortedDons[index];
+    const kmKT = laySoHopLe(don?.kmKetThucGiaoHang);
+    if (Number.isNaN(kmKT)) return 0;
+
+    if (index === 0) {
+        const kmBD = laySoHopLe(don?.kmBatDauGiaoHang);
+        return Number.isNaN(kmBD) ? 0 : kmKT - kmBD;
     }
-    return NaN;
+
+    const kmKTTruoc = laySoHopLe(sortedDons[index - 1]?.kmKetThucGiaoHang);
+    return Number.isNaN(kmKTTruoc) ? 0 : kmKT - kmKTTruoc;
+}
+
+function tinhKmDiChuyen(sortedDons) {
+    if (!sortedDons || sortedDons.length === 0) return 0;
+    const kmBDDau = laySoHopLe(sortedDons[0]?.kmBatDauGiaoHang);
+    const kmKTCuoi = laySoHopLe(sortedDons[sortedDons.length - 1]?.kmKetThucGiaoHang);
+    if (!Number.isNaN(kmBDDau) && !Number.isNaN(kmKTCuoi)) {
+        return kmKTCuoi - kmBDDau;
+    }
+    return 0;
+}
+
+function layKmDauKySau(ptList, bienSo, lastDateObj) {
+    if (!lastDateObj || Number.isNaN(lastDateObj.getTime())) return NaN;
+    const xeClean = String(bienSo || "").trim().toUpperCase();
+    const list = (ptList || [])
+        .filter((p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean)
+        .sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
+
+    const nextCfg = list.find(
+        (cfg) => cfg._dateApDung && cfg._dateApDung.getTime() > lastDateObj.getTime()
+    );
+    return nextCfg ? laySoHopLe(nextCfg.kmDauKy) : NaN;
+}
+
+function tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList) {
+    const sortedDons = trip._sortedDons || [];
+    if (sortedDons.length === 0) return 0;
+
+    const kmKTCuoi = laySoHopLe(sortedDons[sortedDons.length - 1]?.kmKetThucGiaoHang);
+    if (Number.isNaN(kmKTCuoi)) return 0;
+
+    for (let nextIdx = idx + 1; nextIdx < dsChuyenDayDu.length; nextIdx++) {
+        const nextTrip = dsChuyenDayDu[nextIdx];
+        if (nextTrip.bienSo !== trip.bienSo) continue;
+        const nextDons = nextTrip._sortedDons || [];
+        if (nextDons.length === 0) continue;
+
+        const kmBDChuyenSau = laySoHopLe(nextDons[0]?.kmBatDauGiaoHang);
+        return Number.isNaN(kmBDChuyenSau) ? 0 : kmBDChuyenSau - kmKTCuoi;
+    }
+
+    const kmDauKySau = layKmDauKySau(ptList, trip.bienSo, trip.dateObj);
+    return Number.isNaN(kmDauKySau) ? 0 : kmDauKySau - kmKTCuoi;
 }
 
 function layNganhTheoKhoXuat(khoXuat) {
@@ -417,6 +465,16 @@ function tinhDuLieuChiTietPhanBo(
         return a.soChuyen - b.soChuyen;
     });
 
+    dsChuyenDayDu.forEach((trip) => {
+        trip._sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+        trip._kmDi = tinhKmDiChuyen(trip._sortedDons);
+    });
+
+    dsChuyenDayDu.forEach((trip, idx) => {
+        trip._kmVe = tinhKmVeChuyen(trip, idx, dsChuyenDayDu, refData.ptList);
+        trip._kmChuyen = trip._kmDi + trip._kmVe;
+    });
+
     const dsChuyen =
         cheDoXuat === "tbvs"
             ? dsChuyenDayDu.filter((trip) => (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat)))
@@ -445,7 +503,7 @@ function tinhDuLieuChiTietPhanBo(
     ];
 
     const rows = dsChuyen.map((trip) => {
-        const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+        const sortedDons = trip._sortedDons || sapXepDonTheoKmKetThuc(trip.dons);
 
         const donCoNhienLieu = sortedDons.find(
             (d) =>
@@ -482,12 +540,8 @@ function tinhDuLieuChiTietPhanBo(
         const donCount = sortedDons.length || 1;
         let tongKmCacDiem = 0;
 
-        sortedDons.forEach((don) => {
-            // KM dòng chi tiết lấy từ trường kmKhach (fallback kmKhachVtracking nếu có) trên TUYENDUONG
-            const kmKhachVal = laySoHopLe(don.kmKhach);
-            const kmKhachFallback = !Number.isNaN(kmKhachVal) ? kmKhachVal : laySoHopLe(don.kmKhachVtracking);
-            const kmDon = !Number.isNaN(kmKhachFallback) ? kmKhachFallback : 0;
-
+        sortedDons.forEach((don, index) => {
+            const kmDon = tinhKmGiaoDon(sortedDons, index);
             tongKmCacDiem += kmDon;
 
             const taiDon = Number(don.tTai) || 0;
@@ -529,13 +583,8 @@ function tinhDuLieuChiTietPhanBo(
             }
         });
 
-        // KM dòng "Về kho" lấy từ trường kmChuyenVe trên TUYENDUONG
-        const kmChuyenVeDoc = laySoDauTienHopLe(sortedDons, ["kmChuyenVe"]);
-        const kmVe = !Number.isNaN(kmChuyenVeDoc) ? kmChuyenVeDoc : 0;
-
-        // KM dòng gom nhóm chuyến lấy từ trường kmChuyen trên TUYENDUONG
-        const kmChuyenDoc = laySoDauTienHopLe(sortedDons, ["kmChuyen"]);
-        const kmChuyen = !Number.isNaN(kmChuyenDoc) ? kmChuyenDoc : (tongKmCacDiem + kmVe);
+        const kmVe = trip._kmVe;
+        const kmChuyen = trip._kmChuyen;
         const isNoiO = kmChuyen <= noiO;
 
         const donGiaKm = cocauTx
