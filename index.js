@@ -406,7 +406,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const toaDoBatDau = getTxt(row, 8);
     const diaDiemKetThuc = getTxt(row, 9);
     const toaDoKetThuc = getTxt(row, 10);   
-    const quangDuong = getNum(row, 11);     
+    const quangDuong = getNum(row, 11);   
 
     if (quangDuong <= 0 || !bienSo || !ngayRaw) continue;
 
@@ -457,7 +457,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const yyyy_mm_dd = `${y}-${m}-${d}`;
 
     const timeForId = thoiGianBatDau ? thoiGianBatDau : "00:00:00";
-    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/.\s#$\[\]]/g, "_");
+    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/\.\s\#\$\[\]]/g, "_");
 
     const tgBatDauFull = thoiGianBatDau ? `${ngayChuan} ${thoiGianBatDau}` : "";
     const tgKetThucFull = thoiGianKetThuc ? `${ngayChuan} ${thoiGianKetThuc}` : "";
@@ -497,56 +497,57 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
+  const isNearKho55 = (coordStr) => {
+    if (!coordStr || !coordStr.includes(",")) return false;
+    const parts = coordStr.split(",");
+    const lat = parseFloat(parts[0]);
+    const lon = parseFloat(parts[1]);
+    if (isNaN(lat) || isNaN(lon)) return false;
+    return getDistanceFromLatLonInMeters(lat, lon, KHO_55_LAT, KHO_55_LON) <= 200;
+  };
+
   Object.keys(groupedByVehicleAndDate).forEach(key => {
     const items = groupedByVehicleAndDate[key];
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
 
-    items.forEach(item => {
-      let isKho55 = false;
-      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
-        const coords = item.toaDoKetThuc.split(",");
-        const latEnd = parseFloat(coords[0]);
-        const lonEnd = parseFloat(coords[1]);
-        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
-          const distanceMeters = getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON);
-          if (distanceMeters <= 200) {
-            isKho55 = true;
-          }
-        }
-      }
+    items.forEach((item, idx) => {
+      const startIsKho55 = isNearKho55(item.toaDoBatDau);
+      const endIsKho55 = isNearKho55(item.toaDoKetThuc);
+      const nextItem = items[idx + 1];
+
+      const nextIsAdjacentKho55Trip =
+        nextItem &&
+        (item.quangDuong || 0) > 0 &&
+        (nextItem.quangDuong || 0) > 0 &&
+        endIsKho55 &&
+        isNearKho55(nextItem.toaDoBatDau) &&
+        isNearKho55(nextItem.toaDoKetThuc);
 
       item.chuyenVtracking = currentChuyen;
-      if (isKho55) {
+
+      if (endIsKho55 && !nextIsAdjacentKho55Trip) {
         currentChuyen++;
       }
+
+      item._startIsKho55 = startIsKho55;
+      item._endIsKho55 = endIsKho55;
     });
 
     items.forEach((item, idx) => {
       let thoiGianDau = "00:00:00";
+      const nextItem = items[idx + 1];
+      const isLastItemOfTripAtKho55 =
+        item._endIsKho55 && (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking);
 
-      let isLastItemKho55 = false;
-      if (item.toaDoKetThuc && item.toaDoKetThuc.includes(",")) {
-        const coords = item.toaDoKetThuc.split(",");
-        const latEnd = parseFloat(coords[0]);
-        const lonEnd = parseFloat(coords[1]);
-        if (!isNaN(latEnd) && !isNaN(lonEnd)) {
-          if (getDistanceFromLatLonInMeters(latEnd, lonEnd, KHO_55_LAT, KHO_55_LON) <= 200) {
-            const nextItem = items[idx + 1];
-            if (!nextItem || nextItem.chuyenVtracking !== item.chuyenVtracking) {
-              isLastItemKho55 = true;
-            }
-          }
-        }
-      }
-
-      if (!isLastItemKho55 && idx < items.length - 1) {
-        const nextItem = items[idx + 1];
+      if (!isLastItemOfTripAtKho55 && nextItem) {
         thoiGianDau = calculateParkingTime(item.thoiGianKetThucOnly, nextItem.thoiGianBatDauOnly);
       }
 
       item.thoiGianDau = thoiGianDau;
+      delete item._startIsKho55;
+      delete item._endIsKho55;
     });
 
     const tripGroups = {};
@@ -1032,7 +1033,7 @@ async function mainSync() {
 
     for (const record of reportRows) {
       const rawId = `${record.doiTuong}_${record.vungTieuThu}_${record.htGiaoNhan}_${record.nganh}_${record.nam}`;
-      const docId = rawId.replace(/[\/.\s#$\[\]]/g, "_");
+      const docId = rawId.replace(/[\/\.\s\#\$\[\]]/g, "_");
       const docRef = db.collection('KHACHHANGVUNG').doc(docId);
       
       reportBatch.set(docRef, record, { merge: true });
