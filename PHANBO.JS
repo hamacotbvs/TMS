@@ -24,7 +24,7 @@ function vietHoaChuCaiDau(str) {
         .trim()
         .replace(/\s+/g, " ")
         .toLocaleLowerCase("vi-VN")
-        .replace(/(^|\s|[-/, (])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
+        .replace(/(^|\s|[-/(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
 }
 
 function parseDateObj(ngayStr) {
@@ -109,62 +109,14 @@ function laySoHopLe(val) {
     return Number.isNaN(n) ? NaN : n;
 }
 
-function tinhKmGiaoDon(sortedDons, index) {
-    const don = sortedDons[index];
-    const kmKT = laySoHopLe(don?.kmKetThucGiaoHang);
-    if (Number.isNaN(kmKT)) return 0;
-
-    if (index === 0) {
-        const kmBD = laySoHopLe(don?.kmBatDauGiaoHang);
-        return Number.isNaN(kmBD) ? 0 : kmKT - kmBD;
+function laySoDauTienHopLe(dons, fieldNames = []) {
+    for (const don of dons || []) {
+        for (const field of fieldNames) {
+            const n = laySoHopLe(don?.[field]);
+            if (!Number.isNaN(n)) return n;
+        }
     }
-
-    const kmKTTruoc = laySoHopLe(sortedDons[index - 1]?.kmKetThucGiaoHang);
-    return Number.isNaN(kmKTTruoc) ? 0 : kmKT - kmKTTruoc;
-}
-
-function tinhKmDiChuyen(sortedDons) {
-    if (!sortedDons || sortedDons.length === 0) return 0;
-    const kmBDDau = laySoHopLe(sortedDons[0]?.kmBatDauGiaoHang);
-    const kmKTCuoi = laySoHopLe(sortedDons[sortedDons.length - 1]?.kmKetThucGiaoHang);
-    if (!Number.isNaN(kmBDDau) && !Number.isNaN(kmKTCuoi)) {
-        return kmKTCuoi - kmBDDau;
-    }
-    return 0;
-}
-
-function layKmDauKySau(ptList, bienSo, lastDateObj) {
-    if (!lastDateObj || Number.isNaN(lastDateObj.getTime())) return NaN;
-    const xeClean = String(bienSo || "").trim().toUpperCase();
-    const list = (ptList || [])
-        .filter((p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean)
-        .sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
-
-    const nextCfg = list.find(
-        (cfg) => cfg._dateApDung && cfg._dateApDung.getTime() > lastDateObj.getTime()
-    );
-    return nextCfg ? laySoHopLe(nextCfg.kmDauKy) : NaN;
-}
-
-function tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList) {
-    const sortedDons = trip._sortedDons || [];
-    if (sortedDons.length === 0) return 0;
-
-    const kmKTCuoi = laySoHopLe(sortedDons[sortedDons.length - 1]?.kmKetThucGiaoHang);
-    if (Number.isNaN(kmKTCuoi)) return 0;
-
-    for (let nextIdx = idx + 1; nextIdx < dsChuyenDayDu.length; nextIdx++) {
-        const nextTrip = dsChuyenDayDu[nextIdx];
-        if (nextTrip.bienSo !== trip.bienSo) continue;
-        const nextDons = nextTrip._sortedDons || [];
-        if (nextDons.length === 0) continue;
-
-        const kmBDChuyenSau = laySoHopLe(nextDons[0]?.kmBatDauGiaoHang);
-        return Number.isNaN(kmBDChuyenSau) ? 0 : kmBDChuyenSau - kmKTCuoi;
-    }
-
-    const kmDauKySau = layKmDauKySau(ptList, trip.bienSo, trip.dateObj);
-    return Number.isNaN(kmDauKySau) ? 0 : kmDauKySau - kmKTCuoi;
+    return NaN;
 }
 
 function layNganhTheoKhoXuat(khoXuat) {
@@ -179,12 +131,12 @@ function laKhoTbvs(khoXuat) {
     return kho === "61" || kho === "69";
 }
 
-function layCauHinhPhuongTien(ptList, bienSo, dateObj) {
+function layNguongNoiO(ptList, bienSo, dateObj) {
     const xeClean = String(bienSo || "").trim().toUpperCase();
     const list = (ptList || []).filter(
         (p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean
     );
-    if (list.length === 0) return null;
+    if (list.length === 0) return 60;
 
     list.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
     let chosen = list[0];
@@ -197,21 +149,8 @@ function layCauHinhPhuongTien(ptList, bienSo, dateObj) {
         }
     }
 
-    return chosen;
-}
-
-function layNguongNoiO(ptList, bienSo, dateObj) {
-    const chosen = layCauHinhPhuongTien(ptList, bienSo, dateObj);
-    if (!chosen) return 60;
     const noiO = Number(chosen.noiO);
     return Number.isNaN(noiO) ? 60 : noiO;
-}
-
-function layDinhMucNhienLieu(ptList, bienSo, dateObj) {
-    const chosen = layCauHinhPhuongTien(ptList, bienSo, dateObj);
-    if (!chosen) return 0.16;
-    const dinhMuc = Number(chosen.dinhMuc);
-    return Number.isNaN(dinhMuc) ? 0.16 : dinhMuc;
 }
 
 function timCoCauLuong(cocauList, taiXe, dateObj) {
@@ -341,7 +280,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
     if (!s) return "";
     s = s.replace(/-11-26/gi, "");
     s = s.replace(/41-41-XKHG00/gi, "");
-    s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
+    s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
     if (!s) return "HG";
     if (!/^HG/i.test(s)) {
         s = `HG${s}`;
@@ -435,10 +374,17 @@ function tinhDuLieuChiTietPhanBo(
         });
     }
 
+    const validBienSoSet = new Set(
+        (refData.ptList || [])
+            .map((p) => String(p.bienSo || "").trim().toUpperCase())
+            .filter(Boolean)
+    );
+
     const tripMap = {};
     donsHopLe.forEach((don) => {
         const xe = String(don.phuongTien || "").trim();
         if (!xe || xe.toLowerCase().includes("xe máy")) return;
+        if (!validBienSoSet.has(xe.toUpperCase())) return;
 
         const ngayStr = layNgayChuyen(don);
         const soChuyenRaw =
@@ -478,16 +424,6 @@ function tinhDuLieuChiTietPhanBo(
         return a.soChuyen - b.soChuyen;
     });
 
-    dsChuyenDayDu.forEach((trip) => {
-        trip._sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
-        trip._kmDi = tinhKmDiChuyen(trip._sortedDons);
-    });
-
-    dsChuyenDayDu.forEach((trip, idx) => {
-        trip._kmVe = tinhKmVeChuyen(trip, idx, dsChuyenDayDu, refData.ptList);
-        trip._kmChuyen = trip._kmDi + trip._kmVe;
-    });
-
     const dsChuyen =
         cheDoXuat === "tbvs"
             ? dsChuyenDayDu.filter((trip) => (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat)))
@@ -516,7 +452,15 @@ function tinhDuLieuChiTietPhanBo(
     ];
 
     const rows = dsChuyen.map((trip) => {
-        const sortedDons = trip._sortedDons || sapXepDonTheoKmKetThuc(trip.dons);
+        const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+
+        const donCoNhienLieu = sortedDons.find(
+            (d) =>
+                d.tieuHaoNhienLieu !== undefined &&
+                d.tieuHaoNhienLieu !== null &&
+                !Number.isNaN(Number(d.tieuHaoNhienLieu))
+        );
+        const tieuHaoLit = donCoNhienLieu ? Number(donCoNhienLieu.tieuHaoNhienLieu) : 0;
 
         let taiSon = 0;
         let taiTbvs = 0;
@@ -534,7 +478,6 @@ function tinhDuLieuChiTietPhanBo(
         const tongTaiChuyen = taiSon + taiTbvs;
 
         const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
-        const dinhMucChuyen = layDinhMucNhienLieu(refData.ptList, trip.bienSo, trip.dateObj);
         const dsTaiXe = Array.from(trip.taiXeSet);
         const dsGiaoNhan = Array.from(trip.giaoNhanSet);
         const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
@@ -544,10 +487,17 @@ function tinhDuLieuChiTietPhanBo(
         const stopIndexMap = {};
         const totalTaiDon = sortedDons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
         const donCount = sortedDons.length || 1;
+        let tongKmCacDiem = 0;
 
-        sortedDons.forEach((don, index) => {
-            const kmDon = tinhKmGiaoDon(sortedDons, index);
+        sortedDons.forEach((don) => {
+            const kmKhachVal = laySoHopLe(don.kmKhach);
+            const kmKhachFallback = !Number.isNaN(kmKhachVal) ? kmKhachVal : laySoHopLe(don.kmKhachVtracking);
+            const kmDon = !Number.isNaN(kmKhachFallback) ? kmKhachFallback : 0;
+
+            tongKmCacDiem += kmDon;
+
             const taiDon = Number(don.tTai) || 0;
+            const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
             const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
 
             const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
@@ -559,7 +509,7 @@ function tinhDuLieuChiTietPhanBo(
                 noiGiao: dt,
                 kho,
                 km: kmDon,
-                tieuThuLit: 0,
+                tieuThuLit: tieuHaoLit * ratioDon,
                 donGiaDau: 0,
                 thanhTienDau: 0,
                 luongKm: 0,
@@ -585,28 +535,12 @@ function tinhDuLieuChiTietPhanBo(
             }
         });
 
-        const kmDi = trip._kmDi;
-        const kmVe = trip._kmVe;
-        const kmChuyen = trip._kmChuyen;
+        const kmChuyenVeDoc = laySoDauTienHopLe(sortedDons, ["kmChuyenVe"]);
+        const kmVe = !Number.isNaN(kmChuyenVeDoc) ? kmChuyenVeDoc : 0;
+
+        const kmChuyenDoc = laySoDauTienHopLe(sortedDons, ["kmChuyen"]);
+        const kmChuyen = !Number.isNaN(kmChuyenDoc) ? kmChuyenDoc : (tongKmCacDiem + kmVe);
         const isNoiO = kmChuyen <= noiO;
-
-        const tongLitDiChuan = kmDi * dinhMucChuyen;
-        let congDonLitDi = 0;
-        let tongLitDiThucTe = 0;
-        groupedStops.forEach((stop, idx) => {
-            let litStop = 0;
-            if (idx === groupedStops.length - 1 && groupedStops.length > 0 && kmDi !== 0) {
-                litStop = Number((tongLitDiChuan - congDonLitDi).toFixed(2));
-            } else {
-                litStop = Number((stop.km * dinhMucChuyen).toFixed(2));
-                congDonLitDi += litStop;
-            }
-            stop.tieuThuLit = litStop;
-            tongLitDiThucTe += litStop;
-        });
-
-        const litVe = Number((kmVe * dinhMucChuyen).toFixed(2));
-        const tieuHaoLit = Number((tongLitDiThucTe + litVe).toFixed(2));
 
         const donGiaKm = cocauTx
             ? isNoiO
@@ -722,7 +656,7 @@ function tinhDuLieuChiTietPhanBo(
             noiGiao: "Về kho",
             kho: "",
             km: kmVe,
-            tieuThuLit: litVe,
+            tieuThuLit: 0,
             donGiaDau,
             thanhTienDau: 0,
             luongKm: 0,
@@ -816,7 +750,7 @@ function ganNutXuatPdfVaoPanelPhanBo() {
     btnPdf.id = "btnXuatPdfPhanBo";
     btnPdf.type = "button";
     btnPdf.title = "Xuất PDF Bảng kê phân bổ phí xe";
-    btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
+    btnPdf.innerHTML = `<i class="fa-solid fa-file-pdf"></i> PDF`;
     btnPdf.style.cssText =
         "padding: 8px 11px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;";
     btnPdf.addEventListener("click", () => {
@@ -914,7 +848,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
     const btnPdf = document.getElementById("btnXuatPdfPhanBo");
     const oldHtml = btnPdf ? btnPdf.innerHTML : "";
     if (btnPdf) {
-        btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        btnPdf.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
         btnPdf.disabled = true;
     }
 
