@@ -33,9 +33,10 @@ const ID_VTRACKING_MONTHS = {
   12: "1pgJsXILGp20zFZ-ddoIbPH23ghT2DYmh"
 };
 
-// Tọa độ Kho 55 Tầm Vu để tính chuyến Vtracking
+// Tọa độ Kho 55 Tầm Vu để tính chuyến Vtracking (bán kính 200m)
 const KHO_55_LAT = 10.007685;
 const KHO_55_LON = 105.763084;
+const KHO_55_RADIUS_M = 200;
 
 if (!admin.apps.length) {
   admin.initializeApp({ credential: admin.credential.cert(serviceAccount), projectId: serviceAccount.project_id }); 
@@ -352,6 +353,16 @@ function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
+// 📌 HÀM KIỂM TRA TỌA ĐỘ CÓ THUỘC KHO 55 KHÔNG (<= 200m)
+function isCoordNearKho55(coordStr) {
+  if (!coordStr || !coordStr.includes(",")) return false;
+  const parts = coordStr.split(",");
+  const lat = parseFloat(parts[0]);
+  const lon = parseFloat(parts[1]);
+  if (isNaN(lat) || isNaN(lon)) return false;
+  return getDistanceFromLatLonInMeters(lat, lon, KHO_55_LAT, KHO_55_LON) <= KHO_55_RADIUS_M;
+}
+
 // 📌 HÀM TÍNH THỜI GIAN ĐẬU
 function calculateParkingTime(endTimeCurr, startTimeNext) {
   if (!endTimeCurr || !startTimeNext) return "00:00:00";
@@ -408,46 +419,8 @@ function parseVTrackingToMap(buffer, monthNum) {
     const toaDoKetThuc = getTxt(row, 10);   
     const quangDuong = getNum(row, 11);   
 
+    // Chỉ lấy những dòng có phát sinh km (> 0)
     if (quangDuong <= 0 || !bienSo || !ngayRaw) continue;
-
-    let isStartNearKho55 = false;
-    let isEndNearKho55 = false;
-    let latS = NaN, lonS = NaN, latE = NaN, lonE = NaN;
-
-    if (toaDoBatDau && toaDoBatDau.includes(",")) {
-      const coordsS = toaDoBatDau.split(",");
-      latS = parseFloat(coordsS[0]);
-      lonS = parseFloat(coordsS[1]);
-      if (!isNaN(latS) && !isNaN(lonS)) {
-        if (getDistanceFromLatLonInMeters(latS, lonS, KHO_55_LAT, KHO_55_LON) <= 200) {
-          isStartNearKho55 = true;
-        }
-      }
-    }
-
-    if (toaDoKetThuc && toaDoKetThuc.includes(",")) {
-      const coordsE = toaDoKetThuc.split(",");
-      latE = parseFloat(coordsE[0]);
-      lonE = parseFloat(coordsE[1]);
-      if (!isNaN(latE) && !isNaN(lonE)) {
-        if (getDistanceFromLatLonInMeters(latE, lonE, KHO_55_LAT, KHO_55_LON) <= 200) {
-          isEndNearKho55 = true;
-        }
-      }
-    }
-
-    let isStartEndUnder200m = false;
-    if (!isNaN(latS) && !isNaN(lonS) && !isNaN(latE) && !isNaN(lonE)) {
-      if (getDistanceFromLatLonInMeters(latS, lonS, latE, lonE) < 200) {
-        isStartEndUnder200m = true;
-      }
-    }
-
-    const isLongTripDespiteCloseCoords = isStartEndUnder200m && (quangDuong > 0.5);
-
-    if (!isLongTripDespiteCloseCoords && isStartNearKho55 && isEndNearKho55) {
-      continue;
-    }
 
     let parts = ngayRaw.includes('/') ? ngayRaw.split('/') : ngayRaw.split('-');
     let d = parts[0] ? parts[0].padStart(2, '0') : "01";
@@ -497,42 +470,35 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
-  const isNearKho55 = (coordStr) => {
-    if (!coordStr || !coordStr.includes(",")) return false;
-    const parts = coordStr.split(",");
-    const lat = parseFloat(parts[0]);
-    const lon = parseFloat(parts[1]);
-    if (isNaN(lat) || isNaN(lon)) return false;
-    return getDistanceFromLatLonInMeters(lat, lon, KHO_55_LAT, KHO_55_LON) <= 200;
-  };
-
   Object.keys(groupedByVehicleAndDate).forEach(key => {
     const items = groupedByVehicleAndDate[key];
+    // Sắp xếp các dòng có phát sinh km theo thứ tự thời gian trong ngày
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
 
     items.forEach((item, idx) => {
-      const startIsKho55 = isNearKho55(item.toaDoBatDau);
-      const endIsKho55 = isNearKho55(item.toaDoKetThuc);
-      const nextItem = items[idx + 1];
+      const startIsKho55 = isCoordNearKho55(item.toaDoBatDau);
+      const endIsKho55 = isCoordNearKho55(item.toaDoKetThuc);
+      const currIsBothKho55 = startIsKho55 && endIsKho55;
 
-      const nextIsAdjacentKho55Trip =
-        nextItem &&
-        (item.quangDuong || 0) > 0 &&
-        (nextItem.quangDuong || 0) > 0 &&
-        endIsKho55 &&
-        isNearKho55(nextItem.toaDoBatDau) &&
-        isNearKho55(nextItem.toaDoKetThuc);
+      const nextItem = items[idx + 1];
+      const nextStartIsKho55 = nextItem ? isCoordNearKho55(nextItem.toaDoBatDau) : false;
+      const nextEndIsKho55 = nextItem ? isCoordNearKho55(nextItem.toaDoKetThuc) : false;
+      const nextIsBothKho55 = nextStartIsKho55 && nextEndIsKho55;
+
+      // Quy tắc:
+      // 1. Chỉ gộp 2 dòng liền kề thành 1 chuyến KHI CẢ 2 DÒNG đều có điểm đầu VÀ điểm cuối là Kho 55 (và đều phát sinh km > 0).
+      // 2. Nếu dòng hiện tại là chuyến đi từ ngoài về Kho 55 (!currIsBothKho55 && endIsKho55), và dòng kế tiếp là chuyến vòng tròn Kho 55 -> Kho 55 (nextIsBothKho55),
+      //    thì KHÔNG gộp: dòng hiện tại kết thúc chuyến của nó, dòng Kho 55 -> Kho 55 kế tiếp sẽ sang chuyến riêng mới!
+      const isBothAdjacentKho55 = currIsBothKho55 && nextIsBothKho55;
 
       item.chuyenVtracking = currentChuyen;
+      item._endIsKho55 = endIsKho55;
 
-      if (endIsKho55 && !nextIsAdjacentKho55Trip) {
+      if (endIsKho55 && !isBothAdjacentKho55) {
         currentChuyen++;
       }
-
-      item._startIsKho55 = startIsKho55;
-      item._endIsKho55 = endIsKho55;
     });
 
     items.forEach((item, idx) => {
@@ -546,7 +512,6 @@ function parseVTrackingToMap(buffer, monthNum) {
       }
 
       item.thoiGianDau = thoiGianDau;
-      delete item._startIsKho55;
       delete item._endIsKho55;
     });
 
