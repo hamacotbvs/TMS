@@ -328,7 +328,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             // Duyệt qua từng document và render ra giao diện  
             querySnapshot.forEach((docSnap) => {  
                 const data = docSnap.data();  
-                const ghiChu = data.ghiChu || 'Không có ghi chú';  
+                const ghiChu = (data.ghiChu && data.ghiChu.trim()) ? data.ghiChu.trim() : (data.hangMuc || 'Không có ghi chú');  
                 const ngayPhatSinh = data.ngayPhatSinh || '';  
                 const chiPhiGocNum = data.chiPhiGoc !== undefined ? Number(data.chiPhiGoc) : 0;  
                 const tienSonNum = data.tienSon !== undefined ? Number(data.tienSon) : 0;  
