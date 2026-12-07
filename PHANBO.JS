@@ -606,20 +606,18 @@ function tinhDuLieuChiTietPhanBo(
             }
         });
 
-        const kmDi = trip._kmDi;
         const kmVe = trip._kmVe;
         const kmChuyen = trip._kmChuyen;
         const isNoiO = kmChuyen <= noiO;
 
-        const tongLitDiChuan = Number((kmDi * dinhMucChuyen).toFixed(2));
+        const tieuHaoLit = Number((kmChuyen * dinhMucChuyen).toFixed(2));
         const tongTrongTaiStops = groupedStops.reduce(
             (sum, s) => sum + (Number(s.trongTaiSon) || 0) + (Number(s.trongTaiTbvs) || 0),
             0
         );
         const soStop = groupedStops.length;
 
-        let congDonLitDi = 0;
-        let tongLitDiThucTe = 0;
+        let congDonLit = 0;
         groupedStops.forEach((stop, idx) => {
             const taiStop = (Number(stop.trongTaiSon) || 0) + (Number(stop.trongTaiTbvs) || 0);
             const tyTrongTai =
@@ -630,18 +628,14 @@ function tinhDuLieuChiTietPhanBo(
                       : 0;
 
             let litStop = 0;
-            if (idx === soStop - 1 && soStop > 0 && tongLitDiChuan !== 0) {
-                litStop = Number((tongLitDiChuan - congDonLitDi).toFixed(2));
+            if (idx === soStop - 1 && soStop > 0 && tieuHaoLit !== 0) {
+                litStop = Number((tieuHaoLit - congDonLit).toFixed(2));
             } else {
-                litStop = Number((tongLitDiChuan * tyTrongTai).toFixed(2));
-                congDonLitDi += litStop;
+                litStop = Number((tieuHaoLit * tyTrongTai).toFixed(2));
+                congDonLit += litStop;
             }
             stop.tieuThuLit = litStop;
-            tongLitDiThucTe += litStop;
         });
-
-        const litVe = Number((kmVe * dinhMucChuyen).toFixed(2));
-        const tieuHaoLit = Number((tongLitDiThucTe + litVe).toFixed(2));
 
         const donGiaKm = cocauTx
             ? isNoiO
@@ -757,7 +751,7 @@ function tinhDuLieuChiTietPhanBo(
             noiGiao: "Về kho",
             kho: "",
             km: kmVe,
-            tieuThuLit: litVe,
+            tieuThuLit: 0,
             donGiaDau,
             thanhTienDau: 0,
             luongKm: 0,
