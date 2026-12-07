@@ -24,7 +24,10 @@ function vietHoaChuCaiDau(str) {
         .trim()
         .replace(/\s+/g, " ")
         .toLocaleLowerCase("vi-VN")
-        .replace(/(^|\s|[-/, (])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (m, p, c) => p + c.toLocaleUpperCase("vi-VN"));
+        .replace(
+            /(^|\s|[-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu,
+            (m, p, c) => p + c.toLocaleUpperCase("vi-VN")
+        );
 }
 
 function parseDateObj(ngayStr) {
@@ -214,12 +217,20 @@ function layDinhMucNhienLieu(ptList, bienSo, dateObj) {
     return Number.isNaN(dinhMuc) ? 0.16 : dinhMuc;
 }
 
-function timCoCauLuong(cocauList, taiXe, dateObj) {
-    const targetKey = chuanHoaKeyTen(taiXe);
+function timCoCauLuong(cocauList, tenNhanVien, dateObj, chucVuYeuCau = "Tài xế") {
+    const targetKey = chuanHoaKeyTen(tenNhanVien);
     if (!targetKey || !Array.isArray(cocauList) || cocauList.length === 0) return null;
 
+    const roleKey = chuanHoaKeyTen(chucVuYeuCau);
+
     const candidates = cocauList.filter((c) => {
-        const cKey = chuanHoaKeyTen(c._tenKey || c.taiXe || c.hoTen || c.tenTaiXe || c.id || "");
+        if (roleKey && c.chucVu) {
+            const cRole = chuanHoaKeyTen(c.chucVu);
+            if (cRole && cRole !== roleKey) return false;
+        }
+        const cKey = chuanHoaKeyTen(
+            c._tenKey || c.tenNhanVien || c.taiXe || c.hoTen || c.tenTaiXe || c.id || ""
+        );
         return cKey && (cKey === targetKey || cKey.startsWith(targetKey) || targetKey.startsWith(cKey));
     });
 
@@ -235,6 +246,27 @@ function timCoCauLuong(cocauList, taiXe, dateObj) {
         }
     }
     return chosen;
+}
+
+function tinhLuongSanLuongDon(don, cocauTx) {
+    if (!don || !cocauTx) return 0;
+
+    const botKg = Number(don.botTretKg) || 0;
+    const sonTbvsKg = Number(don.sonTbvsKg) || 0;
+    const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+
+    const donGiaBot = Number(cocauTx.donGiaBot) || 0;
+    const donGiaSon = Number(cocauTx.donGiaSon) || 0;
+    const donGiaTBVS = Number(cocauTx.donGiaTBVS ?? cocauTx.donGiaTbvs) || 0;
+
+    let luong = botKg * donGiaBot;
+    if (kho === "41") {
+        luong += sonTbvsKg * donGiaSon;
+    } else if (kho === "61" || kho === "69") {
+        luong += sonTbvsKg * donGiaTBVS;
+    }
+
+    return luong;
 }
 
 function layDonGiaDauGanNhatTruocDo(nhienLieuList, bienSo, dateObj) {
@@ -341,7 +373,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
     if (!s) return "";
     s = s.replace(/-11-26/gi, "");
     s = s.replace(/41-41-XKHG00/gi, "");
-    s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
+    s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
     if (!s) return "HG";
     if (!/^HG/i.test(s)) {
         s = `HG${s}`;
@@ -386,7 +418,7 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
         return {
             id: d.id,
             ...data,
-            _tenKey: data.taiXe || data.hoTen || data.tenTaiXe || docPrefix,
+            _tenKey: data.tenNhanVien || data.taiXe || data.hoTen || data.tenTaiXe || docPrefix,
             _dateApDung: parseDateObj(data.ngayApDung || data.tuNgay) || new Date(2000, 0, 1)
         };
     });
@@ -520,7 +552,7 @@ function tinhDuLieuChiTietPhanBo(
         tTaiTbvs: 0,
         tongPhi: 0,
         son: { tongPhi: 0 },
-        tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, tongPhi: 0 }
+        tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 }
     };
 
     const bangKeChiTiet = [];
@@ -531,6 +563,7 @@ function tinhDuLieuChiTietPhanBo(
         "luongKm",
         "phiTinh",
         "epassPhaBen",
+        "luongSanLuong",
         "tongPhi",
         "trongTaiSon",
         "trongTaiTbvs"
@@ -559,7 +592,7 @@ function tinhDuLieuChiTietPhanBo(
         const dsTaiXe = Array.from(trip.taiXeSet);
         const dsGiaoNhan = Array.from(trip.giaoNhanSet);
         const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
-        const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj);
+        const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj, "Tài xế");
 
         const groupedStops = [];
         const stopIndexMap = {};
@@ -570,6 +603,13 @@ function tinhDuLieuChiTietPhanBo(
             const kmDon = tinhKmGiaoDon(sortedDons, index);
             const taiDon = Number(don.tTai) || 0;
             const nganhDon = layNganhTheoKhoXuat(don.khoXuat);
+            const tenTxDon = don.taiXe && String(don.taiXe).trim() !== ""
+                ? String(don.taiXe).trim()
+                : (dsTaiXe[0] || "");
+            const cocauDon = tenTxDon
+                ? timCoCauLuong(refData.cocauList, tenTxDon, trip.dateObj, "Tài xế")
+                : null;
+            const luongSanLuongDon = tinhLuongSanLuongDon(don, cocauDon);
 
             const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
             const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
@@ -586,6 +626,7 @@ function tinhDuLieuChiTietPhanBo(
                 luongKm: 0,
                 phiTinh: 0,
                 epassPhaBen: 0,
+                luongSanLuong: luongSanLuongDon,
                 tongPhi: 0,
                 trongTaiSon: nganhDon === "Sơn" ? taiDon : 0,
                 trongTaiTbvs: nganhDon === "TBVS" ? taiDon : 0,
@@ -661,7 +702,11 @@ function tinhDuLieuChiTietPhanBo(
 
         const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
         const phiTinhChuyen = tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
-        const tongPhiChuyen = luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen;
+        const luongSanLuongChuyen = Math.round(
+            groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuong) || 0), 0)
+        );
+        const tongPhiChuyen =
+            luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen + luongSanLuongChuyen;
 
         const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
         const tyLeSonFrac = tongTaiChuyen > 0 ? taiSon / tongTaiChuyen : 0;
@@ -673,6 +718,7 @@ function tinhDuLieuChiTietPhanBo(
         const tbvsLuongKm = Math.round(luongKmChuyen * tyLeTbvsFrac);
         const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
         const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
+        const tbvsLuongSanLuong = Math.round(luongSanLuongChuyen * tyLeTbvsFrac);
 
         tongThang.tTaiSon += taiSon;
         tongThang.tTaiTbvs += taiTbvs;
@@ -682,6 +728,7 @@ function tinhDuLieuChiTietPhanBo(
         tongThang.tbvs.luongKm += tbvsLuongKm;
         tongThang.tbvs.phiTinh += tbvsPhiTinh;
         tongThang.tbvs.epassPhaBen += tbvsEpassPhaBen;
+        tongThang.tbvs.luongSanLuong += tbvsLuongSanLuong;
         tongThang.tbvs.tongPhi += phanBoTbvsChuyen;
 
         bangKeChiTiet.push({
@@ -698,6 +745,7 @@ function tinhDuLieuChiTietPhanBo(
             luongKm: luongKmChuyen,
             phiTinh: phiTinhChuyen,
             epassPhaBen: epassPhaBenChuyen,
+            luongSanLuong: luongSanLuongChuyen,
             tongPhi: tongPhiChuyen,
             trongTai: tongTaiChuyen,
             trongTaiSon: taiSon,
@@ -716,7 +764,9 @@ function tinhDuLieuChiTietPhanBo(
             const luongKmStop = luongKmChuyen * ratioDon;
             const phiTinhStop = phiTinhChuyen * ratioDon;
             const epassStop = epassPhaBenChuyen * ratioDon;
-            const tongPhiStop = thanhTienStop + luongKmStop + phiTinhStop + epassStop;
+            const luongSanLuongStop = Math.round(Number(stop.luongSanLuong) || 0);
+            const tongPhiStop =
+                thanhTienStop + luongKmStop + phiTinhStop + epassStop + luongSanLuongStop;
             const phanBoTbvsStop = Math.round(tongPhiStop * (pctTbvsStop / 100));
 
             bangKeChiTiet.push({
@@ -733,6 +783,7 @@ function tinhDuLieuChiTietPhanBo(
                 luongKm: luongKmStop,
                 phiTinh: phiTinhStop,
                 epassPhaBen: epassStop,
+                luongSanLuong: luongSanLuongStop,
                 tongPhi: tongPhiStop,
                 trongTai: tongTaiStop,
                 trongTaiSon: stop.trongTaiSon,
@@ -757,6 +808,7 @@ function tinhDuLieuChiTietPhanBo(
             luongKm: 0,
             phiTinh: 0,
             epassPhaBen: 0,
+            luongSanLuong: 0,
             tongPhi: 0,
             trongTai: 0,
             trongTaiSon: 0,
@@ -772,6 +824,7 @@ function tinhDuLieuChiTietPhanBo(
             kmChuyen,
             taiSon,
             taiTbvs,
+            luongSanLuongChuyen,
             tongPhiChuyen,
             phiSon,
             phiTbvs: phanBoTbvsChuyen,
@@ -1020,6 +1073,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             luongKm: 0,
             phiTinh: 0,
             epassPhaBen: 0,
+            luongSanLuong: 0,
             tongPhi: 0,
             phanBoTbvs: 0,
             trongTai: 0,
@@ -1049,7 +1103,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
         const rowsHtml = dataRows
             .map((r) => {
                 if (r.isEmpty) {
-                    return `<tr>${"<td></td>".repeat(12)}<td>&nbsp;</td></tr>`;
+                    return `<tr>${"<td></td>".repeat(13)}<td>&nbsp;</td></tr>`;
                 }
                 const isKho41Detail = !r.isTongChuyen && String(r.kho || "").trim() === "41";
                 const classes = [r.isTongChuyen ? "row-trip-sum" : "row-detail"];
@@ -1070,6 +1124,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         <td class="txt-right num-cell">${fmtInt(r.luongKm)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.phiTinh)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.epassPhaBen)}</td>
+                        <td class="txt-right num-cell">${fmtInt(r.luongSanLuong)}</td>
                         <td class="txt-right num-cell">${fmtInt(r.tongPhi)}</td>
                         <td class="${khoClass}">${r.kho || ""}</td>
                         <td class="txt-right num-cell">${fmtInt(r.trongTai)}</td>
@@ -1131,16 +1186,16 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     }
                     th, td {
                         border: 1px solid #000;
-                        padding: 2px 2.5px;
-                        font-size: 10.3px;
+                        padding: 2px 2px;
+                        font-size: 9.8px;
                         line-height: 1.15;
                         word-wrap: break-word;
                     }
                     td.doi-tuong-cell {
-                        font-size: 9.3px !important;
+                        font-size: 9.0px !important;
                     }
                     td.num-cell, .row-total td {
-                        font-size: 10.3px;
+                        font-size: 9.8px;
                     }
                     td.kho-trip-sum {
                         font-size: 7px !important;
@@ -1158,7 +1213,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         print-color-adjust: exact;
                         color: #111827;
                         font-weight: normal;
-                        font-size: 10.5px;
+                        font-size: 10px;
                     }
                     .row-detail td {
                         border: 0.4px solid #64748b !important;
@@ -1238,26 +1293,27 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 <table>
                     <thead>
                         <tr>
-                            <th rowspan="3" style="width: 27.8%;">NƠI GIAO</th>
-                            <th rowspan="3" style="width: 3.2%;">KM</th>
-                            <th colspan="3" style="width: 16.8%;">PHÍ DẦU</th>
-                            <th rowspan="2" style="width: 5.6%;">LƯƠNG KM<br>(đ)</th>
-                            <th rowspan="2" style="width: 5.6%;">PHÍ TỈNH<br>(đ)</th>
-                            <th rowspan="2" style="width: 6.0%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
-                            <th rowspan="2" style="width: 6.6%;">TỔNG PHÍ<br>(đ)</th>
-                            <th rowspan="3" style="width: 4.2%;">KHO</th>
-                            <th colspan="2" rowspan="2" style="width: 8.8%;">TRỌNG TẢI</th>
-                            <th rowspan="3" style="width: 10.4%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:9.2px;">CHỨNG TỪ</span></th>
+                            <th rowspan="3" style="width: 24.4%;">NƠI GIAO</th>
+                            <th rowspan="3" style="width: 3.0%;">KM</th>
+                            <th colspan="3" style="width: 15.8%;">PHÍ DẦU</th>
+                            <th rowspan="2" style="width: 5.2%;">LƯƠNG KM<br>(đ)</th>
+                            <th rowspan="2" style="width: 5.2%;">PHÍ TỈNH<br>(đ)</th>
+                            <th rowspan="2" style="width: 5.5%;">EPASS<br>PHÀ, BẾN<br>(đ)</th>
+                            <th rowspan="2" style="width: 6.2%;">LƯƠNG<br>SẢN LƯỢNG<br>(đ)</th>
+                            <th rowspan="2" style="width: 6.4%;">TỔNG PHÍ<br>(đ)</th>
+                            <th rowspan="3" style="width: 4.0%;">KHO</th>
+                            <th colspan="2" rowspan="2" style="width: 8.5%;">TRỌNG TẢI</th>
+                            <th rowspan="3" style="width: 10.8%;">PHÂN BỔ TBVS<br><span style="font-weight:normal; font-size:9.0px;">CHỨNG TỪ</span></th>
                         </tr>
                         <tr>
-                            <th style="width: 5.2%;">Tiêu thụ<br>(lít)</th>
-                            <th style="width: 4.2%;">Đơn giá<br>(đ)</th>
-                            <th style="width: 7.4%;">Thành tiền<br>(đ)</th>
+                            <th style="width: 4.8%;">Tiêu thụ<br>(lít)</th>
+                            <th style="width: 4.0%;">Đơn giá<br>(đ)</th>
+                            <th style="width: 7.0%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
-                            <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
-                            <th style="width: 4.5%;">Kg</th>
-                            <th style="width: 4.3%;">%</th>
+                            <th colspan="8" class="sub-header-split">(đã chia theo tải ngành)</th>
+                            <th style="width: 4.4%;">Kg</th>
+                            <th style="width: 4.1%;">%</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1271,6 +1327,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <td class="txt-right">${fmtInt(sumTotals.luongKm)}</td>
                             <td class="txt-right">${fmtInt(sumTotals.phiTinh)}</td>
                             <td class="txt-right">${fmtInt(sumTotals.epassPhaBen)}</td>
+                            <td class="txt-right">${fmtInt(sumTotals.luongSanLuong)}</td>
                             <td class="txt-right">${fmtInt(sumTotals.tongPhi)}</td>
                             <td></td>
                             <td class="txt-right">${fmtInt(sumTotals.trongTai)}</td>
@@ -1284,11 +1341,12 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 <table class="summary-tbvs">
                     <thead>
                         <tr>
-                            <th style="width: 20%;">PHÍ DẦU</th>
-                            <th style="width: 20%;">LƯƠNG KM</th>
-                            <th style="width: 20%;">PHÍ TỈNH</th>
-                            <th style="width: 20%;">EPAS, PHÀ, BẾN</th>
-                            <th style="width: 20%;">TỔNG</th>
+                            <th style="width: 16.6%;">PHÍ DẦU</th>
+                            <th style="width: 16.6%;">LƯƠNG KM</th>
+                            <th style="width: 16.6%;">PHÍ TỈNH</th>
+                            <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
+                            <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
+                            <th style="width: 16.8%;">TỔNG</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1297,6 +1355,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
                             <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
                             <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
+                            <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
                             <td>${fmtInt(tongThang.tbvs.tongPhi)}</td>
                         </tr>
                     </tbody>
