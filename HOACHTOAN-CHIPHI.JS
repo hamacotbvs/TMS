@@ -8,13 +8,27 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         nvNgay.value = new Date().toISOString().slice(0, 10);  
     }
 
+    // Danh sách các hạng mục bắt buộc hiển thị và chọn phương tiện
+    const HANG_MUC_CAN_CHON_XE = [
+        "Đăng kiểm",
+        "Bảo hiểm xe",
+        "Giám sát hành trình",
+        "Lương vị trí, phụ cấp TX",
+        "Trích BH, CĐ: TX",
+        "Nhiên liệu",
+        "Bảo trì, bảo dưỡng xe",
+        "Lương km tài xế",
+        "Lương sản lượng Tài xế",
+        "Lương sản lượng tài xế"
+    ];
+
     // Khai báo hàm tự động chọn tỷ lệ ra phạm vi toàn cục  
     window.tuDongChonTyLeTheoHangMuc = function(hangMuc) {  
         const selector = document.getElementById('nvKieuPhanBo');  
         const vungPhuongTien = document.getElementById('vungPhuongTien');  
         if (!hangMuc) return;  
-        // --- LOGIC ẨN/HIỆN PHƯƠNG TIỆN (Dùng tên trực tiếp cho chính xác 100%) ---  
-        if (hangMuc === "Đăng kiểm" || hangMuc === "Bảo hiểm xe" || hangMuc === "Giám sát hành trình" || hangMuc === "Nhiên liệu" || hangMuc === "Bảo trì, bảo dưỡng xe" || hangMuc === "Lương km tài xế" || hangMuc === "Lương sản lượng tài xế") {  
+        // --- LOGIC ẨN/HIỆN PHƯƠNG TIỆN ---  
+        if (HANG_MUC_CAN_CHON_XE.includes(hangMuc)) {  
             vungPhuongTien.style.display = 'flex'; // Hiện ra chia đôi dòng  
         } else {   
             vungPhuongTien.style.display = 'none'; // Ẩn đi  
@@ -97,8 +111,8 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         const phuongTien = document.getElementById('nvPhuongTien').value;  
         if (!hangMuc) { alert("Vui lòng chọn Hạng mục chi phí!"); return; }  
         if (tongTien <= 0) { alert("Vui lòng nhập Số tiền phát sinh lớn hơn 0!"); return; }  
-        // 🌟 THÊM MỚI: Bắt buộc chọn xe nếu thuộc các hạng mục này  
-        if ((hangMuc === "Đăng kiểm" || hangMuc === "Bảo hiểm xe" || hangMuc === "Giám sát hành trình" || hangMuc === "Nhiên liệu" || hangMuc === "Bảo trì, bảo dưỡng xe" || hangMuc === "Lương km tài xế" || hangMuc === "Lương sản lượng tài xế") && !phuongTien) {  
+        // 🌟 Bắt buộc chọn xe nếu thuộc các hạng mục cần gắn phương tiện  
+        if (HANG_MUC_CAN_CHON_XE.includes(hangMuc) && !phuongTien) {  
             alert("Vui lòng chọn biển số xe phương tiện!"); return;}  
         // 🌟 KHÓA NÚT BẤM NGAY LẬP TỨC & THAY ĐỔI GIAO DIỆN KHÁCH HÀNG  
         nutBam.disabled = true;  
