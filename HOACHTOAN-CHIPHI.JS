@@ -97,7 +97,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         const phuongTien = document.getElementById('nvPhuongTien').value;  
         if (!hangMuc) { alert("Vui lòng chọn Hạng mục chi phí!"); return; }  
         if (tongTien <= 0) { alert("Vui lòng nhập Số tiền phát sinh lớn hơn 0!"); return; }  
-        // 🌟 THÊM MỚI: Bắt buộc chọn xe nếu thuộc 2 hạng mục này  
+        // 🌟 THÊM MỚI: Bắt buộc chọn xe nếu thuộc các hạng mục này  
         if ((hangMuc === "Đăng kiểm" || hangMuc === "Bảo hiểm xe" || hangMuc === "Giám sát hành trình" || hangMuc === "Nhiên liệu" || hangMuc === "Bảo trì, bảo dưỡng xe" || hangMuc === "Lương km tài xế" || hangMuc === "Lương sản lượng tài xế") && !phuongTien) {  
             alert("Vui lòng chọn biển số xe phương tiện!"); return;}  
         // 🌟 KHÓA NÚT BẤM NGAY LẬP TỨC & THAY ĐỔI GIAO DIỆN KHÁCH HÀNG  
@@ -119,15 +119,15 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             const selectElement = document.getElementById('nvHangMuc');  
             const selectedIndex = selectElement.selectedIndex;  
             // PHÍ KHO: từ 1 đến 12 (đánh số 1-12)  
-            // PHÍ LOGISTICS: từ 13 đến 25 (đánh số 13-25)  
-            let cauTruc = ( (selectedIndex >= 1 && selectedIndex <= 12) || (selectedIndex >= 13 && selectedIndex <= 18) ) ? "Cố định" : "Biến phí";  
-            // Nhân sự: 6-7, 10-12, 17-18, 22-25  
+            // PHÍ LOGISTICS: từ 13 đến 27 (đánh số 13-27)  
+            let cauTruc = ( (selectedIndex >= 1 && selectedIndex <= 12) || (selectedIndex >= 13 && selectedIndex <= 20) ) ? "Cố định" : "Biến phí";  
+            // Nhân sự: 6-7, 10-12, 17-20, 24-27  
             let phanNhom = "Hạ tầng"; // Mặc định  
             if (  
                 (selectedIndex >= 6 && selectedIndex <= 7) ||  
                 (selectedIndex >= 10 && selectedIndex <= 12) ||  
-                (selectedIndex >= 17 && selectedIndex <= 18) ||  
-                (selectedIndex >= 22 && selectedIndex <= 25)  
+                (selectedIndex >= 17 && selectedIndex <= 20) ||  
+                (selectedIndex >= 24 && selectedIndex <= 27)  
             ) {phanNhom = "Nhân sự";}  
             // SỬA  
             try {  
@@ -229,7 +229,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             nutBam.style.opacity = "1";  
             nutBam.style.background = "#0082C8"; // Màu xanh dương ban đầu của bạn  
             nutBam.style.cursor = "pointer";  
-            nutBam.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Ghi Sổ`;;} };
+            nutBam.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Ghi Sổ`;} };
 
         // SỬA LỖI KẸT MÀN HÌNH - TỰ ĐỘNG HẠ KHUNG HÌNH VỀ VỊ TRÍ CŨ KHI ẨN BÀN PHÍM  
         document.querySelectorAll('input, select, textarea').forEach(element => {  
@@ -350,7 +350,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
                         </div>  
                           
                         <!-- Menu 3 chấm dạng Dropdown -->  
-                        <div id="menu-${docSnap.id}" class="card-menu-dropdown" style="display: none; position: absolute; right: 0; top: 25px; background: #ffffff; border: 1px solid #e2e8f0; border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); z-index: 10; padding: 4px 0;">  
+                        <div id="menu-${docSnap.id}" class="card-menu-dropdown" style="display: none; position: absolute; right: 0; top: 25px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); z-index: 10; padding: 4px 0;">  
                             <div onclick="chuanBiSuaChiPhi('${docSnap.id}', '${encodeURIComponent(JSON.stringify(data))}')" style="padding: 6px 16px; font-size: 13px; cursor: pointer; color: #334155; white-space: nowrap;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">✏️ Sửa</div>  
                             <div onclick="xoaChiPhi('${docSnap.id}')" style="padding: 6px 16px; font-size: 13px; cursor: pointer; color: #ef4444; white-space: nowrap;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">🗑️ Xóa</div>  
                         </div>  
@@ -433,7 +433,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         document.getElementById('lblTongCong').innerText = `${Math.round(tongCong / 1000000)} TRIỆU`;  
         document.getElementById('lblTongPhiKho').innerText = `${Math.round(tongPhiKho / 1000000)} trđ`;  
         document.getElementById('lblTongPhiLogistics').innerText = `${Math.round(tongPhiLogistics / 1000000)} trđ`;  
-        // Cập nhật chi tiết số tiền Sơn / TBVS bên dưới (có định dạng hoặc làm tròn tùy ý, ở đây mình để hiển thị dạng trđ hoặc số đầy đủ)  
+        // Cập nhật chi tiết số tiền Sơn / TBVS bên dưới  
         document.getElementById('lblSonKho').innerText = `${Math.round(sonKho / 1000000)} trđ`;  
         document.getElementById('lblTbvsKho').innerText = `${Math.round(tbvsKho / 1000000)} trđ`;  
         document.getElementById('lblSonLogistics').innerText = `${Math.round(sonLogistics / 1000000)} trđ`;  
