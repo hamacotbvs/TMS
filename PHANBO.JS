@@ -551,7 +551,7 @@ function tinhDuLieuChiTietPhanBo(
         tTaiSon: 0,
         tTaiTbvs: 0,
         tongPhi: 0,
-        son: { tongPhi: 0 },
+        son: { luongSanLuong: 0, tongPhi: 0 },
         tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 }
     };
 
@@ -564,6 +564,8 @@ function tinhDuLieuChiTietPhanBo(
         "phiTinh",
         "epassPhaBen",
         "luongSanLuong",
+        "luongSanLuongSon",
+        "luongSanLuongTbvs",
         "tongPhi",
         "trongTaiSon",
         "trongTaiTbvs"
@@ -627,6 +629,8 @@ function tinhDuLieuChiTietPhanBo(
                 phiTinh: 0,
                 epassPhaBen: 0,
                 luongSanLuong: luongSanLuongDon,
+                luongSanLuongSon: nganhDon === "Sơn" ? luongSanLuongDon : 0,
+                luongSanLuongTbvs: nganhDon === "TBVS" ? luongSanLuongDon : 0,
                 tongPhi: 0,
                 trongTaiSon: nganhDon === "Sơn" ? taiDon : 0,
                 trongTaiTbvs: nganhDon === "TBVS" ? taiDon : 0,
@@ -702,33 +706,45 @@ function tinhDuLieuChiTietPhanBo(
 
         const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
         const phiTinhChuyen = tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
+
+        // Lương sản lượng của đơn vị nào đơn vị đó tự chịu, không chia theo tỷ trọng tải chuyến
+        const luongSanLuongSonChuyen = Math.round(
+            groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuongSon) || 0), 0)
+        );
+        const luongSanLuongTbvsChuyen = Math.round(
+            groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuongTbvs) || 0), 0)
+        );
         const luongSanLuongChuyen = Math.round(
             groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuong) || 0), 0)
         );
-        const tongPhiChuyen =
-            luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen + luongSanLuongChuyen;
+
+        const phiChungChuyen = luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen;
+        const tongPhiChuyen = phiChungChuyen + luongSanLuongChuyen;
 
         const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
         const tyLeSonFrac = tongTaiChuyen > 0 ? taiSon / tongTaiChuyen : 0;
 
-        const phanBoTbvsChuyen = Math.round(tongPhiChuyen * tyLeTbvsFrac);
-        const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
-
+        // Các chi phí chung của chuyến chia theo tỷ trọng tải TBVS
         const tbvsPhiDau = Math.round(phiDauChuyen * tyLeTbvsFrac);
         const tbvsLuongKm = Math.round(luongKmChuyen * tyLeTbvsFrac);
         const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
         const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
-        const tbvsLuongSanLuong = Math.round(luongSanLuongChuyen * tyLeTbvsFrac);
+
+        // Phân bổ TBVS = phần chi phí chung chia theo tỷ trọng + lương sản lượng thực tế của TBVS
+        const phiChungTbvsChuyen = Math.round(phiChungChuyen * tyLeTbvsFrac);
+        const phanBoTbvsChuyen = phiChungTbvsChuyen + luongSanLuongTbvsChuyen;
+        const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
 
         tongThang.tTaiSon += taiSon;
         tongThang.tTaiTbvs += taiTbvs;
         tongThang.tongPhi += tongPhiChuyen;
+        tongThang.son.luongSanLuong += luongSanLuongSonChuyen;
         tongThang.son.tongPhi += phiSon;
         tongThang.tbvs.phiDau += tbvsPhiDau;
         tongThang.tbvs.luongKm += tbvsLuongKm;
         tongThang.tbvs.phiTinh += tbvsPhiTinh;
         tongThang.tbvs.epassPhaBen += tbvsEpassPhaBen;
-        tongThang.tbvs.luongSanLuong += tbvsLuongSanLuong;
+        tongThang.tbvs.luongSanLuong += luongSanLuongTbvsChuyen;
         tongThang.tbvs.tongPhi += phanBoTbvsChuyen;
 
         bangKeChiTiet.push({
@@ -746,6 +762,8 @@ function tinhDuLieuChiTietPhanBo(
             phiTinh: phiTinhChuyen,
             epassPhaBen: epassPhaBenChuyen,
             luongSanLuong: luongSanLuongChuyen,
+            luongSanLuongSon: luongSanLuongSonChuyen,
+            luongSanLuongTbvs: luongSanLuongTbvsChuyen,
             tongPhi: tongPhiChuyen,
             trongTai: tongTaiChuyen,
             trongTaiSon: taiSon,
@@ -765,9 +783,11 @@ function tinhDuLieuChiTietPhanBo(
             const phiTinhStop = phiTinhChuyen * ratioDon;
             const epassStop = epassPhaBenChuyen * ratioDon;
             const luongSanLuongStop = Math.round(Number(stop.luongSanLuong) || 0);
-            const tongPhiStop =
-                thanhTienStop + luongKmStop + phiTinhStop + epassStop + luongSanLuongStop;
-            const phanBoTbvsStop = Math.round(tongPhiStop * (pctTbvsStop / 100));
+            const luongSanLuongTbvsStop = Math.round(Number(stop.luongSanLuongTbvs) || 0);
+            const phiChungStop = thanhTienStop + luongKmStop + phiTinhStop + epassStop;
+            const tongPhiStop = phiChungStop + luongSanLuongStop;
+            const phanBoTbvsStop =
+                Math.round(phiChungStop * (pctTbvsStop / 100)) + luongSanLuongTbvsStop;
 
             bangKeChiTiet.push({
                 isTongChuyen: false,
@@ -784,6 +804,8 @@ function tinhDuLieuChiTietPhanBo(
                 phiTinh: phiTinhStop,
                 epassPhaBen: epassStop,
                 luongSanLuong: luongSanLuongStop,
+                luongSanLuongSon: Math.round(Number(stop.luongSanLuongSon) || 0),
+                luongSanLuongTbvs: luongSanLuongTbvsStop,
                 tongPhi: tongPhiStop,
                 trongTai: tongTaiStop,
                 trongTaiSon: stop.trongTaiSon,
@@ -809,6 +831,8 @@ function tinhDuLieuChiTietPhanBo(
             phiTinh: 0,
             epassPhaBen: 0,
             luongSanLuong: 0,
+            luongSanLuongSon: 0,
+            luongSanLuongTbvs: 0,
             tongPhi: 0,
             trongTai: 0,
             trongTaiSon: 0,
@@ -825,6 +849,8 @@ function tinhDuLieuChiTietPhanBo(
             taiSon,
             taiTbvs,
             luongSanLuongChuyen,
+            luongSanLuongSonChuyen,
+            luongSanLuongTbvsChuyen,
             tongPhiChuyen,
             phiSon,
             phiTbvs: phanBoTbvsChuyen,
@@ -1135,6 +1161,14 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             })
             .join("");
 
+        // Tổng hợp chi phí ngành TBVS (lấy đúng lương sản lượng của TBVS, không chia theo tỷ trọng)
+        const tongHopTbvsCuoiThang =
+            tongThang.tbvs.phiDau +
+            tongThang.tbvs.luongKm +
+            tongThang.tbvs.phiTinh +
+            tongThang.tbvs.epassPhaBen +
+            tongThang.tbvs.luongSanLuong;
+
         const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
 
         const printWindow = window.open("", "_blank", "width=1280,height=860");
@@ -1311,7 +1345,8 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th style="width: 7.0%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
-                            <th colspan="8" class="sub-header-split">(đã chia theo tải ngành)</th>
+                            <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
+                            <th class="sub-header-split">(riêng)</th>
                             <th style="width: 4.4%;">Kg</th>
                             <th style="width: 4.1%;">%</th>
                         </tr>
@@ -1356,7 +1391,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
                             <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
                             <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
-                            <td>${fmtInt(tongThang.tbvs.tongPhi)}</td>
+                            <td>${fmtInt(tongHopTbvsCuoiThang)}</td>
                         </tr>
                     </tbody>
                 </table>
