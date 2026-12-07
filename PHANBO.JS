@@ -54,6 +54,20 @@ function parseDateObj(ngayStr) {
     return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function layNgayApDungCoCau(data, docId = "") {
+    const rawDate = data?.ngayApdung ?? data?.ngayApDung ?? data?.tuNgay;
+    const parsed = parseDateObj(rawDate);
+    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
+
+    const matchIso = String(docId || "").match(/(\d{4}-\d{2}-\d{2})$/);
+    if (matchIso) {
+        const fromId = parseDateObj(matchIso[1]);
+        if (fromId && !Number.isNaN(fromId.getTime())) return fromId;
+    }
+
+    return new Date(2000, 0, 1);
+}
+
 function dinhDangNgayDdMmYyyy(ngayStr) {
     const d = parseDateObj(ngayStr);
     if (!d || Number.isNaN(d.getTime())) return String(ngayStr || "").trim().split(" ")[0];
@@ -419,7 +433,7 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
             id: d.id,
             ...data,
             _tenKey: data.tenNhanVien || data.taiXe || data.hoTen || data.tenTaiXe || docPrefix,
-            _dateApDung: parseDateObj(data.ngayApDung || data.tuNgay) || new Date(2000, 0, 1)
+            _dateApDung: layNgayApDungCoCau(data, d.id)
         };
     });
 
@@ -707,7 +721,6 @@ function tinhDuLieuChiTietPhanBo(
         const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
         const phiTinhChuyen = tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
 
-        // Lương sản lượng của đơn vị nào đơn vị đó tự chịu, không chia theo tỷ trọng tải chuyến
         const luongSanLuongSonChuyen = Math.round(
             groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuongSon) || 0), 0)
         );
@@ -724,13 +737,11 @@ function tinhDuLieuChiTietPhanBo(
         const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
         const tyLeSonFrac = tongTaiChuyen > 0 ? taiSon / tongTaiChuyen : 0;
 
-        // Các chi phí chung của chuyến chia theo tỷ trọng tải TBVS
         const tbvsPhiDau = Math.round(phiDauChuyen * tyLeTbvsFrac);
         const tbvsLuongKm = Math.round(luongKmChuyen * tyLeTbvsFrac);
         const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
         const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
 
-        // Phân bổ TBVS = phần chi phí chung chia theo tỷ trọng + lương sản lượng thực tế của TBVS
         const phiChungTbvsChuyen = Math.round(phiChungChuyen * tyLeTbvsFrac);
         const phanBoTbvsChuyen = phiChungTbvsChuyen + luongSanLuongTbvsChuyen;
         const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
@@ -1161,7 +1172,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             })
             .join("");
 
-        // Tổng hợp chi phí ngành TBVS (lấy đúng lương sản lượng của TBVS, không chia theo tỷ trọng)
         const tongHopTbvsCuoiThang =
             tongThang.tbvs.phiDau +
             tongThang.tbvs.luongKm +
