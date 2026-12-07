@@ -565,7 +565,7 @@ function tinhDuLieuChiTietPhanBo(
         tTaiSon: 0,
         tTaiTbvs: 0,
         tongPhi: 0,
-        son: { luongSanLuong: 0, tongPhi: 0 },
+        son: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 },
         tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 }
     };
 
@@ -742,6 +742,11 @@ function tinhDuLieuChiTietPhanBo(
         const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
         const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
 
+        const sonPhiDau = Math.max(0, phiDauChuyen - tbvsPhiDau);
+        const sonLuongKm = Math.max(0, luongKmChuyen - tbvsLuongKm);
+        const sonPhiTinh = Math.max(0, phiTinhChuyen - tbvsPhiTinh);
+        const sonEpassPhaBen = Math.max(0, epassPhaBenChuyen - tbvsEpassPhaBen);
+
         const phiChungTbvsChuyen = Math.round(phiChungChuyen * tyLeTbvsFrac);
         const phanBoTbvsChuyen = phiChungTbvsChuyen + luongSanLuongTbvsChuyen;
         const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
@@ -749,6 +754,10 @@ function tinhDuLieuChiTietPhanBo(
         tongThang.tTaiSon += taiSon;
         tongThang.tTaiTbvs += taiTbvs;
         tongThang.tongPhi += tongPhiChuyen;
+        tongThang.son.phiDau += sonPhiDau;
+        tongThang.son.luongKm += sonLuongKm;
+        tongThang.son.phiTinh += sonPhiTinh;
+        tongThang.son.epassPhaBen += sonEpassPhaBen;
         tongThang.son.luongSanLuong += luongSanLuongSonChuyen;
         tongThang.son.tongPhi += phiSon;
         tongThang.tbvs.phiDau += tbvsPhiDau;
@@ -1172,12 +1181,48 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             })
             .join("");
 
+        const tongHopSonCuoiThang =
+            tongThang.son.phiDau +
+            tongThang.son.luongKm +
+            tongThang.son.phiTinh +
+            tongThang.son.epassPhaBen +
+            tongThang.son.luongSanLuong;
+
         const tongHopTbvsCuoiThang =
             tongThang.tbvs.phiDau +
             tongThang.tbvs.luongKm +
             tongThang.tbvs.phiTinh +
             tongThang.tbvs.epassPhaBen +
             tongThang.tbvs.luongSanLuong;
+
+        const bangTongHopSonHtml =
+            mode === "tat-ca"
+                ? `
+                <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH SƠN</div>
+                <table class="summary-tbvs">
+                    <thead>
+                        <tr>
+                            <th style="width: 16.6%;">PHÍ DẦU</th>
+                            <th style="width: 16.6%;">LƯƠNG KM</th>
+                            <th style="width: 16.6%;">PHÍ TỈNH</th>
+                            <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
+                            <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
+                            <th style="width: 16.8%;">TỔNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>${fmtInt(tongThang.son.phiDau)}</td>
+                            <td>${fmtInt(tongThang.son.luongKm)}</td>
+                            <td>${fmtInt(tongThang.son.phiTinh)}</td>
+                            <td>${fmtInt(tongThang.son.epassPhaBen)}</td>
+                            <td>${fmtInt(tongThang.son.luongSanLuong)}</td>
+                            <td>${fmtInt(tongHopSonCuoiThang)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                `
+                : "";
 
         const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
 
@@ -1381,6 +1426,8 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         </tr>
                     </tbody>
                 </table>
+
+                ${bangTongHopSonHtml}
 
                 <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
                 <table class="summary-tbvs">
