@@ -341,7 +341,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
     if (!s) return "";
     s = s.replace(/-11-26/gi, "");
     s = s.replace(/41-41-XKHG00/gi, "");
-    s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
+    s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
     if (!s) return "HG";
     if (!/^HG/i.test(s)) {
         s = `HG${s}`;
@@ -611,15 +611,29 @@ function tinhDuLieuChiTietPhanBo(
         const kmChuyen = trip._kmChuyen;
         const isNoiO = kmChuyen <= noiO;
 
-        const tongLitDiChuan = kmDi * dinhMucChuyen;
+        const tongLitDiChuan = Number((kmDi * dinhMucChuyen).toFixed(2));
+        const tongTrongTaiStops = groupedStops.reduce(
+            (sum, s) => sum + (Number(s.trongTaiSon) || 0) + (Number(s.trongTaiTbvs) || 0),
+            0
+        );
+        const soStop = groupedStops.length;
+
         let congDonLitDi = 0;
         let tongLitDiThucTe = 0;
         groupedStops.forEach((stop, idx) => {
+            const taiStop = (Number(stop.trongTaiSon) || 0) + (Number(stop.trongTaiTbvs) || 0);
+            const tyTrongTai =
+                tongTrongTaiStops > 0
+                    ? taiStop / tongTrongTaiStops
+                    : soStop > 0
+                      ? 1 / soStop
+                      : 0;
+
             let litStop = 0;
-            if (idx === groupedStops.length - 1 && groupedStops.length > 0 && kmDi !== 0) {
+            if (idx === soStop - 1 && soStop > 0 && tongLitDiChuan !== 0) {
                 litStop = Number((tongLitDiChuan - congDonLitDi).toFixed(2));
             } else {
-                litStop = Number((stop.km * dinhMucChuyen).toFixed(2));
+                litStop = Number((tongLitDiChuan * tyTrongTai).toFixed(2));
                 congDonLitDi += litStop;
             }
             stop.tieuThuLit = litStop;
