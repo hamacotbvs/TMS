@@ -1195,34 +1195,65 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             tongThang.tbvs.epassPhaBen +
             tongThang.tbvs.luongSanLuong;
 
-        const bangTongHopSonHtml =
+        const bangTongHopSonHtml = `
+            <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH SƠN</div>
+            <table class="summary-tbvs">
+                <thead>
+                    <tr>
+                        <th style="width: 16.6%;">PHÍ DẦU</th>
+                        <th style="width: 16.6%;">LƯƠNG KM</th>
+                        <th style="width: 16.6%;">PHÍ TỈNH</th>
+                        <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
+                        <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
+                        <th style="width: 16.8%;">TỔNG</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>${fmtInt(tongThang.son.phiDau)}</td>
+                        <td>${fmtInt(tongThang.son.luongKm)}</td>
+                        <td>${fmtInt(tongThang.son.phiTinh)}</td>
+                        <td>${fmtInt(tongThang.son.epassPhaBen)}</td>
+                        <td>${fmtInt(tongThang.son.luongSanLuong)}</td>
+                        <td>${fmtInt(tongHopSonCuoiThang)}</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
+
+        const bangTongHopTbvsHtml = `
+            <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
+            <table class="summary-tbvs">
+                <thead>
+                    <tr>
+                        <th style="width: 16.6%;">PHÍ DẦU</th>
+                        <th style="width: 16.6%;">LƯƠNG KM</th>
+                        <th style="width: 16.6%;">PHÍ TỈNH</th>
+                        <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
+                        <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
+                        <th style="width: 16.8%;">TỔNG</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>${fmtInt(tongThang.tbvs.phiDau)}</td>
+                        <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
+                        <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
+                        <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
+                        <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
+                        <td>${fmtInt(tongHopTbvsCuoiThang)}</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
+
+        const khoiTongHopDauTrangHtml =
             mode === "tat-ca"
-                ? `
-                <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH SƠN</div>
-                <table class="summary-tbvs">
-                    <thead>
-                        <tr>
-                            <th style="width: 16.6%;">PHÍ DẦU</th>
-                            <th style="width: 16.6%;">LƯƠNG KM</th>
-                            <th style="width: 16.6%;">PHÍ TỈNH</th>
-                            <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
-                            <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
-                            <th style="width: 16.8%;">TỔNG</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>${fmtInt(tongThang.son.phiDau)}</td>
-                            <td>${fmtInt(tongThang.son.luongKm)}</td>
-                            <td>${fmtInt(tongThang.son.phiTinh)}</td>
-                            <td>${fmtInt(tongThang.son.epassPhaBen)}</td>
-                            <td>${fmtInt(tongThang.son.luongSanLuong)}</td>
-                            <td>${fmtInt(tongHopSonCuoiThang)}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                `
+                ? `<div class="top-summary-group">${bangTongHopSonHtml}${bangTongHopTbvsHtml}</div>`
                 : "";
+
+        const khoiTongHopCuoiTrangHtml =
+            mode === "tbvs" ? bangTongHopTbvsHtml : "";
 
         const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
 
@@ -1267,6 +1298,9 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-size: 11.5px;
                         line-height: 1.35;
                         margin-bottom: 5px;
+                    }
+                    .top-summary-group {
+                        margin-bottom: 8px;
                     }
                     table {
                         width: 100%;
@@ -1339,6 +1373,9 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                     }
+                    .top-summary-group .sub-section-title:first-child {
+                        margin-top: 0;
+                    }
                     .summary-tbvs td {
                         font-weight: bold;
                         text-align: right;
@@ -1379,6 +1416,8 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     <div>Phòng Kinh Doanh Sơn xin gửi bảng kê chi tiết vận chuyển trong tháng cụ thể như sau:</div>
                 </div>
 
+                ${khoiTongHopDauTrangHtml}
+
                 <table>
                     <thead>
                         <tr>
@@ -1400,8 +1439,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th style="width: 7.0%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
-                            <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
-                            <th class="sub-header-split">(riêng)</th>
+                            <th colspan="8" class="sub-header-split">(đã chia theo tải ngành)</th>
                             <th style="width: 4.4%;">Kg</th>
                             <th style="width: 4.1%;">%</th>
                         </tr>
@@ -1427,31 +1465,7 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     </tbody>
                 </table>
 
-                ${bangTongHopSonHtml}
-
-                <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
-                <table class="summary-tbvs">
-                    <thead>
-                        <tr>
-                            <th style="width: 16.6%;">PHÍ DẦU</th>
-                            <th style="width: 16.6%;">LƯƠNG KM</th>
-                            <th style="width: 16.6%;">PHÍ TỈNH</th>
-                            <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
-                            <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
-                            <th style="width: 16.8%;">TỔNG</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>${fmtInt(tongThang.tbvs.phiDau)}</td>
-                            <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
-                            <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
-                            <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
-                            <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
-                            <td>${fmtInt(tongHopTbvsCuoiThang)}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                ${khoiTongHopCuoiTrangHtml}
 
                 <div class="footer-sign">
                     <div class="sign-cols">
