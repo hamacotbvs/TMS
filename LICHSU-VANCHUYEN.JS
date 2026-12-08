@@ -1,5 +1,6 @@
 // PHẦN 1: KHỞI TẠO, IMPORT VÀ BIẾN TOÀN CỤC (CACHE & TAB)
 import { collection, query, where, getDocs, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
 const db = window.db;
 window._cachedVanChuyenData = null;        // Biến lưu trữ bộ nhớ tạm (cache) dữ liệu vận chuyển sau khi tải từ Firebase
 window._currentTabVanChuyen = 'da-giao';    // Biến lưu tab hiện tại ('da-giao', 'chuan-bi', 'cho')
@@ -73,11 +74,11 @@ function vietHoaChuCaiDau(str) {
         .trim()
         .replace(/\s+/g, " ")
         .toLocaleLowerCase("vi-VN")
-        .replace(/(^|\s|[-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (match, prefix, ch) => {
+        .replace(/(^|\s|[-/,(\[])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (match, prefix, ch) => {
             return prefix + ch.toLocaleUpperCase("vi-VN");
         });
 
-    return titleCased.replace(/(^|[\s\-/,(])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+)(?=$|[\s\-/.,)])/giu, (match, prefix, word) => {
+    return titleCased.replace(/(^|[\s\-,/(\[])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+)(?=$|[\s\-/.,)\]])/giu, (match, prefix, word) => {
         const upperWord = word.toLocaleUpperCase("vi-VN");
         if (TU_VIET_TAT_IN_HOA.has(upperWord)) {
             return prefix + upperWord;
@@ -98,7 +99,7 @@ function layVungTieuThu(data) {
         if (data.noiGiao && typeof data.noiGiao === "string") {
             let diaChiClean = data.noiGiao.split("(")[0].trim();
             let parts = diaChiClean.split(",").map(p => p.trim()).filter(p => p !== "");
-            
+
             let foundDuong = parts.find(p => {
                 let l = p.toLowerCase();
                 return l.includes("đường") || l.includes("ql") || l.includes("đt") || l.includes("quốc lộ") || l.includes("3/2") || l.includes("30/4") || l.includes("cách mạng tháng");
@@ -118,8 +119,8 @@ function layVungTieuThu(data) {
         if (duong) arr.push(duong);
         if (xa) arr.push(xa);
         return arr.length > 0 ? arr.join(" - ") : (data.vungTieuThu || "---");
-    } 
-    
+    }
+
     let arr = [];
     if (xa) arr.push(xa);
     if (tinh) arr.push(tinh);
@@ -130,10 +131,10 @@ function layVungTieuThu(data) {
 function loaiBoDauTiengViet(str) {
     if (!str || typeof str !== "string") return "";
     return str.normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .replace(/đ/g, "d")
-              .replace(/Đ/g, "D")
-              .toLowerCase();
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
 }
 
 function layGiaTriKmKetThucSo(don) {
@@ -153,8 +154,8 @@ function tinhKhoangCachNoiBo(lat1, lon1, lat2, lon2) {
     const dLat = (lat2 - lat1) * (Math.PI / 180);
     const dLon = (lon2 - lon1) * (Math.PI / 180);
     const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return Math.round(R * c * 1.15);
 }
@@ -164,9 +165,9 @@ function tinhKhoangCachCheckIn(toaDo1, toaDo2) {
     try {
         const [lat1, lon1] = toaDo1.split(',').map(Number);
         const [lat2, lon2] = toaDo2.split(',').map(Number);
-        if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2) || (lat1 === 0 && lat1 === 0)) return null;
+        if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2) || (lat1 === 0 && lon1 === 0)) return null;
 
-        const R = 6371; 
+        const R = 6371;
         const dLat = (lat2 - lat1) * (Math.PI / 180);
         const dLon = (lon2 - lon1) * (Math.PI / 180);
         const a =
@@ -181,30 +182,30 @@ function tinhKhoangCachCheckIn(toaDo1, toaDo2) {
 
 function layMauGiaoDienXe(phuongTien) {
     const xe = phuongTien ? phuongTien.trim().toUpperCase() : "";
-    
+
     if (xe.includes("06126")) {
         return {
-            bgHeader: '#eff6ff', border: '#bfdbfe', textHeader: '#1e40af', 
+            bgHeader: '#eff6ff', border: '#bfdbfe', textHeader: '#1e40af',
             badgeBg: '#dbeafe', badgeText: '#1d4ed8', tagColor: '#2563eb'
         };
     } else if (xe.includes("12290")) {
         return {
-            bgHeader: '#f0fdf4', border: '#bbf7d0', textHeader: '#166534', 
+            bgHeader: '#f0fdf4', border: '#bbf7d0', textHeader: '#166534',
             badgeBg: '#dcfce7', badgeText: '#15803d', tagColor: '#16a34a'
         };
     } else if (xe.includes("02591")) {
         return {
-            bgHeader: '#fef2f2', border: '#fecaca', textHeader: '#991b1b', 
+            bgHeader: '#fef2f2', border: '#fecaca', textHeader: '#991b1b',
             badgeBg: '#fee2e2', badgeText: '#dc2626', tagColor: '#ef4444'
         };
     } else if (xe === "XE MÁY" || !phuongTien || phuongTien.trim() === "") {
         return {
-            bgHeader: '#fffbeb', border: '#fde68a', textHeader: '#92400e', 
+            bgHeader: '#fffbeb', border: '#fde68a', textHeader: '#92400e',
             badgeBg: '#fef3c7', badgeText: '#b45309', tagColor: '#d97706'
         };
     } else {
         return {
-            bgHeader: '#f8fafc', border: '#e2e8f0', textHeader: '#1e293b', 
+            bgHeader: '#f8fafc', border: '#e2e8f0', textHeader: '#1e293b',
             badgeBg: '#e2e8f0', badgeText: '#334155', tagColor: '#0284c7'
         };
     }
@@ -246,7 +247,7 @@ function sapXepVaTinhKmNoiBo(danhSachDon, latKho, lonKho) {
         }
 
         let nextDon = unvisited.splice(nearestIdx, 1)[0];
-        
+
         let kmChang = 0;
         if (nextDon.dinhVi && typeof nextDon.dinhVi === 'string' && nextDon.dinhVi.includes(',')) {
             const parts = nextDon.dinhVi.split(',').map(Number);
@@ -329,6 +330,7 @@ window.taiLichSuVanChuyen = async function(thangChon, namChon) {
                     ketThucGiaoHang: dc.ketThucGiaoHang !== undefined ? dc.ketThucGiaoHang : data.ketThucGiaoHang,
                     phuongTien: dc.phuongTien !== undefined ? dc.phuongTien : data.phuongTien,
                     taiXe: dc.taiXe !== undefined ? dc.taiXe : data.taiXe,
+                    chuyen: dc.chuyen !== undefined ? dc.chuyen : data.chuyen,
                     _daDieuChinh: true
                 } : {})
             };
@@ -336,7 +338,7 @@ window.taiLichSuVanChuyen = async function(thangChon, namChon) {
             const ngayGom = layNgayGomNhom(mergedData);
             listData.push({ id: docSnap.id, ...mergedData, _ngayGom: ngayGom });
         });
-        
+
         window._cachedVanChuyenData = listData;
         hienThiDanhSachVanChuyen();
 
@@ -433,24 +435,24 @@ function hienThiDanhSachVanChuyen() {
         return timeA.localeCompare(timeB);
     });
 
-    let globalVehicleTrips = {}; 
+    let globalVehicleTrips = {};
     listData.forEach((data) => {
         const coXe = data.phuongTien && data.phuongTien.trim() !== "";
         const nhomKey = coXe ? data.phuongTien.trim() : "Xe máy";
 
         if (bienSoTimKiem && bienSoTimKiem.trim() !== "") {
             const tuKhoa = bienSoTimKiem.toLowerCase().trim();
-            if (!nhomKey.toLowerCase().includes(tuKhoa)) return; 
+            if (!nhomKey.toLowerCase().includes(tuKhoa)) return;
         }
 
         // ĐẶC BIỆT CHO TAB CHỜ: Lấy trực tiếp trường vungTieuThu. Nếu là gửi chành thì gộp chung vào "Cần Thơ"
         if (window._currentTabVanChuyen === 'cho') {
             let vungGoc = (data.vungTieuThu && data.vungTieuThu.trim() !== "") ? data.vungTieuThu.trim() : "---";
             const htGiaoNhan = data.htGiaoNhan ? data.htGiaoNhan.toLowerCase() : "";
-            
+
             let vungKey = vungGoc;
             if (htGiaoNhan.includes("chành") || htGiaoNhan.includes("gửi chành")) {
-                vungKey = "Cần Thơ"; 
+                vungKey = "Cần Thơ";
             }
 
             const tripKey = `VUNG_${vungKey}`;
@@ -502,7 +504,7 @@ function hienThiDanhSachVanChuyen() {
         return timeA.localeCompare(timeB);
     });
 
-    const LAT_KHO = 9.9234; 
+    const LAT_KHO = 9.9234;
     const LON_KHO = 105.1245;
 
     for (let idx = 0; idx < allTripsArray.length; idx++) {
@@ -511,7 +513,7 @@ function hienThiDanhSachVanChuyen() {
 
         let kmDi = 0;
         let kmVeNum = 0;
-        let textKmVe = "chờ"; 
+        let textKmVe = "chờ";
 
         if (window._currentTabVanChuyen === 'cho') {
             trip.dons.sort((a, b) => (a.maPhieu || a.id || "").localeCompare(b.maPhieu || b.id || ""));
@@ -523,7 +525,7 @@ function hienThiDanhSachVanChuyen() {
             trip.dons.forEach(don => {
                 const trangThaiDuyet = don.duyet ? don.duyet.trim() : "";
                 const laChuaGiaoHoanToan = !trangThaiDuyet || trangThaiDuyet === "" || trangThaiDuyet.toLowerCase().includes("chuẩn bị") || (trangThaiDuyet.toLowerCase().includes("đã xuất") && !coDuLieuGiaoHang(don));
-                
+
                 if (laChuaGiaoHoanToan) {
                     donsChuaGiao.push(don);
                 } else {
@@ -533,7 +535,7 @@ function hienThiDanhSachVanChuyen() {
 
             let ketQuaSapXep = sapXepVaTinhKmNoiBo(donsChuaGiao, LAT_KHO, LON_KHO);
             trip.dons = [...ketQuaSapXep.optimized, ...donsDaGiao];
-            
+
             kmDi = ketQuaSapXep.tongKmDi;
             kmVeNum = ketQuaSapXep.tongKmVe;
             textKmVe = kmVeNum + "km";
@@ -572,11 +574,11 @@ function hienThiDanhSachVanChuyen() {
         }
 
         let tongBotKg = 0, tongSonKg = 0, tongTbvsKg = 0, doanhThuChuyen = 0;
-        
+
         trip.dons.forEach(don => {
             if (don.botTretKg) tongBotKg += Number(don.botTretKg) || 0;
             if (don.thanhTien) doanhThuChuyen += Number(don.thanhTien) || 0;
-            
+
             const nganhStr = don.nganh ? don.nganh.trim().toLowerCase() : "";
             const kg = Number(don.sonTbvsKg) || 0;
             if (nganhStr.includes("thiết bị vệ sinh") || nganhStr.includes("tbvs")) {
@@ -593,7 +595,6 @@ function hienThiDanhSachVanChuyen() {
         trip.textKmVe = textKmVe;
         trip._kmVeNum = kmVeNum;
 
-        // Lấy dữ liệu 1 dòng bất kỳ trong chuyến (đơn đầu tiên `dons[0]`) và làm tròn không số lẻ
         const sampleDon = trip.dons[0] || {};
         trip.kmChuyenDiVtracking = sampleDon.kmChuyenDiVtracking !== undefined ? Math.round(Number(sampleDon.kmChuyenDiVtracking) || 0) : 0;
         trip.kmChuyenVeVtracking = sampleDon.kmChuyenVeVtracking !== undefined ? Math.round(Number(sampleDon.kmChuyenVeVtracking) || 0) : 0;
@@ -633,7 +634,7 @@ function hienThiDanhSachVanChuyen() {
             const vungHeader = document.createElement('div');
             vungHeader.style.cssText = 'background: #0284c7; color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; width: 100%; box-sizing: border-box;';
             vungHeader.innerHTML = `
-                <span>📍 ${trip.phuongTien}</span> 
+                <span>📍 ${trip.phuongTien}</span>
                 <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                     <span style="background: rgba(255,255,255,0.2); padding: 2px 6px; border-radius: 8px; font-size: 11px;">${taiVung.toLocaleString('vi-VN')}kg/${dtVungTr}tr</span>
                     <span style="background: rgba(255,255,255,0.2); padding: 2px 6px; border-radius: 8px; font-size: 11px;">${trip.dons.length} đơn</span>
@@ -679,7 +680,7 @@ function hienThiDanhSachVanChuyen() {
         const dateHeader = document.createElement('div');
         dateHeader.style.cssText = 'background: #0284c7; color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; width: 100%; box-sizing: border-box;';
         dateHeader.innerHTML = `
-            <span>📅 ${ngay}</span> 
+            <span>📅 ${ngay}</span>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                 <span style="background: rgba(255,255,255,0.2); padding: 2px 6px; border-radius: 8px; font-size: 11px;">${tongTaiNgay.toLocaleString('vi-VN')}kg/${tongDTTrNgay}tr</span>
                 <span style="background: rgba(255,255,255,0.2); padding: 2px 6px; border-radius: 8px; font-size: 11px;">${tongDonNgay} đơn</span>
@@ -703,8 +704,7 @@ function hienThiDanhSachVanChuyen() {
 
             const vehicleHeader = document.createElement('div');
             vehicleHeader.style.cssText = `background: ${mauXe.badgeBg}; color: ${mauXe.textHeader}; padding: 3px 5px; border-radius: 4px; font-weight: 600; font-size: 11.5px; margin-bottom: 1px; display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden; width: 100%; box-sizing: border-box;`;
-            
-            // --- HÀNG TRÊN: Cố định độ rộng cột, chữ canh trái, giãn đều và cân đối ---
+
             if (trip.isXeMay) {
                 vehicleHeader.innerHTML = `
                     <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; margin-right: 6px;">
@@ -748,7 +748,6 @@ function hienThiDanhSachVanChuyen() {
             }
             vehicleWrapper.appendChild(vehicleHeader);
 
-            // --- HÀNG DƯỚI: Cột trái (Bột / Sơn / TBVS), Cột phải (800kg/5tr 1 đơn) ---
             const vehicleSubHeader = document.createElement('div');
             vehicleSubHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center; font-weight: normal; color: #475569; font-size: 9.5px; border-top: 1px dashed rgba(0,0,0,0.08); padding-top: 4px; padding-bottom: 3px; margin-bottom: 2px; width: 100%; box-sizing: border-box;';
             vehicleSubHeader.innerHTML = `
@@ -796,10 +795,10 @@ function renderCardDon(data, parentElement, isXeMay = false, index = 0, danhSach
     const vungTieuThu = layVungTieuThu(data);
     const htGiaoNhan = data.htGiaoNhan || 'Giao hàng';
     const duyet = data.duyet || '';
-    
+
     const tTaiVal = data.tTai ? Number(data.tTai).toLocaleString('vi-VN') : '0';
     const tTaiText = `${tTaiVal}kg`;
-    
+
     let thanhTienText = '0.0tr';
     if (data.thanhTien) {
         const tienNum = Number(data.thanhTien) / 1000000;
@@ -836,7 +835,7 @@ function renderCardDon(data, parentElement, isXeMay = false, index = 0, danhSach
     let badgeThuTu = '';
     const trangThaiDuyet = data.duyet ? data.duyet.trim() : "";
     const laChuaGiaoHoanToan = !trangThaiDuyet || trangThaiDuyet === "" || trangThaiDuyet.toLowerCase().includes("chuẩn bị") || (trangThaiDuyet.toLowerCase().includes("đã xuất") && !coDuLieuGiaoHang(data));
-    
+
     if (laChuaGiaoHoanToan) {
         let coGPS = data.dinhVi && typeof data.dinhVi === 'string' && data.dinhVi.includes(',') && data.dinhVi !== '0,0';
         if (coGPS) {
@@ -857,7 +856,7 @@ function renderCardDon(data, parentElement, isXeMay = false, index = 0, danhSach
     }
 
     const isChanh = htGiaoNhan.includes("Chành") || htGiaoNhan.includes("Gửi chành");
-    const badgeHT = isChanh 
+    const badgeHT = isChanh
         ? '<span style="background: #fef2f2; color: #dc2626; padding: 2px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 600;">🚚 Chành</span>'
         : '<span style="background: #eff6ff; color: #2563eb; padding: 2px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 600;">🚛 Giao</span>';
 
@@ -911,7 +910,7 @@ function renderCardDon(data, parentElement, isXeMay = false, index = 0, danhSach
             <span>Tải: <strong style="color: #0284c7;">${tTaiText}</strong> | Tiền: <strong style="color: #16a34a;">${thanhTienText}</strong></span>
             <div>${badgeDuyet}</div>
         </div>
-        
+
         <div style="font-size: 9.5px; color: #64748b; display: flex; justify-content: space-between; margin-top: 2px; border-top: 1px solid #e2e8f0; padding-top: 2px;">
             <span>🚀 BĐ: <strong>${batDauGiaoHang ? batDauGiaoHang.split(" ")[1] || batDauGiaoHang : '---'}</strong></span>
             <span>🏁 KT: <strong>${ketThucGiaoHang ? ketThucGiaoHang.split(" ")[1] || ketThucGiaoHang : '---'}</strong></span>
@@ -970,6 +969,7 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
         const ktGiao = item.ketThucGiaoHang || '';
         const pt = item.phuongTien || '';
         const tx = item.taiXe || '';
+        const chuyenVal = item.chuyen !== undefined && item.chuyen !== null ? item.chuyen : '';
 
         return `
             <tr data-doc-id="${item.id}" data-ma-phieu="${maPhieu}">
@@ -994,18 +994,21 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
                 <td style="padding: 4px; border: 1px solid #cbd5e1;">
                     <input type="text" class="dc-tai-xe" value="${String(tx).replace(/"/g, '&quot;')}" style="width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
                 </td>
+                <td style="padding: 4px; border: 1px solid #cbd5e1;">
+                    <input type="text" class="dc-chuyen" value="${String(chuyenVal).replace(/"/g, '&quot;')}" placeholder="VD: 1" style="width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
+                </td>
             </tr>
         `;
     }).join('');
 
     modal.innerHTML = `
-        <div style="background: #fff; border-radius: 8px; max-width: 1060px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.25);">
+        <div style="background: #fff; border-radius: 8px; max-width: 1160px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.25);">
             <div style="background: #0284c7; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
                 <strong style="font-size: 13px;">✏️ Điều chỉnh thông tin vận chuyển (${rowsData.length} dòng)</strong>
                 <button type="button" id="btnDongModalDieuChinh" style="background: transparent; border: none; color: #fff; font-size: 16px; cursor: pointer;">✕</button>
             </div>
             <div style="padding: 12px; overflow: auto; flex: 1;">
-                <table style="width: 100%; border-collapse: collapse; min-width: 820px;">
+                <table style="width: 100%; border-collapse: collapse; min-width: 920px;">
                     <thead>
                         <tr style="background: #f1f5f9; font-size: 11px; color: #334155;">
                             <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">maPhieu / Khách</th>
@@ -1015,6 +1018,7 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
                             <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">ketThucGiaoHang</th>
                             <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">phuongTien</th>
                             <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">taiXe</th>
+                            <th style="padding: 7px 6px; border: 1px solid #cbd5e1; text-align: left;">chuyen</th>
                         </tr>
                     </thead>
                     <tbody id="tbodyDieuChinhRows">
@@ -1049,6 +1053,8 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
             const ktGiaoVal = tr.querySelector('.dc-kt-giao').value.trim();
             const phuongTienVal = tr.querySelector('.dc-phuong-tien').value.trim();
             const taiXeVal = tr.querySelector('.dc-tai-xe').value.trim();
+            const chuyenRaw = tr.querySelector('.dc-chuyen').value.trim();
+            const chuyenVal = chuyenRaw === "" ? "" : (isNaN(Number(chuyenRaw)) ? chuyenRaw : Number(chuyenRaw));
 
             recordsToSave.push({
                 docId,
@@ -1059,7 +1065,8 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
                     batDauGiaoHang: bdGiaoVal,
                     ketThucGiaoHang: ktGiaoVal,
                     phuongTien: phuongTienVal,
-                    taiXe: taiXeVal
+                    taiXe: taiXeVal,
+                    chuyen: chuyenVal
                 }
             });
         });
@@ -1091,6 +1098,7 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
                     ketThucGiaoHang: p.ketThucGiaoHang,
                     phuongTien: p.phuongTien,
                     taiXe: p.taiXe,
+                    chuyen: p.chuyen,
                     _daDieuChinh: true
                 };
                 updated._ngayGom = layNgayGomNhom(updated);
@@ -1134,7 +1142,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (titleElement) {
         let parentRow = document.createElement('div');
         parentRow.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; width: 100%; box-sizing: border-box;';
-        
+
         titleElement.parentNode.insertBefore(parentRow, titleElement);
         parentRow.appendChild(titleElement);
         titleElement.style.margin = '0';
@@ -1185,7 +1193,7 @@ document.addEventListener('DOMContentLoaded', function() {
         inputTimKiemTuDo.type = 'text';
         inputTimKiemTuDo.placeholder = '🔍 Tìm kiếm...';
         inputTimKiemTuDo.style.cssText = 'padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; outline: none; width: 100px; transition: width 0.3s ease, box-shadow 0.3s ease;';
-        
+
         inputTimKiemTuDo.addEventListener('focus', function() {
             this.style.width = '240px';
             this.style.boxShadow = '0 0 0 2px rgba(2, 132, 199, 0.2)';
@@ -1334,7 +1342,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
     if (!s) return "";
     s = s.replace(/-11-26/gi, "");
     s = s.replace(/41-41-XKHG00/gi, "");
-    s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
+    s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
     if (!s) return "HG";
     if (!/^HG/i.test(s)) {
         s = `HG${s}`;
