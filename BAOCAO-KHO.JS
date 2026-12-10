@@ -69,10 +69,18 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
 
         snapChiPhi.forEach((docSnap) => {
             const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngay", "ngayHachToan", "thangApDung"]);
+            let my = null;
+            const rawNam = Number(d.nam);
+            const rawThang = Number(d.thang);
+            if (rawNam && rawThang >= 1 && rawThang <= 12) {
+                my = { year: rawNam, month: rawThang };
+            } else {
+                my = layThangNamTuBanGhi(d, ["ngayPhatSinh", "ngay", "ngayHachToan", "thangApDung"]);
+            }
             if (!my || my.year !== namCanLay) return;
 
-            const hangMuc = String(d.hangMuc || d.loaiChiPhi || d.noiDung || "").trim();
+            const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
+            const hangMuc = String(d.hangMuc || d.noiDung || "").trim();
             const hmLower = hangMuc.toLowerCase();
             const phuongTien = String(d.phuongTien || d.bienSo || "").trim();
 
@@ -91,9 +99,9 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
                 hmLower.includes("nhiên liệu") ||
                 hmLower.includes("bot");
 
-            if (laChiPhiXe) return;
+            if (loaiChiPhi.includes("logistics") || laChiPhiXe) return;
 
-            const tongTien = Number(d.tongTien || d.soTien || 0);
+            const tongTien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
             const tienSon = Number(d.tienSon ?? tongTien * 0.5);
             const tienTBVS = Number(d.tienTBVS ?? tongTien - tienSon);
 
@@ -120,7 +128,8 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
                 hmLower.includes("vpp") ||
                 hmLower.includes("văn phòng phẩm") ||
                 hmLower.includes("sinh hoạt")
-            ) {
+                hmLower.includes("sinh hoạt") ||
+                hmLower.includes("tiện ích")
                 nhom = "dienNuocVpp";
             } else if (
                 hmLower.includes("xe nâng") ||
