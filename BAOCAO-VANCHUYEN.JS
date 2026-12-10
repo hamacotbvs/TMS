@@ -81,7 +81,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
         // Vòng lặp 12 tháng lấy dữ liệu định lượng
         for (let thang = 1; thang <= 12; thang++) {
-        for (let thang = 1; thang <= 12; thang++) {
 
             // 1. NHIENLIEU (Server sum)
             const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
