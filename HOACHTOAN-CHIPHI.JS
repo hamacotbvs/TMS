@@ -1,4 +1,4 @@
-import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, updateDoc, setDoc, orderBy, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";  
+import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, updateDoc, setDoc, orderBy, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
       
     const db = window.db; // Dùng chung kết nối Firestore từ file HTML
 
@@ -47,6 +47,10 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
                 "Đăng kiểm",
                 "Bảo hiểm xe",
                 "Giám sát hành trình",
+                "Lương vị trí",
+                "phụ cấp GN, BX",
+                "Phụ cấp GN, BX",
+                "Trích BH, CĐ, GN, BX",
                 "Lương vị trí, phụ cấp TX",
                 "Lương vị trí, phụ cấp GN, BX",
                 "Trích BH, CĐ: TX",
@@ -129,6 +133,13 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         // Xóa tất cả các ký tự không phải số để lấy giá trị số nguyên chính xác  
         const tienTBVS = parseFloat(textTBVS.replace(/\D/g, '')) || 0;  
         const tienSon = parseFloat(textSon.replace(/\D/g, '')) || 0;  
+        // Danh sách các hạng mục phân bổ 67 - 33 thuộc nhóm Kho
+        const HANG_MUC_KHO_67_33 = [
+            "Lương vị trí",
+            "phụ cấp GN, BX",
+            "Phụ cấp GN, BX",
+            "Trích BH, CĐ, GN, BX"
+        ];
             // phân nhóm cố định biến phí  
             // Lấy index của option được chọn (0 là -- Chọn hạng mục --)  
             const selectElement = document.getElementById('nvHangMuc');  
@@ -154,7 +165,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
                         nam: nam,  
                         thang: Number(thang),   
                         hangMuc: hangMuc,  
-                        loaiChiPhi: (selectedIndex <= 12) ? "Kho" : "Logistics",  
+                        loaiChiPhi: (document.getElementById('nvLoaiChiPhi') && document.getElementById('nvLoaiChiPhi').value) ? document.getElementById('nvLoaiChiPhi').value : ((selectedIndex <= 12 || HANG_MUC_KHO_67_33.includes(hangMuc)) ? "Kho" : "Logistics"),  
                         cauTrucKeToan: cauTruc,  
                         phanNhom: phanNhom,  
                         chiPhiGoc: tongTien,  
@@ -208,7 +219,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
                     nam: nam,  
                     thang: Number(thang),   
                     hangMuc: hangMuc,  
-                    loaiChiPhi: (selectedIndex <= 12) ? "Kho" : "Logistics",  
+                    loaiChiPhi: (document.getElementById('nvLoaiChiPhi') && document.getElementById('nvLoaiChiPhi').value) ? document.getElementById('nvLoaiChiPhi').value : ((selectedIndex <= 12 || HANG_MUC_KHO_67_33.includes(hangMuc)) ? "Kho" : "Logistics"),  
                     cauTrucKeToan: cauTruc,  
                     phanNhom: phanNhom,  
                     chiPhiGoc: tongTien,  
@@ -430,6 +441,12 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             window.tinhPhanBoNghiepVu(); }  
         if(document.getElementById('nvGhiChu')) document.getElementById('nvGhiChu').value = data.ghiChu || '';  
         if(document.getElementById('nvPhuongTien') && data.phuongTien) {document.getElementById('nvPhuongTien').value = data.phuongTien;}  
+        // Hiển thị và gán thông tin loại chi phí cũ khi sửa để kiểm tra và cập nhật
+        if(document.getElementById('nvLoaiChiPhi')) document.getElementById('nvLoaiChiPhi').value = data.loaiChiPhi || 'Kho';  
+        if(document.getElementById('hienThiLoaiChiPhiSua')) {  
+            document.getElementById('hienThiLoaiChiPhiSua').innerText = `Loại chi phí hiện tại: ${data.loaiChiPhi || 'Kho'}`;  
+            document.getElementById('hienThiLoaiChiPhiSua').style.display = 'block';  
+        }
         // Đổi hiển thị tên nút Ghi Sổ thành Cập nhật cho trực quan  
         const nutBam = document.getElementById('btnLuuNghiepVu');  
         if(nutBam) nutBam.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Cập Nhật Lại`;  
@@ -488,3 +505,4 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             document.getElementById('subBarLogisticsTBVS').style.width = '0%';  
         }  
     }
+
