@@ -138,7 +138,9 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             "Lương vị trí",
             "phụ cấp GN, BX",
             "Phụ cấp GN, BX",
-            "Trích BH, CĐ, GN, BX"
+            "Lương vị trí, phụ cấp GN, BX",
+            "Trích BH, CĐ, GN, BX",
+            "Trích BH, CĐ: GN, BX"
         ];
             // phân nhóm cố định biến phí  
             // Lấy index của option được chọn (0 là -- Chọn hạng mục --)  
@@ -146,14 +148,15 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             const selectedIndex = selectElement.selectedIndex;  
             // PHÍ KHO: từ 1 đến 12 (đánh số 1-12)  
             // PHÍ LOGISTICS: từ 13 đến 27 (đánh số 13-27)  
-            let cauTruc = ( (selectedIndex >= 1 && selectedIndex <= 12) || (selectedIndex >= 13 && selectedIndex <= 20) ) ? "Cố định" : "Biến phí";  
+            let cauTruc = ( (selectedIndex >= 1 && selectedIndex <= 14) || (selectedIndex >= 15 && selectedIndex <= 22) || HANG_MUC_KHO_67_33.includes(hangMuc) ) ? "Cố định" : "Biến phí";  
             // Nhân sự: 6-7, 10-12, 17-20, 24-27  
             let phanNhom = "Hạ tầng"; // Mặc định  
             if (  
                 (selectedIndex >= 6 && selectedIndex <= 7) ||  
-                (selectedIndex >= 10 && selectedIndex <= 12) ||  
-                (selectedIndex >= 17 && selectedIndex <= 20) ||  
-                (selectedIndex >= 24 && selectedIndex <= 27)  
+                (selectedIndex >= 10 && selectedIndex <= 14) ||  
+                (selectedIndex >= 17 && selectedIndex <= 22) ||  
+                (selectedIndex >= 24 && selectedIndex <= 29) ||  
+                HANG_MUC_KHO_67_33.includes(hangMuc)  
             ) {phanNhom = "Nhân sự";}  
             // SỬA  
             try {  
@@ -437,19 +440,17 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             if(window.tuDongChonTyLeTheoHangMuc) window.tuDongChonTyLeTheoHangMuc(data.hangMuc); }  
         if(document.getElementById('nvTongTien')) document.getElementById('nvTongTien').value = data.chiPhiGoc || '';  
         if(document.getElementById('nvKieuPhanBo') && data.nguyenTacPhanBo) {  
-            document.getElementById('nvKieuPhanBo').value = data.nguyenTacPhanBo;  
             const laTbvsTruoc = data.nguyenTacPhanBo === 'tbvs-truoc' || data.nguyenTacPhanBo === 'Phân bổ TBVS trước';  
+            document.getElementById('nvKieuPhanBo').value = laTbvsTruoc ? 'tbvs-truoc' : data.nguyenTacPhanBo;  
             const vungNhapTBVS = document.getElementById('vungNhapTBVS');  
             const inputTBVS = document.getElementById('tienTBVSInput');  
             if (laTbvsTruoc) {  
                 if (vungNhapTBVS) vungNhapTBVS.style.display = 'block';  
                 let giaTriTBVS = 0;  
-                if (data.tienTBVS !== undefined && data.tienTBVS !== null && !isNaN(Number(data.tienTBVS))) {  
+                if (data.tienTBVS !== undefined && data.tienTBVS !== null && data.tienTBVS !== '' && !isNaN(Number(data.tienTBVS))) {  
                     giaTriTBVS = Number(data.tienTBVS);  
                 } else if (data.chiPhiGoc !== undefined && data.tienSon !== undefined) {  
                     giaTriTBVS = Math.max(0, Number(data.chiPhiGoc) - Number(data.tienSon));  
-                } else if (data.tienSon !== undefined) {  
-                    giaTriTBVS = Number(data.tienSon);  
                 }  
                 if (inputTBVS) inputTBVS.value = giaTriTBVS;  
                 if (window.tinhPhanBoNghiepVu) window.tinhPhanBoNghiepVu('dang-sua');  
