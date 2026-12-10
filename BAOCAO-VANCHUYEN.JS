@@ -117,7 +117,7 @@ async function taiDuLieuChiPhiVanChuyenNam(namCanLay, batBuocTaiLai = false) {
             records.push({
                 month: my.month,
                 bienSoKey: chuanHoaBienSo(rawBs),
-                nhom: "epass",
+                nhom: "phiCauDuong",
                 soTien: tien
             });
         });
@@ -133,7 +133,7 @@ async function taiDuLieuChiPhiVanChuyenNam(namCanLay, batBuocTaiLai = false) {
             records.push({
                 month: my.month,
                 bienSoKey: chuanHoaBienSo(rawBs),
-                nhom: "benBai",
+                nhom: "phiCauDuong",
                 soTien: tien
             });
         });
@@ -179,18 +179,20 @@ async function taiDuLieuChiPhiVanChuyenNam(namCanLay, batBuocTaiLai = false) {
 
             if (!laChiPhiVC) return;
 
-            let nhom = "dinhPhiXe";
+            let nhom = "dangKiemBaoHiem";
             if (hmLower.includes("nhiên liệu") || hmLower.includes("dầu")) {
                 nhom = "nhienLieu";
-            } else if (hmLower.includes("bot") || hmLower.includes("epass")) {
-                nhom = "epass";
-            } else if (hmLower.includes("lương") || hmLower.includes("phụ cấp") || hmLower.includes("trích bh") || hmLower.includes("tài xế") || hmLower.includes("tx")) {
+            } else if (hmLower.includes("bot") || hmLower.includes("epass") || hmLower.includes("cầu đường") || hmLower.includes("phà") || hmLower.includes("bến")) {
+                nhom = "phiCauDuong";
+            } else if (hmLower.includes("thuê xe")) {
+                nhom = "thueXe";
+            } else if (hmLower.includes("lương") || hmLower.includes("phụ cấp") || hmLower.includes("trích bh") || hmLower.includes("bhxh") || hmLower.includes("tài xế") || hmLower.includes("tx")) {
                 nhom = "luongTaiXe";
             } else if (hmLower.includes("bảo trì") || hmLower.includes("bảo dưỡng") || hmLower.includes("sửa chữa") || hmLower.includes("lốp") || hmLower.includes("nhớt")) {
                 nhom = "suaChuaXe";
             } else {
-                // Đăng kiểm, Bảo hiểm xe, Giám sát hành trình, Thuê xe...
-                nhom = "dinhPhiXe";
+                // Đăng kiểm, Bảo hiểm xe, Giám sát hành trình...
+                nhom = "dangKiemBaoHiem";
             }
 
             records.push({
@@ -260,12 +262,12 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
     const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
 
     const danhMuc = [
-        { key: "nhienLieu", ten: "1. Nhiên liệu (Dầu DO)", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "epass", ten: "2. Phí cầu đường (ePass / BOT)", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "benBai", ten: "3. Phí bến bãi, cầu phà", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "luongTaiXe", ten: "4. Lương, phụ cấp & BH Tài xế", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "suaChuaXe", ten: "5. Bảo trì, sửa chữa, vỏ lốp xe", loai: "DINH_PHI", thang: Array(12).fill(0) },
-        { key: "dinhPhiXe", ten: "6. Đăng kiểm, BH xe, GSHT, Thuê xe", loai: "DINH_PHI", thang: Array(12).fill(0) }
+        { key: "thueXe", ten: "1. Thuê xe", loai: "DINH_PHI", thang: Array(12).fill(0) },
+        { key: "luongTaiXe", ten: "2. Lương, phụ cấp, BHXH Tài xế", loai: "BIEN_PHI", thang: Array(12).fill(0) },
+        { key: "dangKiemBaoHiem", ten: "3. Đăng kiểm, bảo hiểm xe", loai: "DINH_PHI", thang: Array(12).fill(0) },
+        { key: "suaChuaXe", ten: "4. Bảo trì, sửa chữa", loai: "DINH_PHI", thang: Array(12).fill(0) },
+        { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: Array(12).fill(0) },
+        { key: "phiCauDuong", ten: "6. Phí cầu đường (ePass/BOT/Phà)", loai: "BIEN_PHI", thang: Array(12).fill(0) }
     ];
 
     const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
@@ -465,3 +467,4 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     capNhatDropdownXeVC(duLieu.dsXeMap);
     renderGiaoDienBaoCaoVC(duLieu);
 };
+
