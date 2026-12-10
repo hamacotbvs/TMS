@@ -127,9 +127,9 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
                 hmLower.includes("internet") ||
                 hmLower.includes("vpp") ||
                 hmLower.includes("văn phòng phẩm") ||
-                hmLower.includes("sinh hoạt")
                 hmLower.includes("sinh hoạt") ||
                 hmLower.includes("tiện ích")
+            ) {
                 nhom = "dienNuocVpp";
             } else if (
                 hmLower.includes("xe nâng") ||
