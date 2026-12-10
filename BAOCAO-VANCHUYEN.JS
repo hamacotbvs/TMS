@@ -6,8 +6,30 @@ const cacheBaoCaoVC = new Map();
 let chartVcTrendInstance = null;
 let chartVcPieInstance = null;
 let daKhoiTaoSuKienVC = false;
-let nganhHienTai = window.nganhHienTai || "All";
+let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
 window.nganhHienTai = nganhHienTai;
+
+// Chuẩn hóa giá trị ngành để đồng bộ giữa bộ lọc ("All", "Sơn", "TBVS") và logic tính tiền
+function chuanHoaNganhVC(val) {
+    const raw = String(val || "All").trim();
+    const lower = raw.toLowerCase();
+    if (lower === "all" || lower === "tất cả" || lower === "tất cả ngành") return "All";
+    if (lower === "sơn" || lower === "ngành sơn" || lower === "son") return "Sơn";
+    if (lower === "tbvs" || lower === "ngành tbvs") return "TBVS";
+    return raw;
+}
+
+// Lấy số tiền của từng bản ghi CHIPHI theo ngành đang chọn
+function layTienChiPhiTheoNganh(d, nganhChon) {
+    const nganh = chuanHoaNganhVC(nganhChon);
+    if (nganh === "Sơn") {
+        return Number(d.tienSon ?? 0);
+    }
+    if (nganh === "TBVS") {
+        return Number(d.tienTBVS ?? 0);
+    }
+    return Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
+}
 
 // Chuẩn hóa biển số xe để so sánh chính xác
 function chuanHoaBienSo(bs) {
@@ -57,7 +79,8 @@ async function taiDanhSachXeVC(batBuocTaiLai = false) {
 
 // Tính tổng phía server Firebase (sử dụng getAggregateFromServer + sum) để tối ưu lượt đọc
 async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLai = false) {
-    const cacheKey = `${namCanLay}_${xeChon}_${nganhHienTai}`;
+    const nganhChon = chuanHoaNganhVC(nganhHienTai);
+    const cacheKey = `${namCanLay}_${xeChon}_${nganhChon}`;
     if (!batBuocTaiLai && cacheBaoCaoVC.has(cacheKey)) {
         return cacheBaoCaoVC.get(cacheKey);
     }
@@ -86,7 +109,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
             // 1. NHIENLIEU (Server sum)
             const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhHienTai && nganhHienTai !== "All") condsNL.push(where("nganh", "==", nganhHienTai));
+            if (nganhChon && nganhChon !== "All") condsNL.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsNL.push(where("bienSo", "==", bienSoGoc));
             const qNL = query(collection(db, "NHIENLIEU"), ...condsNL);
             promAgg.push(getAggregateFromServer(qNL, { tong: sum("soTien") }).then((s) => {
@@ -95,7 +118,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
             // 2. EPASS (Server sum)
             const condsEpass = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhHienTai && nganhHienTai !== "All") condsEpass.push(where("nganh", "==", nganhHienTai));
+            if (nganhChon && nganhChon !== "All") condsEpass.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsEpass.push(where("bienSo", "==", bienSoGoc));
             const qEpass = query(collection(db, "EPASS"), ...condsEpass);
             promAgg.push(getAggregateFromServer(qEpass, { tong: sum("soTien") }).then((s) => {
@@ -104,7 +127,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
             // 3. BENCAUPHA (Server sum)
             const condsBcp = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhHienTai && nganhHienTai !== "All") condsBcp.push(where("nganh", "==", nganhHienTai));
+            if (nganhChon && nganhChon !== "All") condsBcp.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
             const qBcp = query(collection(db, "BENCAUPHA"), ...condsBcp);
             promAgg.push(getAggregateFromServer(qBcp, { tong: sum("soTien") }).then((s) => {
@@ -113,7 +136,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
             // 4. TUYENDUONG: Doanh thu & Km (Server sum)
             const condsTuyen = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhHienTai && nganhHienTai !== "All") condsTuyen.push(where("nganh", "==", nganhHienTai));
+            if (nganhChon && nganhChon !== "All") condsTuyen.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsTuyen.push(where("bienSo", "==", bienSoGoc));
             const qTuyen = query(collection(db, "TUYENDUONG"), ...condsTuyen);
             promAgg.push(getAggregateFromServer(qTuyen, { tongDT: sum("thanhTien"), tongKm: sum("kmKhachVtracking") }).then((s) => {
@@ -122,9 +145,8 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             }));
         }
 
-        // 5. CHIPHI (Lọc theo năm và phân loại chính xác 4 nhóm chi phí cố định/khác)
+        // 5. CHIPHI (Lọc theo năm / phương tiện và lấy trường chiPhiGoc / tienSon / tienTBVS theo ngành đã chọn)
         const condsChiPhi = [where("nam", "==", Number(namCanLay))];
-        if (nganhHienTai && nganhHienTai !== "All") condsChiPhi.push(where("nganh", "==", nganhHienTai));
         if (bienSoGoc) condsChiPhi.push(where("phuongTien", "==", bienSoGoc));
         const qChiPhi = query(collection(db, "CHIPHI"), ...condsChiPhi);
         const promChiPhi = getDocs(qChiPhi).then((snapChiPhi) => {
@@ -133,7 +155,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 const rawThang = Number(d.thang);
                 if (!rawThang || rawThang < 1 || rawThang > 12) return;
                 const idx = rawThang - 1;
-                const tien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
+                const tien = layTienChiPhiTheoNganh(d, nganhChon);
                 if (tien === 0) return;
 
                 const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
@@ -172,7 +194,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
         }
     }
 }
-
 
 function capNhatDropdownXeVC(dsXeMap) {
     const selXe = document.getElementById("bcVcXe");
@@ -379,13 +400,18 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
         document.getElementById("bcVcThang")?.addEventListener("change", () => {
             const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
             const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
-            const cacheKey = `${nam}_${xeChon}_${nganhHienTai}`;
+            const nganhChon = chuanHoaNganhVC(nganhHienTai);
+            const cacheKey = `${nam}_${xeChon}_${nganhChon}`;
             if (cacheBaoCaoVC.has(cacheKey)) renderGiaoDienBaoCaoVC(cacheBaoCaoVC.get(cacheKey));
         });
         document.getElementById("bcVcXe")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
         const xuLyDoiNganh = (e) => {
-            nganhHienTai = e.target.value || "All";
+            nganhHienTai = chuanHoaNganhVC(e.target.value);
             window.nganhHienTai = nganhHienTai;
+            const selVcNganh = document.getElementById("bcVcNganh");
+            if (selVcNganh && selVcNganh.value !== nganhHienTai) {
+                selVcNganh.value = nganhHienTai;
+            }
             xuLyDoiNamHoacXeVC(false);
         };
         document.getElementById("boLocNganh")?.addEventListener("change", xuLyDoiNganh);
