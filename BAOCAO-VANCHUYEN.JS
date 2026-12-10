@@ -141,20 +141,29 @@ async function taiDuLieuChiPhiVanChuyenNam(namCanLay, batBuocTaiLai = false) {
         // 4. Hạch toán chi phí từ collection CHIPHI (lọc các hạng mục thuộc Vận chuyển / Xe)
         snapChiPhi.forEach((docSnap) => {
             const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngay", "ngayHachToan", "thangApDung"]);
+            let my = null;
+            const rawNam = Number(d.nam);
+            const rawThang = Number(d.thang);
+            if (rawNam && rawThang >= 1 && rawThang <= 12) {
+                my = { year: rawNam, month: rawThang };
+            } else {
+                my = layThangNamTuBanGhi(d, ["ngayPhatSinh", "ngay", "ngayHachToan", "thangApDung"]);
+            }
             if (!my || my.year !== namCanLay) return;
 
-            const hangMuc = String(d.hangMuc || d.loaiChiPhi || d.noiDung || "").trim();
+            const hangMuc = String(d.hangMuc || d.noiDung || "").trim();
             const hmLower = hangMuc.toLowerCase();
             const rawBs = d.phuongTien || d.bienSo || "";
             const bsKey = chuanHoaBienSo(rawBs);
             if (rawBs) dsXeMap.set(bsKey, dinhDangBienSoHienThi(rawBs));
 
-            const tien = Number(d.tongTien || d.soTien || 0);
+            const tien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
             if (tien === 0) return;
 
             // Nhận diện chi phí vận chuyển dựa theo danh mục ở 10 HOACH TOAN CHI PHI
+            const loaiChiPhiLower = String(d.loaiChiPhi || "").toLowerCase();
             const laChiPhiVC =
+                loaiChiPhiLower.includes("logistics") ||
                 bsKey !== "" ||
                 hmLower.includes("tài xế") ||
                 hmLower.includes("tx") ||
