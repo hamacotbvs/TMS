@@ -230,9 +230,11 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
             document.getElementById('nvGhiChu').value = '';  
             document.getElementById('previewSon').innerText = '0 đ';  
             document.getElementById('previewTBVS').innerText = '0 đ';  
-            // Xóa và ẩn ô phương tiện đi sau khi lưu thành công  
-            document.getElementById('nvPhuongTien').value = '';   
-            document.getElementById('vungPhuongTien').style.display = 'none';  
+            // Xử lý ô phương tiện: chỉ reset và ẩn nếu hạng mục không cần chọn xe  
+            if (!HANG_MUC_CAN_CHON_XE.includes(document.getElementById('nvHangMuc').value)) {  
+                document.getElementById('nvPhuongTien').value = '';  
+                document.getElementById('vungPhuongTien').style.display = 'none';  
+            }  
             // Đợi 2 giây rồi trả nút bấm về trạng thái ban đầu để nhập ca tiếp theo  
             await new Promise(resolve => setTimeout(resolve, 2000));  
         } catch (error) {  
