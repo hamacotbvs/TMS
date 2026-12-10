@@ -10,6 +10,7 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
 
     // Danh sách các hạng mục bắt buộc hiển thị và chọn phương tiện
     const HANG_MUC_CAN_CHON_XE = [
+        "Thuê xe",
         "Đăng kiểm",
         "Bảo hiểm xe",
         "Giám sát hành trình",
