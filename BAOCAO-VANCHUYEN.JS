@@ -81,9 +81,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
         // Vòng lặp 12 tháng lấy dữ liệu định lượng
         for (let thang = 1; thang <= 12; thang++) {
-            const mmStr = String(thang).padStart(2, "0");
-            const tuNgay = `${namCanLay}-${mmStr}-01`;
-            const denNgay = thang === 12 ? `${namCanLay + 1}-01-01` : `${namCanLay}-${String(thang + 1).padStart(2, "0")}-01`;
+        for (let thang = 1; thang <= 12; thang++) {
 
             // 1. NHIENLIEU (Server sum)
             const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
@@ -94,7 +92,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             }));
 
             // 2. EPASS (Server sum)
-            const condsEpass = [where("ngayQuaTram", ">=", tuNgay), where("ngayQuaTram", "<", denNgay)];
+            const condsEpass = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsEpass.push(where("bienSo", "==", bienSoGoc));
             const qEpass = query(collection(db, "EPASS"), ...condsEpass);
             promAgg.push(getAggregateFromServer(qEpass, { tong: sum("soTien") }).then((s) => {
@@ -102,7 +100,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             }));
 
             // 3. BENCAUPHA (Server sum)
-            const condsBcp = [where("ngay", ">=", tuNgay), where("ngay", "<", denNgay)];
+            const condsBcp = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
             const qBcp = query(collection(db, "BENCAUPHA"), ...condsBcp);
             promAgg.push(getAggregateFromServer(qBcp, { tong: sum("soTien") }).then((s) => {
@@ -119,7 +117,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             }));
         }
 
-        // 5. CHIPHI (Lọc theo năm và phân bổ 6 nhóm chi phí)
+        // 5. CHIPHI (Lọc theo năm và phân loại chính xác 4 nhóm chi phí cố định/khác)
         const condsChiPhi = [where("nam", "==", Number(namCanLay))];
         if (bienSoGoc) condsChiPhi.push(where("phuongTien", "==", bienSoGoc));
         const qChiPhi = query(collection(db, "CHIPHI"), ...condsChiPhi);
@@ -132,39 +130,15 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 const tien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
                 if (tien === 0) return;
 
-                const hangMuc = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
-                const loaiChiPhiLower = String(d.loaiChiPhi || "").toLowerCase();
-                const rawBs = d.phuongTien || d.bienSo || "";
-                const bsKey = chuanHoaBienSo(rawBs);
-
-                const laChiPhiVC =
-                    loaiChiPhiLower.includes("logistics") ||
-                    bsKey !== "" ||
-                    hangMuc.includes("tài xế") ||
-                    hangMuc.includes("tx") ||
-                    hangMuc.includes("thuê xe") ||
-                    hangMuc.includes("đăng kiểm") ||
-                    hangMuc.includes("bảo hiểm xe") ||
-                    hangMuc.includes("giám sát hành trình") ||
-                    hangMuc.includes("bảo trì") ||
-                    hangMuc.includes("bảo dưỡng") ||
-                    hangMuc.includes("sửa chữa") ||
-                    hangMuc.includes("nhiên liệu") ||
-                    hangMuc.includes("bot");
-                if (!laChiPhiVC) return;
-
-                if (hangMuc.includes("nhiên liệu") || hangMuc.includes("dầu")) {
-                    nhienLieu[idx] += tien;
-                } else if (hangMuc.includes("bot") || hangMuc.includes("epass") || hangMuc.includes("cầu đường") || hangMuc.includes("phà") || hangMuc.includes("bến")) {
-                    phiCauDuong[idx] += tien;
-                } else if (hangMuc.includes("thuê xe")) {
+                const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
+                if (hm === "thuê xe") {
                     thueXe[idx] += tien;
-                } else if (hangMuc.includes("lương") || hangMuc.includes("phụ cấp") || hangMuc.includes("trích bh") || hangMuc.includes("bhxh") || hangMuc.includes("tài xế") || hangMuc.includes("tx")) {
+                } else if (hm === "lương vị trí, phụ cấp tx" || hm === "trích bh, cđ: tx") {
                     luongTaiXe[idx] += tien;
-                } else if (hangMuc.includes("bảo trì") || hangMuc.includes("bảo dưỡng") || hangMuc.includes("sửa chữa") || hangMuc.includes("lốp") || hangMuc.includes("nhớt")) {
-                    suaChuaXe[idx] += tien;
-                } else {
+                } else if (hm === "đăng kiểm" || hm === "bảo hiểm xe") {
                     dangKiemBaoHiem[idx] += tien;
+                } else if (hm === "bảo trì, bảo dưỡng xe") {
+                    suaChuaXe[idx] += tien;
                 }
             });
         });
@@ -223,7 +197,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
         { key: "dangKiemBaoHiem", ten: "3. Đăng kiểm, bảo hiểm xe", loai: "DINH_PHI", thang: duLieuNam.dangKiemBaoHiem },
         { key: "suaChuaXe", ten: "4. Bảo trì, Sửa chữa xe", loai: "DINH_PHI", thang: duLieuNam.suaChuaXe },
         { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: duLieuNam.nhienLieu },
-        { key: "phiCauDuong", ten: "6. Phí cầu đường (ePass/BOT/Phà)", loai: "BIEN_PHI", thang: duLieuNam.phiCauDuong }
+        { key: "phiCauDuong", ten: "6. Phí cầu đường", loai: "BIEN_PHI", thang: duLieuNam.phiCauDuong }
     ];
 
     const tongTheoThang = Array(12).fill(0);
