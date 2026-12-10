@@ -136,7 +136,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     luongTaiXe[idx] += tien;
                 } else if (hm === "đăng kiểm" || hm === "bảo hiểm xe") {
                     dangKiemBaoHiem[idx] += tien;
-                } else if (hm === "bảo trì, bảo dưỡng xe") {
+                } else if (hm === "bảo trì, bảo dưỡng xe" || hm === "giám sát hành trình") {
                     suaChuaXe[idx] += tien;
                 }
             });
@@ -387,4 +387,3 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     capNhatDropdownXeVC(dsXeMap);
     await xuLyDoiNamHoacXeVC(batBuocTaiLai);
 };
-
