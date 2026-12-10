@@ -438,7 +438,27 @@ import { collection, query, where, getDocs, runTransaction, doc, deleteDoc, upda
         if(document.getElementById('nvTongTien')) document.getElementById('nvTongTien').value = data.chiPhiGoc || '';  
         if(document.getElementById('nvKieuPhanBo') && data.nguyenTacPhanBo) {  
             document.getElementById('nvKieuPhanBo').value = data.nguyenTacPhanBo;  
-            window.tinhPhanBoNghiepVu(); }  
+            const laTbvsTruoc = data.nguyenTacPhanBo === 'tbvs-truoc' || data.nguyenTacPhanBo === 'Phân bổ TBVS trước';  
+            const vungNhapTBVS = document.getElementById('vungNhapTBVS');  
+            const inputTBVS = document.getElementById('tienTBVSInput');  
+            if (laTbvsTruoc) {  
+                if (vungNhapTBVS) vungNhapTBVS.style.display = 'block';  
+                let giaTriTBVS = 0;  
+                if (data.tienTBVS !== undefined && data.tienTBVS !== null && !isNaN(Number(data.tienTBVS))) {  
+                    giaTriTBVS = Number(data.tienTBVS);  
+                } else if (data.chiPhiGoc !== undefined && data.tienSon !== undefined) {  
+                    giaTriTBVS = Math.max(0, Number(data.chiPhiGoc) - Number(data.tienSon));  
+                } else if (data.tienSon !== undefined) {  
+                    giaTriTBVS = Number(data.tienSon);  
+                }  
+                if (inputTBVS) inputTBVS.value = giaTriTBVS;  
+                if (window.tinhPhanBoNghiepVu) window.tinhPhanBoNghiepVu('dang-sua');  
+            } else {  
+                if (vungNhapTBVS) vungNhapTBVS.style.display = 'none';  
+                if (inputTBVS) inputTBVS.value = '';  
+                if (window.tinhPhanBoNghiepVu) window.tinhPhanBoNghiepVu();  
+            }  
+        }  
         if(document.getElementById('nvGhiChu')) document.getElementById('nvGhiChu').value = data.ghiChu || '';  
         if(document.getElementById('nvPhuongTien') && data.phuongTien) {document.getElementById('nvPhuongTien').value = data.phuongTien;}  
         // Hiển thị và gán thông tin loại chi phí cũ khi sửa để kiểm tra và cập nhật
