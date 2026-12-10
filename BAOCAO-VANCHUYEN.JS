@@ -1,7 +1,8 @@
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { collection, getDocs, query, where, getAggregateFromServer, sum } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const db = window.db;
-const cacheNamVC = new Map();
+let cacheDanhSachXe = null;
+const cacheBaoCaoVC = new Map();
 let chartVcTrendInstance = null;
 let chartVcPieInstance = null;
 let daKhoiTaoSuKienVC = false;
@@ -13,30 +14,6 @@ function chuanHoaBienSo(bs) {
 
 function dinhDangBienSoHienThi(bs) {
     return String(bs || "").trim().toUpperCase();
-}
-
-// Trích xuất { year, month (1..12) } từ nhiều định dạng ngày (YYYY-MM-DD, DD/MM/YYYY, Timestamp)
-function layThangNamTuBanGhi(item, danhSachTruongNgay) {
-    for (const field of danhSachTruongNgay) {
-        const val = item?.[field];
-        if (!val) continue;
-
-        if (typeof val === "object" && typeof val.toDate === "function") {
-            const d = val.toDate();
-            return { year: d.getFullYear(), month: d.getMonth() + 1 };
-        }
-
-        const str = String(val).trim().split(" ")[0];
-        if (/^\d{4}-\d{2}/.test(str)) {
-            const parts = str.split("-");
-            return { year: Number(parts[0]), month: Number(parts[1]) };
-        }
-        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(str)) {
-            const parts = str.split("/");
-            return { year: Number(parts[2]), month: Number(parts[1]) };
-        }
-    }
-    return null;
 }
 
 function dinhDangTienVND(so) {
@@ -61,181 +38,161 @@ function khoiTaoBoLocNamVC() {
     }
 }
 
-// Tải toàn bộ dữ liệu liên quan đến vận chuyển theo Năm (có cache để chuyển tháng/xe tức thì)
-async function taiDuLieuChiPhiVanChuyenNam(namCanLay, batBuocTaiLai = false) {
-    if (!batBuocTaiLai && cacheNamVC.has(namCanLay)) {
-        return cacheNamVC.get(namCanLay);
+// Tải và cache danh sách xe từ PHUONGTIEN
+async function taiDanhSachXeVC(batBuocTaiLai = false) {
+    if (!batBuocTaiLai && cacheDanhSachXe) return cacheDanhSachXe;
+    const snapXe = await getDocs(collection(db, "PHUONGTIEN"));
+    const map = new Map();
+    snapXe.forEach((docSnap) => {
+        const d = docSnap.data();
+        const rawBs = d.bienSo || d.bienKiemSoat || docSnap.id;
+        const key = chuanHoaBienSo(rawBs);
+        if (key) map.set(key, dinhDangBienSoHienThi(rawBs));
+    });
+    cacheDanhSachXe = map;
+    return cacheDanhSachXe;
+}
+
+// Tính tổng phía server Firebase (sử dụng getAggregateFromServer + sum) để tối ưu lượt đọc
+async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLai = false) {
+    const cacheKey = `${namCanLay}_${xeChon}`;
+    if (!batBuocTaiLai && cacheBaoCaoVC.has(cacheKey)) {
+        return cacheBaoCaoVC.get(cacheKey);
+    }
+    const loadingEl = document.getElementById("loadingBaoCaoVC");
+    if (loadingEl) {
+        loadingEl.style.display = "block";
+        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tính toán dữ liệu vận chuyển năm ${namCanLay} trên máy chủ...`;
     }
 
-    const loadingEl = document.getElementById("loadingBaoCaoVC");
-    if (loadingEl) loadingEl.style.display = "block";
+    const nhienLieu = Array(12).fill(0);
+    const phiCauDuong = Array(12).fill(0);
+    const thueXe = Array(12).fill(0);
+    const luongTaiXe = Array(12).fill(0);
+    const dangKiemBaoHiem = Array(12).fill(0);
+    const suaChuaXe = Array(12).fill(0);
+    const doanhThu = Array(12).fill(0);
+    const km = Array(12).fill(0);
+
+    const bienSoGoc = xeChon !== "ALL" ? cacheDanhSachXe?.get(xeChon) : null;
 
     try {
-        const [snapNL, snapEpass, snapBcp, snapChiPhi, snapTuyen, snapXe] = await Promise.all([
-            getDocs(collection(db, "NHIENLIEU")),
-            getDocs(collection(db, "EPASS")),
-            getDocs(collection(db, "BENCAUPHA")),
-            getDocs(collection(db, "CHIPHI")),
-            getDocs(collection(db, "TUYENDUONG")),
-            getDocs(collection(db, "PHUONGTIEN"))
-        ]);
+        const promAgg = [];
 
-        const dsXeMap = new Map();
-        snapXe.forEach((docSnap) => {
-            const d = docSnap.data();
-            const rawBs = d.bienSo || d.bienKiemSoat || docSnap.id;
-            const key = chuanHoaBienSo(rawBs);
-            if (key) dsXeMap.set(key, dinhDangBienSoHienThi(rawBs));
-        });
+        // Vòng lặp 12 tháng lấy dữ liệu định lượng
+        for (let thang = 1; thang <= 12; thang++) {
+            const mmStr = String(thang).padStart(2, "0");
+            const tuNgay = `${namCanLay}-${mmStr}-01`;
+            const denNgay = thang === 12 ? `${namCanLay + 1}-01-01` : `${namCanLay}-${String(thang + 1).padStart(2, "0")}-01`;
 
-        const records = [];
+            // 1. NHIENLIEU (Server sum)
+            const condsNL = [where("ngayDo", ">=", tuNgay), where("ngayDo", "<", denNgay)];
+            if (bienSoGoc) condsNL.push(where("bienSo", "==", bienSoGoc));
+            const qNL = query(collection(db, "NHIENLIEU"), ...condsNL);
+            promAgg.push(getAggregateFromServer(qNL, { tong: sum("thanhTien") }).then((s) => {
+                nhienLieu[thang - 1] += s.data().tong || 0;
+            }));
 
-        // 1. Nhiên liệu (collection NHIENLIEU)
-        snapNL.forEach((docSnap) => {
-            const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngayDo", "ngay", "ngayThangNam"]);
-            if (!my || my.year !== namCanLay) return;
-            const tien = Number(d.thanhTien || d.tongTien || d.soTien || 0);
-            const rawBs = d.bienSo || d.phuongTien || "";
-            if (rawBs) dsXeMap.set(chuanHoaBienSo(rawBs), dinhDangBienSoHienThi(rawBs));
-            records.push({
-                month: my.month,
-                bienSoKey: chuanHoaBienSo(rawBs),
-                nhom: "nhienLieu",
-                soTien: tien
+            // 2. EPASS (Server sum)
+            const condsEpass = [where("ngayQuaTram", ">=", tuNgay), where("ngayQuaTram", "<", denNgay)];
+            if (bienSoGoc) condsEpass.push(where("bienSo", "==", bienSoGoc));
+            const qEpass = query(collection(db, "EPASS"), ...condsEpass);
+            promAgg.push(getAggregateFromServer(qEpass, { tong: sum("soTien") }).then((s) => {
+                phiCauDuong[thang - 1] += s.data().tong || 0;
+            }));
+
+            // 3. BENCAUPHA (Server sum)
+            const condsBcp = [where("ngay", ">=", tuNgay), where("ngay", "<", denNgay)];
+            if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
+            const qBcp = query(collection(db, "BENCAUPHA"), ...condsBcp);
+            promAgg.push(getAggregateFromServer(qBcp, { tong: sum("soTien") }).then((s) => {
+                phiCauDuong[thang - 1] += s.data().tong || 0;
+            }));
+
+            // 4. TUYENDUONG: Doanh thu & Km (Server sum)
+            const condsTuyen = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
+            if (bienSoGoc) condsTuyen.push(where("bienSo", "==", bienSoGoc));
+            const qTuyen = query(collection(db, "TUYENDUONG"), ...condsTuyen);
+            promAgg.push(getAggregateFromServer(qTuyen, { tongDT: sum("thanhTien"), tongKm: sum("kmKhachVtracking") }).then((s) => {
+                doanhThu[thang - 1] += s.data().tongDT || 0;
+                km[thang - 1] += s.data().tongKm || 0;
+            }));
+        }
+
+        // 5. CHIPHI (Lọc theo năm và phân bổ 6 nhóm chi phí)
+        const condsChiPhi = [where("nam", "==", Number(namCanLay))];
+        if (bienSoGoc) condsChiPhi.push(where("phuongTien", "==", bienSoGoc));
+        const qChiPhi = query(collection(db, "CHIPHI"), ...condsChiPhi);
+        const promChiPhi = getDocs(qChiPhi).then((snapChiPhi) => {
+            snapChiPhi.forEach((docSnap) => {
+                const d = docSnap.data();
+                const rawThang = Number(d.thang);
+                if (!rawThang || rawThang < 1 || rawThang > 12) return;
+                const idx = rawThang - 1;
+                const tien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
+                if (tien === 0) return;
+
+                const hangMuc = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
+                const loaiChiPhiLower = String(d.loaiChiPhi || "").toLowerCase();
+                const rawBs = d.phuongTien || d.bienSo || "";
+                const bsKey = chuanHoaBienSo(rawBs);
+
+                const laChiPhiVC =
+                    loaiChiPhiLower.includes("logistics") ||
+                    bsKey !== "" ||
+                    hangMuc.includes("tài xế") ||
+                    hangMuc.includes("tx") ||
+                    hangMuc.includes("thuê xe") ||
+                    hangMuc.includes("đăng kiểm") ||
+                    hangMuc.includes("bảo hiểm xe") ||
+                    hangMuc.includes("giám sát hành trình") ||
+                    hangMuc.includes("bảo trì") ||
+                    hangMuc.includes("bảo dưỡng") ||
+                    hangMuc.includes("sửa chữa") ||
+                    hangMuc.includes("nhiên liệu") ||
+                    hangMuc.includes("bot");
+                if (!laChiPhiVC) return;
+
+                if (hangMuc.includes("nhiên liệu") || hangMuc.includes("dầu")) {
+                    nhienLieu[idx] += tien;
+                } else if (hangMuc.includes("bot") || hangMuc.includes("epass") || hangMuc.includes("cầu đường") || hangMuc.includes("phà") || hangMuc.includes("bến")) {
+                    phiCauDuong[idx] += tien;
+                } else if (hangMuc.includes("thuê xe")) {
+                    thueXe[idx] += tien;
+                } else if (hangMuc.includes("lương") || hangMuc.includes("phụ cấp") || hangMuc.includes("trích bh") || hangMuc.includes("bhxh") || hangMuc.includes("tài xế") || hangMuc.includes("tx")) {
+                    luongTaiXe[idx] += tien;
+                } else if (hangMuc.includes("bảo trì") || hangMuc.includes("bảo dưỡng") || hangMuc.includes("sửa chữa") || hangMuc.includes("lốp") || hangMuc.includes("nhớt")) {
+                    suaChuaXe[idx] += tien;
+                } else {
+                    dangKiemBaoHiem[idx] += tien;
+                }
             });
         });
 
-        // 2. ePass (collection EPASS)
-        snapEpass.forEach((docSnap) => {
-            const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngayQuaTram", "ngay", "ngayThangNam"]);
-            if (!my || my.year !== namCanLay) return;
-            const tien = Number(d.soTien || d.phi || d.thanhTien || 0);
-            const rawBs = d.bienSo || d.phuongTien || "";
-            if (rawBs) dsXeMap.set(chuanHoaBienSo(rawBs), dinhDangBienSoHienThi(rawBs));
-            records.push({
-                month: my.month,
-                bienSoKey: chuanHoaBienSo(rawBs),
-                nhom: "phiCauDuong",
-                soTien: tien
-            });
-        });
+        await Promise.all([...promAgg, promChiPhi]);
 
-        // 3. Bến - Cầu - Phà (collection BENCAUPHA)
-        snapBcp.forEach((docSnap) => {
-            const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngay", "ngayThangNam"]);
-            if (!my || my.year !== namCanLay) return;
-            const tien = Number(d.soTien || d.phiBen || d.thanhTien || 0);
-            const rawBs = d.bienSo || d.phuongTien || "";
-            if (rawBs) dsXeMap.set(chuanHoaBienSo(rawBs), dinhDangBienSoHienThi(rawBs));
-            records.push({
-                month: my.month,
-                bienSoKey: chuanHoaBienSo(rawBs),
-                nhom: "phiCauDuong",
-                soTien: tien
-            });
-        });
-
-        // 4. Hạch toán chi phí từ collection CHIPHI (lọc các hạng mục thuộc Vận chuyển / Xe)
-        snapChiPhi.forEach((docSnap) => {
-            const d = docSnap.data();
-            let my = null;
-            const rawNam = Number(d.nam);
-            const rawThang = Number(d.thang);
-            if (rawNam && rawThang >= 1 && rawThang <= 12) {
-                my = { year: rawNam, month: rawThang };
-            } else {
-                my = layThangNamTuBanGhi(d, ["ngayPhatSinh", "ngay", "ngayHachToan", "thangApDung"]);
-            }
-            if (!my || my.year !== namCanLay) return;
-
-            const hangMuc = String(d.hangMuc || d.noiDung || "").trim();
-            const hmLower = hangMuc.toLowerCase();
-            const rawBs = d.phuongTien || d.bienSo || "";
-            const bsKey = chuanHoaBienSo(rawBs);
-            if (rawBs) dsXeMap.set(bsKey, dinhDangBienSoHienThi(rawBs));
-
-            const tien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
-            if (tien === 0) return;
-
-            // Nhận diện chi phí vận chuyển dựa theo danh mục ở 10 HOACH TOAN CHI PHI
-            const loaiChiPhiLower = String(d.loaiChiPhi || "").toLowerCase();
-            const laChiPhiVC =
-                loaiChiPhiLower.includes("logistics") ||
-                bsKey !== "" ||
-                hmLower.includes("tài xế") ||
-                hmLower.includes("tx") ||
-                hmLower.includes("thuê xe") ||
-                hmLower.includes("đăng kiểm") ||
-                hmLower.includes("bảo hiểm xe") ||
-                hmLower.includes("giám sát hành trình") ||
-                hmLower.includes("bảo trì, bảo dưỡng xe") ||
-                hmLower.includes("bảo dưỡng xe") ||
-                hmLower.includes("sửa chữa xe") ||
-                hmLower.includes("nhiên liệu") ||
-                hmLower.includes("bot");
-
-            if (!laChiPhiVC) return;
-
-            let nhom = "dangKiemBaoHiem";
-            if (hmLower.includes("nhiên liệu") || hmLower.includes("dầu")) {
-                nhom = "nhienLieu";
-            } else if (hmLower.includes("bot") || hmLower.includes("epass") || hmLower.includes("cầu đường") || hmLower.includes("phà") || hmLower.includes("bến")) {
-                nhom = "phiCauDuong";
-            } else if (hmLower.includes("thuê xe")) {
-                nhom = "thueXe";
-            } else if (hmLower.includes("lương") || hmLower.includes("phụ cấp") || hmLower.includes("trích bh") || hmLower.includes("bhxh") || hmLower.includes("tài xế") || hmLower.includes("tx")) {
-                nhom = "luongTaiXe";
-            } else if (hmLower.includes("bảo trì") || hmLower.includes("bảo dưỡng") || hmLower.includes("sửa chữa") || hmLower.includes("lốp") || hmLower.includes("nhớt")) {
-                nhom = "suaChuaXe";
-            } else {
-                // Đăng kiểm, Bảo hiểm xe, Giám sát hành trình...
-                nhom = "dangKiemBaoHiem";
-            }
-
-            records.push({
-                month: my.month,
-                bienSoKey: bsKey,
-                nhom,
-                soTien: tien
-            });
-        });
-
-        // 5. Doanh thu & Km vận chuyển từ TUYENDUONG
-        const chuyenStats = [];
-        const chuyenDaGom = new Set();
-        snapTuyen.forEach((docSnap) => {
-            const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngayThangNam", "batDauGiaoHang", "ngayxuatKho"]);
-            if (!my || my.year !== namCanLay) return;
-
-            const rawBs = d.bienSo || d.phuongTien || "";
-            const bsKey = chuanHoaBienSo(rawBs);
-            const doanhThu = Number(d.doanhThu || d.cuocVanChuyen || d.thanhTien || 0);
-            const km = Number(d.kmKhachVtracking || d.soKm || 0);
-
-            // Tránh cộng trùng km nếu nhiều đơn chung 1 chuyến trong ngày
-            const khoaChuyen = `${my.month}_${bsKey}_${d.ngayThangNam || ""}_${d.chuyen || d.chuyenVtracking || docSnap.id}`;
-            const kmTinh = chuyenDaGom.has(khoaChuyen) ? 0 : km;
-            chuyenDaGom.add(khoaChuyen);
-
-            chuyenStats.push({
-                month: my.month,
-                bienSoKey: bsKey,
-                doanhThu,
-                km: kmTinh
-            });
-        });
-
-        const ketQua = { records, chuyenStats, dsXeMap };
-        cacheNamVC.set(namCanLay, ketQua);
+        const ketQua = { thueXe, luongTaiXe, dangKiemBaoHiem, suaChuaXe, nhienLieu, phiCauDuong, doanhThu, km };
+        cacheBaoCaoVC.set(cacheKey, ketQua);
         return ketQua;
+    } catch (e) {
+        console.error("Lỗi tải báo cáo vận chuyển server:", e);
+        if (loadingEl) {
+            loadingEl.style.display = "block";
+            if (e.message && e.message.includes("https://console.firebase.google.com")) {
+                const link = e.message.match(/https:\/\/console\.firebase\.google\.com[^\s]*/)?.[0] || "";
+                loadingEl.innerHTML = `<span style="color:#b91c1c;"><b>Thiếu Composite Index:</b> Vui lòng <a href="${link}" target="_blank" style="text-decoration:underline;font-weight:bold;color:#b91c1c;">nhấp vào đây để tạo Index tự động</a> trên Firebase Console.</span>`;
+            } else {
+                loadingEl.innerHTML = `<span style="color:#b91c1c;">Lỗi: ${e.message}</span>`;
+            }
+        }
+        throw e;
     } finally {
-        if (loadingEl) loadingEl.style.display = "none";
+        if (loadingEl && (!loadingEl.innerHTML || !loadingEl.innerHTML.includes("<span"))) {
+            loadingEl.style.display = "none";
+        }
     }
 }
+
 
 function capNhatDropdownXeVC(dsXeMap) {
     const selXe = document.getElementById("bcVcXe");
@@ -259,25 +216,15 @@ function capNhatDropdownXeVC(dsXeMap) {
 
 function renderGiaoDienBaoCaoVC(duLieuNam) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
-    const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
 
     const danhMuc = [
-        { key: "thueXe", ten: "1. Thuê xe", loai: "DINH_PHI", thang: Array(12).fill(0) },
-        { key: "luongTaiXe", ten: "2. Lương, phụ cấp, BHXH Tài xế", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "dangKiemBaoHiem", ten: "3. Đăng kiểm, bảo hiểm xe", loai: "DINH_PHI", thang: Array(12).fill(0) },
-        { key: "suaChuaXe", ten: "4. Bảo trì, sửa chữa", loai: "DINH_PHI", thang: Array(12).fill(0) },
-        { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: Array(12).fill(0) },
-        { key: "phiCauDuong", ten: "6. Phí cầu đường (ePass/BOT/Phà)", loai: "BIEN_PHI", thang: Array(12).fill(0) }
+        { key: "thueXe", ten: "1. Thuê xe", loai: "DINH_PHI", thang: duLieuNam.thueXe },
+        { key: "luongTaiXe", ten: "2. Lương, phụ cấp, BHXH Tài xế", loai: "BIEN_PHI", thang: duLieuNam.luongTaiXe },
+        { key: "dangKiemBaoHiem", ten: "3. Đăng kiểm, bảo hiểm xe", loai: "DINH_PHI", thang: duLieuNam.dangKiemBaoHiem },
+        { key: "suaChuaXe", ten: "4. Bảo trì, sửa chữa", loai: "DINH_PHI", thang: duLieuNam.suaChuaXe },
+        { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: duLieuNam.nhienLieu },
+        { key: "phiCauDuong", ten: "6. Phí cầu đường (ePass/BOT/Phà)", loai: "BIEN_PHI", thang: duLieuNam.phiCauDuong }
     ];
-
-    const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
-
-    duLieuNam.records.forEach((r) => {
-        if (xeChon !== "ALL" && r.bienSoKey !== xeChon) return;
-        if (r.month >= 1 && r.month <= 12 && mapCat[r.nhom]) {
-            mapCat[r.nhom].thang[r.month - 1] += r.soTien;
-        }
-    });
 
     const tongTheoThang = Array(12).fill(0);
     const bienPhiTheoThang = Array(12).fill(0);
@@ -290,16 +237,8 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
             else dinhPhiTheoThang[i] += c.thang[i];
         }
     });
-
-    const dtTheoThang = Array(12).fill(0);
-    const kmTheoThang = Array(12).fill(0);
-    duLieuNam.chuyenStats.forEach((s) => {
-        if (xeChon !== "ALL" && s.bienSoKey !== xeChon) return;
-        if (s.month >= 1 && s.month <= 12) {
-            dtTheoThang[s.month - 1] += s.doanhThu;
-            kmTheoThang[s.month - 1] += s.km;
-        }
-    });
+    const dtTheoThang = duLieuNam.doanhThu;
+    const kmTheoThang = duLieuNam.km;
 
     // Tính KPI theo tháng đang chọn hoặc cả năm
     let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0, tongKm = 0;
@@ -445,26 +384,34 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
     }
 }
 
+async function xuLyDoiNamHoacXeVC(batBuocTaiLai = false) {
+    const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
+    const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
+    const duLieu = await taiDuLieuBaoCaoVCTuServer(nam, xeChon, batBuocTaiLai);
+    renderGiaoDienBaoCaoVC(duLieu);
+}
+
 window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     khoiTaoBoLocNamVC();
 
     if (!daKhoiTaoSuKienVC) {
-        document.getElementById("bcVcNam")?.addEventListener("change", () => window.khoiChayBaoCaoVanChuyen(false));
+        document.getElementById("bcVcNam")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
         document.getElementById("bcVcThang")?.addEventListener("change", () => {
             const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
-            if (cacheNamVC.has(nam)) renderGiaoDienBaoCaoVC(cacheNamVC.get(nam));
+            const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
+            const cacheKey = `${nam}_${xeChon}`;
+            if (cacheBaoCaoVC.has(cacheKey)) renderGiaoDienBaoCaoVC(cacheBaoCaoVC.get(cacheKey));
         });
-        document.getElementById("bcVcXe")?.addEventListener("change", () => {
-            const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
-            if (cacheNamVC.has(nam)) renderGiaoDienBaoCaoVC(cacheNamVC.get(nam));
+        document.getElementById("bcVcXe")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
+        document.getElementById("btnTaiBaoCaoVC")?.addEventListener("click", () => {
+            cacheBaoCaoVC.clear();
+            window.khoiChayBaoCaoVanChuyen(true);
         });
-        document.getElementById("btnTaiBaoCaoVC")?.addEventListener("click", () => window.khoiChayBaoCaoVanChuyen(true));
         daKhoiTaoSuKienVC = true;
     }
 
-    const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
-    const duLieu = await taiDuLieuChiPhiVanChuyenNam(nam, batBuocTaiLai);
-    capNhatDropdownXeVC(duLieu.dsXeMap);
-    renderGiaoDienBaoCaoVC(duLieu);
+    const dsXeMap = await taiDanhSachXeVC(batBuocTaiLai);
+    capNhatDropdownXeVC(dsXeMap);
+    await xuLyDoiNamHoacXeVC(batBuocTaiLai);
 };
 
