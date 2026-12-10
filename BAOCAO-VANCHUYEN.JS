@@ -86,10 +86,10 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             const denNgay = thang === 12 ? `${namCanLay + 1}-01-01` : `${namCanLay}-${String(thang + 1).padStart(2, "0")}-01`;
 
             // 1. NHIENLIEU (Server sum)
-            const condsNL = [where("ngayDo", ">=", tuNgay), where("ngayDo", "<", denNgay)];
+            const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsNL.push(where("bienSo", "==", bienSoGoc));
             const qNL = query(collection(db, "NHIENLIEU"), ...condsNL);
-            promAgg.push(getAggregateFromServer(qNL, { tong: sum("thanhTien") }).then((s) => {
+            promAgg.push(getAggregateFromServer(qNL, { tong: sum("soTien") }).then((s) => {
                 nhienLieu[thang - 1] += s.data().tong || 0;
             }));
 
