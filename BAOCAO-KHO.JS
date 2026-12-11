@@ -94,6 +94,16 @@ function dinhDangSoBang(so) {
     return val === 0 ? "-" : val.toLocaleString("vi-VN");
 }
 
+function capNhatTieuDeCardKpi(valEl, tieuDeMoi) {
+    if (!valEl) return;
+    const card = valEl.closest(".kpi-card, .bc-kpi-card, .stat-card, .card") || valEl.parentElement;
+    if (!card) return;
+    const titleEl = card.querySelector(".kpi-title, .bc-kpi-title, .stat-title, .card-title, h4, h5, label, small, span, div");
+    if (titleEl && titleEl !== valEl && !titleEl.contains(valEl)) {
+        titleEl.textContent = tieuDeMoi;
+    }
+}
+
 function khoiTaoBoLocNamKho() {
     const selNam = document.getElementById("bcKhoNam");
     if (!selNam || selNam.options.length > 0) return;
@@ -208,6 +218,11 @@ function renderGiaoDienBaoCaoKho(records) {
     const kpiDinhPhiSub = document.getElementById("bcKhoKpiDinhPhiSub") || document.getElementById("bcKhoKpiVanHanhSub");
     const kpiTyLe = document.getElementById("bcKhoKpiTyLe") || document.getElementById("bcKhoKpiDonGia");
     const kpiTyLeSub = document.getElementById("bcKhoKpiTyLeSub") || document.getElementById("bcKhoKpiSanLuong");
+
+    // Đổi tiêu đề thẻ KPI thành Biến phí, Định phí và Tỷ trọng Định phí / Biến phí
+    capNhatTieuDeCardKpi(kpiBienPhi, "Tổng Biến phí");
+    capNhatTieuDeCardKpi(kpiDinhPhi, "Tổng Định phí");
+    capNhatTieuDeCardKpi(kpiTyLe, "Tỷ trọng Định phí / Biến phí");
 
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
     if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
