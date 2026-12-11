@@ -14,7 +14,7 @@ function chuanHoaNganhKho(val) {
     const lower = raw.toLowerCase();
     if (lower === "all" || lower === "tất cả" || lower === "tất cả ngành") return "All";
     if (lower === "sơn" || lower === "ngành sơn" || lower === "son") return "Sơn";
-    if (lower === "tbvs" || lower === "ngành tbvs") return "TBVS";
+    if (lower === "tbvs" || lower === "ngành tbvs" || lower === "thiết bị vệ sinh") return "TBVS";
     return raw;
 }
 
@@ -129,6 +129,89 @@ function khoiTaoBoLocNamKho() {
     }
 }
 
+// Đảm bảo có 2 bảng riêng cho Ngành Sơn và Ngành TBVS nếu HTML chưa khai báo sẵn
+function damBaoHaiBangNganhKho() {
+    let tbodySon = document.getElementById("tbodyBcKhoMatrixSon");
+    let tbodyTbvs = document.getElementById("tbodyBcKhoMatrixTbvs");
+    if (tbodySon && tbodyTbvs) return { tbodySon, tbodyTbvs };
+
+    const mainTbody = document.getElementById("tbodyBcKhoMatrix");
+    const mainTable = mainTbody?.closest("table");
+    const anchor = mainTable?.parentElement || mainTable;
+    if (!anchor || !anchor.parentNode) return { tbodySon: null, tbodyTbvs: null };
+
+    const wrap = document.createElement("div");
+    wrap.id = "wrapBangNganhKho";
+    wrap.style.cssText = "margin-top: 16px; display: flex; flex-direction: column; gap: 16px;";
+
+    const taoKhungBang = (idTbody, tieuDe) => `
+        <div class="bc-table-card" style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+            <div style="font-weight:700; font-size:13.5px; color:#0f172a; margin-bottom:8px;">${tieuDe}</div>
+            <div style="overflow-x:auto;">
+                <table class="bc-matrix-table" style="width:100%; border-collapse:collapse; font-size:12px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #cbd5e1;">Hạng mục chi phí</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T1</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T2</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T3</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T4</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T5</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T6</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T7</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T8</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T9</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T10</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T11</th>
+                            <th style="padding:6px; border-bottom:1px solid #cbd5e1;">T12</th>
+                            <th style="padding:6px 8px; border-bottom:1px solid #cbd5e1;">Tổng cộng</th>
+                            <th style="padding:6px 8px; border-bottom:1px solid #cbd5e1;">Tỷ trọng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="${idTbody}"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    wrap.innerHTML =
+        taoKhungBang("tbodyBcKhoMatrixSon", "Bảng Chi Phí Kho — Ngành Sơn (tienSon)") +
+        taoKhungBang("tbodyBcKhoMatrixTbvs", "Bảng Chi Phí Kho — Ngành Thiết Bị Vệ Sinh (tienTBVS)");
+
+    anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+
+    return {
+        tbodySon: document.getElementById("tbodyBcKhoMatrixSon"),
+        tbodyTbvs: document.getElementById("tbodyBcKhoMatrixTbvs")
+    };
+}
+
+function renderRowsMaTranKho(tbody, danhMuc, tongTheoThang, thangChon, nhanTongCong) {
+    if (!tbody) return;
+    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+    const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
+
+    let html = "";
+    danhMuc.forEach((cat) => {
+        const sumRow = cat.thang.reduce((a, b) => a + b, 0);
+        const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
+        html += `<tr><td>${cat.ten}</td>`;
+        for (let m = 0; m < 12; m++) {
+            const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+            html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
+        }
+        html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
+    });
+
+    html += `<tr class="bc-row-total"><td>${nhanTongCong}</td>`;
+    for (let m = 0; m < 12; m++) {
+        const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+        html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
+    }
+    html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>100%</td></tr>`;
+    tbody.innerHTML = html;
+}
+
 async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
     const cacheKey = `${namCanLay}_${nganhChon}`;
@@ -218,19 +301,16 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     }
 }
 
-function tongHopMaTranKho(duLieuNam) {
-    const { records, doanhThu, nganhChon } = duLieuNam;
-
+function tongHopMaTranTheoMode(records, modeNganh) {
     const danhMuc = DANH_MUC_KHO.map((dm) => ({
         ...dm,
         thang: Array(12).fill(0)
     }));
-
     const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
 
     records.forEach((r) => {
         if (r.month < 1 || r.month > 12 || !mapCat[r.nhom]) return;
-        mapCat[r.nhom].thang[r.month - 1] += laySoTienTheoNganh(r, nganhChon);
+        mapCat[r.nhom].thang[r.month - 1] += laySoTienTheoNganh(r, modeNganh);
     });
 
     const tongTheoThang = Array(12).fill(0);
@@ -245,11 +325,19 @@ function tongHopMaTranKho(duLieuNam) {
         }
     });
 
+    return { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang };
+}
+
+function tongHopMaTranKho(duLieuNam) {
+    const { records, doanhThu, nganhChon } = duLieuNam;
+    const chinh = tongHopMaTranTheoMode(records, nganhChon);
+    const son = tongHopMaTranTheoMode(records, "Sơn");
+    const tbvs = tongHopMaTranTheoMode(records, "TBVS");
+
     return {
-        danhMuc,
-        tongTheoThang,
-        bienPhiTheoThang,
-        dinhPhiTheoThang,
+        ...chinh,
+        son,
+        tbvs,
         doanhThu,
         nganhChon
     };
@@ -262,6 +350,8 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
         tongTheoThang,
         bienPhiTheoThang,
         dinhPhiTheoThang,
+        son,
+        tbvs,
         doanhThu
     } = tongHopMaTranKho(duLieuNam);
 
@@ -319,31 +409,31 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
         kpiTyLeDTSub.textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
     }
 
-    const tbody = document.getElementById("tbodyBcKhoMatrix");
-    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
-    const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
+    // 1. Bảng chính (theo bộ lọc hiện tại)
+    renderRowsMaTranKho(
+        document.getElementById("tbodyBcKhoMatrix"),
+        danhMuc,
+        tongTheoThang,
+        thangChon,
+        "TỔNG CỘNG CHI PHÍ KHO"
+    );
 
-    if (tbody) {
-        let html = "";
-        danhMuc.forEach((cat) => {
-            const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-            const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
-            html += `<tr><td>${cat.ten}</td>`;
-            for (let m = 0; m < 12; m++) {
-                const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-                html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
-            }
-            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
-        });
-
-        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
-        for (let m = 0; m < 12; m++) {
-            const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-            html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
-        }
-        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>100%</td></tr>`;
-        tbody.innerHTML = html;
-    }
+    // 2. Bảng riêng Ngành Sơn và Ngành Thiết bị vệ sinh (TBVS)
+    const { tbodySon, tbodyTbvs } = damBaoHaiBangNganhKho();
+    renderRowsMaTranKho(
+        tbodySon,
+        son.danhMuc,
+        son.tongTheoThang,
+        thangChon,
+        "TỔNG CỘNG KHO — NGÀNH SƠN"
+    );
+    renderRowsMaTranKho(
+        tbodyTbvs,
+        tbvs.danhMuc,
+        tbvs.tongTheoThang,
+        thangChon,
+        "TỔNG CỘNG KHO — NGÀNH TBVS"
+    );
 
     const labels12Thang = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"];
     const bangMau = [
@@ -442,6 +532,94 @@ function ganNutXuatPdfBaoCaoKho() {
     btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
 }
 
+function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong) {
+    const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
+    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+    const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
+    const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
+    const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+    const pctBienPhiNam = tongCaNam > 0 ? ((tongBienPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+
+    const rowsHtml = danhMuc
+        .map((cat) => {
+            const sumRow = cat.thang.reduce((a, b) => a + b, 0);
+            const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+
+            let cols = "";
+            for (let m = 0; m < 12; m++) {
+                const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
+                cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
+            }
+
+            return `
+                <tr>
+                    <td class="txt-left">${cat.ten}</td>
+                    ${cols}
+                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
+                    <td class="txt-right num-cell">${tyTrong}</td>
+                </tr>
+            `;
+        })
+        .join("");
+
+    let colsDinhPhi = "";
+    let colsBienPhi = "";
+    let colsTong = "";
+
+    for (let m = 0; m < 12; m++) {
+        const activeCls = m === colHighlight ? " col-active" : "";
+        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
+        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
+        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
+    }
+
+    return `
+        <div class="table-section-title">${tieuDeBang}</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 22.0%;">HẠNG MỤC CHI PHÍ</th>
+                    <th style="width: 5.6%;">T1</th>
+                    <th style="width: 5.6%;">T2</th>
+                    <th style="width: 5.6%;">T3</th>
+                    <th style="width: 5.6%;">T4</th>
+                    <th style="width: 5.6%;">T5</th>
+                    <th style="width: 5.6%;">T6</th>
+                    <th style="width: 5.6%;">T7</th>
+                    <th style="width: 5.6%;">T8</th>
+                    <th style="width: 5.6%;">T9</th>
+                    <th style="width: 5.6%;">T10</th>
+                    <th style="width: 5.6%;">T11</th>
+                    <th style="width: 5.6%;">T12</th>
+                    <th style="width: 6.8%;">TỔNG CỘNG</th>
+                    <th style="width: 4.2%;">TỶ TRỌNG</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${rowsHtml}
+                <tr class="row-sub-total">
+                    <td class="txt-left">CỘNG ĐỊNH PHÍ</td>
+                    ${colsDinhPhi}
+                    <td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td>
+                    <td class="txt-right num-cell">${pctDinhPhiNam}</td>
+                </tr>
+                <tr class="row-sub-total">
+                    <td class="txt-left">CỘNG BIẾN PHÍ</td>
+                    ${colsBienPhi}
+                    <td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td>
+                    <td class="txt-right num-cell">${pctBienPhiNam}</td>
+                </tr>
+                <tr class="row-total">
+                    <td class="txt-left">${labelTongCong}</td>
+                    ${colsTong}
+                    <td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td>
+                    <td class="txt-right num-cell">100%</td>
+                </tr>
+            </tbody>
+        </table>
+    `;
+}
+
 export async function xuatPdfBaoCaoKho() {
     const btnPdf = document.getElementById("btnXuatPdfBaoCaoKho");
     const oldHtml = btnPdf ? btnPdf.innerHTML : "";
@@ -457,16 +635,7 @@ export async function xuatPdfBaoCaoKho() {
         const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
 
         const duLieuNam = await taiDuLieuChiPhiKhoNam(nam, false);
-        const {
-            danhMuc,
-            tongTheoThang,
-            bienPhiTheoThang,
-            dinhPhiTheoThang
-        } = tongHopMaTranKho(duLieuNam);
-
-        const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
-        const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
-        const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
+        const tongHop = tongHopMaTranKho(duLieuNam);
 
         const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
 
@@ -482,41 +651,24 @@ export async function xuatPdfBaoCaoKho() {
                 ? `NĂM ${nam}`
                 : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
 
-        const rowsHtml = danhMuc
-            .map((cat) => {
-                const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-                const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-
-                let cols = "";
-                for (let m = 0; m < 12; m++) {
-                    const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
-                    cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
-                }
-
-                return `
-                    <tr>
-                        <td class="txt-left">${cat.ten}</td>
-                        ${cols}
-                        <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
-                        <td class="txt-right num-cell">${tyTrong}</td>
-                    </tr>
-                `;
-            })
-            .join("");
-
-        let colsDinhPhi = "";
-        let colsBienPhi = "";
-        let colsTong = "";
-
-        for (let m = 0; m < 12; m++) {
-            const activeCls = m === colHighlight ? " col-active" : "";
-            colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
-            colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
-            colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
-        }
-
-        const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-        const pctBienPhiNam = tongCaNam > 0 ? ((tongBienPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+        const bangChinhHtml = taoHtmlBangPdfKho(
+            `I. BẢNG TỔNG HỢP CHI PHÍ KHO (${labelNganh})`,
+            tongHop,
+            colHighlight,
+            "TỔNG CỘNG CHI PHÍ KHO"
+        );
+        const bangSonHtml = taoHtmlBangPdfKho(
+            "II. BẢNG CHI PHÍ KHO — NGÀNH SƠN",
+            tongHop.son,
+            colHighlight,
+            "TỔNG CỘNG KHO — NGÀNH SƠN"
+        );
+        const bangTbvsHtml = taoHtmlBangPdfKho(
+            "III. BẢNG CHI PHÍ KHO — NGÀNH THIẾT BỊ VỆ SINH (TBVS)",
+            tongHop.tbvs,
+            colHighlight,
+            "TỔNG CỘNG KHO — NGÀNH TBVS"
+        );
 
         const printWindow = window.open("", "_blank", "width=1280,height=860");
         if (!printWindow) {
@@ -567,6 +719,12 @@ export async function xuatPdfBaoCaoKho() {
                         font-size: 10.5px;
                         margin-bottom: 3px;
                     }
+                    .table-section-title {
+                        font-weight: bold;
+                        font-size: 11px;
+                        margin: 10px 0 4px 0;
+                        text-transform: uppercase;
+                    }
                     table {
                         width: 100%;
                         border-collapse: collapse;
@@ -574,9 +732,9 @@ export async function xuatPdfBaoCaoKho() {
                     }
                     th, td {
                         border: 1px solid #000;
-                        padding: 3.5px 3px;
-                        font-size: 9.8px;
-                        line-height: 1.2;
+                        padding: 3px 3px;
+                        font-size: 9.6px;
+                        line-height: 1.18;
                         word-wrap: break-word;
                     }
                     th {
@@ -605,7 +763,7 @@ export async function xuatPdfBaoCaoKho() {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                         font-weight: bold;
-                        font-size: 10.2px;
+                        font-size: 10px;
                     }
                     .footer-sign {
                         margin-top: 16px;
@@ -641,48 +799,9 @@ export async function xuatPdfBaoCaoKho() {
                 <div class="doc-subtitle">Phạm vi: ${labelNganh}</div>
                 <div class="unit-note">Đơn vị tính: Đồng (VNĐ)</div>
 
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width: 22.0%;">HẠNG MỤC CHI PHÍ</th>
-                            <th style="width: 5.6%;">T1</th>
-                            <th style="width: 5.6%;">T2</th>
-                            <th style="width: 5.6%;">T3</th>
-                            <th style="width: 5.6%;">T4</th>
-                            <th style="width: 5.6%;">T5</th>
-                            <th style="width: 5.6%;">T6</th>
-                            <th style="width: 5.6%;">T7</th>
-                            <th style="width: 5.6%;">T8</th>
-                            <th style="width: 5.6%;">T9</th>
-                            <th style="width: 5.6%;">T10</th>
-                            <th style="width: 5.6%;">T11</th>
-                            <th style="width: 5.6%;">T12</th>
-                            <th style="width: 6.8%;">TỔNG CỘNG</th>
-                            <th style="width: 4.2%;">TỶ TRỌNG</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rowsHtml}
-                        <tr class="row-sub-total">
-                            <td class="txt-left">CỘNG ĐỊNH PHÍ</td>
-                            ${colsDinhPhi}
-                            <td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td>
-                            <td class="txt-right num-cell">${pctDinhPhiNam}</td>
-                        </tr>
-                        <tr class="row-sub-total">
-                            <td class="txt-left">CỘNG BIẾN PHÍ</td>
-                            ${colsBienPhi}
-                            <td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td>
-                            <td class="txt-right num-cell">${pctBienPhiNam}</td>
-                        </tr>
-                        <tr class="row-total">
-                            <td class="txt-left">TỔNG CỘNG CHI PHÍ KHO</td>
-                            ${colsTong}
-                            <td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td>
-                            <td class="txt-right num-cell">100%</td>
-                        </tr>
-                    </tbody>
-                </table>
+                ${bangChinhHtml}
+                ${bangSonHtml}
+                ${bangTbvsHtml}
 
                 <div class="footer-sign">
                     <div class="sign-cols">
