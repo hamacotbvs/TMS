@@ -110,15 +110,14 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
         // Vòng lặp 12 tháng lấy dữ liệu định lượng
         for (let thang = 1; thang <= 12; thang++) {
 
-            // 1. NHIENLIEU (Chỉ lấy từ bảng NHIENLIEU khi chọn Tất cả ngành)
-            if (nganhChon === "All") {
-                const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-                if (bienSoGoc) condsNL.push(where("bienSo", "==", bienSoGoc));
-                const qNL = query(collection(db, "NHIENLIEU"), ...condsNL);
-                promAgg.push(getAggregateFromServer(qNL, { tong: sum("soTien") }).then((s) => {
-                    nhienLieu[thang - 1] += s.data().tong || 0;
-                }));
-            }
+            // 1. NHIENLIEU (Server sum)
+            const condsNL = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
+            if (nganhChon && nganhChon !== "All") condsNL.push(where("nganh", "==", nganhChon));
+            if (bienSoGoc) condsNL.push(where("bienSo", "==", bienSoGoc));
+            const qNL = query(collection(db, "NHIENLIEU"), ...condsNL);
+            promAgg.push(getAggregateFromServer(qNL, { tong: sum("soTien") }).then((s) => {
+                nhienLieu[thang - 1] += s.data().tong || 0;
+            }));
 
             // 2. EPASS (Server sum)
             const condsEpass = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
@@ -181,8 +180,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 } else if (hm === "lương sản lượng tài xế") {
                     luongSanLuong[idx] += tien;
                 }
-                } else if (hm === "nhiên liệu" && (nganhChon === "Sơn" || nganhChon === "TBVS")) {
-                    nhienLieu[idx] += tien;
             });
         });
 
@@ -453,4 +450,3 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     capNhatDropdownXeVC(dsXeMap);
     await xuLyDoiNamHoacXeVC(batBuocTaiLai);
 };
-
