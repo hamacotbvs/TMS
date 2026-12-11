@@ -92,6 +92,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
     const nhienLieu = Array(12).fill(0);
     const phiCauDuong = Array(12).fill(0);
+    const phiCauDuongTBVS = Array(12).fill(0);
     const thueXe = Array(12).fill(0);
     const luongTaiXe = Array(12).fill(0);
     const dangKiemBaoHiem = Array(12).fill(0);
@@ -120,20 +121,22 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
 
             // 2. EPASS (Server sum)
             const condsEpass = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhChon && nganhChon !== "All") condsEpass.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsEpass.push(where("bienSo", "==", bienSoGoc));
             const qEpass = query(collection(db, "EPASS"), ...condsEpass);
             promAgg.push(getAggregateFromServer(qEpass, { tong: sum("soTien") }).then((s) => {
-                phiCauDuong[thang - 1] += s.data().tong || 0;
+                if (nganhChon !== "TBVS") {
+                    phiCauDuong[thang - 1] += s.data().tong || 0;
+                }
             }));
 
             // 3. BENCAUPHA (Server sum)
             const condsBcp = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
-            if (nganhChon && nganhChon !== "All") condsBcp.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
             const qBcp = query(collection(db, "BENCAUPHA"), ...condsBcp);
             promAgg.push(getAggregateFromServer(qBcp, { tong: sum("soTien") }).then((s) => {
-                phiCauDuong[thang - 1] += s.data().tong || 0;
+                if (nganhChon !== "TBVS") {
+                    phiCauDuong[thang - 1] += s.data().tong || 0;
+                }
             }));
 
             // 4. TUYENDUONG: Doanh thu & Km (Server sum)
@@ -157,10 +160,13 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 const rawThang = Number(d.thang);
                 if (!rawThang || rawThang < 1 || rawThang > 12) return;
                 const idx = rawThang - 1;
+                const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
+                if (hm === "bot") {
+                    phiCauDuongTBVS[idx] += Number(d.tienTBVS ?? 0);
+                    return;
+                }
                 const tien = layTienChiPhiTheoNganh(d, nganhChon);
                 if (tien === 0) return;
-
-                const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
                 if (hm === "thuê xe") {
                     thueXe[idx] += tien;
                 } else if (hm === "lương vị trí, phụ cấp tx" || hm === "trích bh, cđ: tx") {
@@ -178,6 +184,15 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
         });
 
         await Promise.all([...promAgg, promChiPhi]);
+        if (nganhChon === "TBVS") {
+            for (let i = 0; i < 12; i++) {
+                phiCauDuong[i] = phiCauDuongTBVS[i];
+            }
+        } else if (nganhChon === "Sơn") {
+            for (let i = 0; i < 12; i++) {
+                phiCauDuong[i] = phiCauDuong[i] - phiCauDuongTBVS[i];
+            }
+        }
 
         const ketQua = { thueXe, luongTaiXe, dangKiemBaoHiem, suaChuaXe, nhienLieu, phiCauDuong, luongKm, luongSanLuong, doanhThu, km };
         cacheBaoCaoVC.set(cacheKey, ketQua);
@@ -435,3 +450,4 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     capNhatDropdownXeVC(dsXeMap);
     await xuLyDoiNamHoacXeVC(batBuocTaiLai);
 };
+
