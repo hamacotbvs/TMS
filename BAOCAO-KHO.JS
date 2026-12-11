@@ -1,4 +1,4 @@
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const db = window.db;
 const cacheNamKho = new Map();
@@ -78,29 +78,6 @@ DANH_MUC_KHO.forEach((dm) => {
     });
 });
 
-function layThangNamTuBanGhi(item, danhSachTruongNgay) {
-    for (const field of danhSachTruongNgay) {
-        const val = item?.[field];
-        if (!val) continue;
-
-        if (typeof val === "object" && typeof val.toDate === "function") {
-            const d = val.toDate();
-            return { year: d.getFullYear(), month: d.getMonth() + 1 };
-        }
-
-        const str = String(val).trim().split(" ")[0];
-        if (/^\d{4}-\d{2}/.test(str)) {
-            const parts = str.split("-");
-            return { year: Number(parts[0]), month: Number(parts[1]) };
-        }
-        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(str)) {
-            const parts = str.split("/");
-            return { year: Number(parts[2]), month: Number(parts[1]) };
-        }
-    }
-    return null;
-}
-
 function laySoTienTheoNganh(docData, nganhChon) {
     const mode = String(nganhChon || "ALL").toUpperCase();
     if (mode === "SON") return Number(docData.tienSon ?? 0);
@@ -139,7 +116,8 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     if (loadingEl) loadingEl.style.display = "block";
 
     try {
-        const snapChiPhi = await getDocs(collection(db, "CHIPHI"));
+        const qChiPhi = query(collection(db, "CHIPHI"), where("nam", "==", Number(namCanLay)));
+        const snapChiPhi = await getDocs(qChiPhi);
         const records = [];
 
         snapChiPhi.forEach((docSnap) => {
@@ -148,21 +126,14 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
             const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
             if (loaiChiPhi !== "kho") return;
 
-            let my = null;
-            const rawNam = Number(d.nam);
             const rawThang = Number(d.thang);
-            if (rawNam && rawThang >= 1 && rawThang <= 12) {
-                my = { year: rawNam, month: rawThang };
-            } else {
-                my = layThangNamTuBanGhi(d, ["ngayPhatSinh", "ngay", "ngayHachToan", "thangApDung"]);
-            }
-            if (!my || my.year !== namCanLay) return;
+            if (!rawThang || rawThang < 1 || rawThang > 12) return;
 
             const nhom = MAP_HANG_MUC_KHO.get(String(d.hangMuc || "").trim().toLowerCase());
             if (!nhom) return;
 
             records.push({
-                month: my.month,
+                month: rawThang,
                 nhom,
                 chiPhiGoc: Number(d.chiPhiGoc ?? 0),
                 tienSon: Number(d.tienSon ?? 0),
@@ -361,7 +332,10 @@ window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
             const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
             if (cacheNamKho.has(nam)) renderGiaoDienBaoCaoKho(cacheNamKho.get(nam));
         });
-        document.getElementById("btnTaiBaoCaoKho")?.addEventListener("click", () => window.khoiChayBaoCaoKho(true));
+        document.getElementById("btnTaiBaoCaoKho")?.addEventListener("click", () => {
+            cacheNamKho.clear();
+            window.khoiChayBaoCaoKho(true);
+        });
         daKhoiTaoSuKienKho = true;
     }
 
