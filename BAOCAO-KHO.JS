@@ -6,6 +6,79 @@ let chartKhoTrendInstance = null;
 let chartKhoPieInstance = null;
 let daKhoiTaoSuKienKho = false;
 
+const DANH_MUC_KHO = [
+    {
+        key: "thueMatBang",
+        ten: "1. Thuê mặt bằng",
+        loai: "VAN_HANH",
+        hangMucList: ["Thuê mặt bằng"]
+    },
+    {
+        key: "phanBoSuaKho",
+        ten: "2. Phân bổ phí sửa kho",
+        loai: "VAN_HANH",
+        hangMucList: ["Phân bổ phí sửa kho"]
+    },
+    {
+        key: "phanBoPccc",
+        ten: "3. Phân bổ phí PCCC",
+        loai: "VAN_HANH",
+        hangMucList: [
+            "Phân bổ phí PCCC",
+            "Phân bổ phí PCCC (bảo trì)",
+            "Bảo hiểm cháy nổ"
+        ]
+    },
+    {
+        key: "baoTriKho",
+        ten: "4. Bảo trì kho",
+        loai: "VAN_HANH",
+        hangMucList: ["Bảo trì kho"]
+    },
+    {
+        key: "tienIchKho",
+        ten: "5. Tiện ích kho",
+        loai: "VAN_HANH",
+        hangMucList: ["Tiện ích kho"]
+    },
+    {
+        key: "luongQlKho",
+        ten: "6. Lương vị trí, phụ cấp, BHXH quản lý kho",
+        loai: "NHAN_SU",
+        hangMucList: [
+            "Lương vị trí, phụ cấp QL, TK, BV",
+            "Trích BH, CĐ: QL, TK, BV",
+            "Lương ngoài giờ"
+        ]
+    },
+    {
+        key: "luongXepDo",
+        ten: "7. Lương vị trí, phụ cấp, BHXH xếp dỡ",
+        loai: "NHAN_SU",
+        hangMucList: [
+            "Lương vị trí, phụ cấp GN, BX",
+            "Trích BH, CĐ: GN, BX"
+        ]
+    },
+    {
+        key: "luongSanLuong",
+        ten: "8. Lương sản lượng",
+        loai: "NHAN_SU",
+        hangMucList: [
+            "Lương sản lượng thủ kho",
+            "Lương sản lượng bốc xếp"
+        ]
+    }
+];
+
+// Map tra cứu nhanh: hangMuc (chuẩn hóa) -> danh mục
+const MAP_HANG_MUC_KHO = new Map();
+DANH_MUC_KHO.forEach((dm) => {
+    dm.hangMucList.forEach((hm) => {
+        MAP_HANG_MUC_KHO.set(hm.trim().toLowerCase(), dm.key);
+    });
+});
+
 function layThangNamTuBanGhi(item, danhSachTruongNgay) {
     for (const field of danhSachTruongNgay) {
         const val = item?.[field];
@@ -27,6 +100,18 @@ function layThangNamTuBanGhi(item, danhSachTruongNgay) {
         }
     }
     return null;
+}
+
+function laySoTienTheoNganh(docData, nganhChon) {
+    const mode = String(nganhChon || "ALL").toUpperCase();
+    if (mode === "SON") {
+        return Number(docData.tienSon ?? 0);
+    }
+    if (mode === "TBVS") {
+        return Number(docData.tienTBVS ?? 0);
+    }
+    // Tổng (Sơn + TBVS)
+    return Number(docData.chiPhiGoc ?? 0);
 }
 
 function dinhDangTienVND(so) {
@@ -69,6 +154,12 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
 
         snapChiPhi.forEach((docSnap) => {
             const d = docSnap.data();
+
+            // Chỉ lấy chi phí thuộc Kho
+            const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
+            if (loaiChiPhi !== "kho") return;
+
+            // Xác định tháng / năm
             let my = null;
             const rawNam = Number(d.nam);
             const rawThang = Number(d.thang);
@@ -79,79 +170,21 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
             }
             if (!my || my.year !== namCanLay) return;
 
-            const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
-            const hangMuc = String(d.hangMuc || d.noiDung || "").trim();
-            const hmLower = hangMuc.toLowerCase();
-            const phuongTien = String(d.phuongTien || d.bienSo || "").trim();
-
-            // Loại trừ các chi phí thuần của đội xe/tài xế (đã nằm bên Báo cáo Vận chuyển)
-            const laChiPhiXe =
-                phuongTien !== "" ||
-                hmLower.includes("tài xế") ||
-                hmLower.includes("tx") ||
-                hmLower.includes("thuê xe") ||
-                hmLower.includes("đăng kiểm") ||
-                hmLower.includes("bảo hiểm xe") ||
-                hmLower.includes("giám sát hành trình") ||
-                hmLower.includes("bảo trì, bảo dưỡng xe") ||
-                hmLower.includes("bảo dưỡng xe") ||
-                hmLower.includes("sửa chữa xe") ||
-                hmLower.includes("nhiên liệu") ||
-                hmLower.includes("bot");
-
-            if (loaiChiPhi.includes("logistics") || laChiPhiXe) return;
-
-            const tongTien = Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
-            const tienSon = Number(d.tienSon ?? tongTien * 0.5);
-            const tienTBVS = Number(d.tienTBVS ?? tongTien - tienSon);
-
-            if (tongTien === 0) return;
-
-            let nhom = "chiPhiKhac";
-            if (hmLower.includes("bốc xếp") || hmLower.includes("bx")) {
-                nhom = "bocXep";
-            } else if (
-                hmLower.includes("lương") ||
-                hmLower.includes("thủ kho") ||
-                hmLower.includes("giao nhận") ||
-                hmLower.includes("gn") ||
-                hmLower.includes("trích bh") ||
-                hmLower.includes("nhân sự")
-            ) {
-                nhom = "luongKho";
-            } else if (hmLower.includes("thuê mặt bằng") || hmLower.includes("mặt bằng") || hmLower.includes("khấu hao kho")) {
-                nhom = "matBang";
-            } else if (
-                hmLower.includes("điện") ||
-                hmLower.includes("nước") ||
-                hmLower.includes("internet") ||
-                hmLower.includes("vpp") ||
-                hmLower.includes("văn phòng phẩm") ||
-                hmLower.includes("sinh hoạt") ||
-                hmLower.includes("tiện ích")
-            ) {
-                nhom = "dienNuocVpp";
-            } else if (
-                hmLower.includes("xe nâng") ||
-                hmLower.includes("pallet") ||
-                hmLower.includes("bảo trì") ||
-                hmLower.includes("sửa chữa") ||
-                hmLower.includes("vật tư") ||
-                hmLower.includes("camera")
-            ) {
-                nhom = "vatTuBaoTri";
-            }
+            // Đối chiếu chính xác hangMuc theo 8 dòng quy định
+            const hangMucKey = String(d.hangMuc || "").trim().toLowerCase();
+            const nhom = MAP_HANG_MUC_KHO.get(hangMucKey);
+            if (!nhom) return;
 
             records.push({
                 month: my.month,
                 nhom,
-                tongTien,
-                tienSon,
-                tienTBVS
+                chiPhiGoc: Number(d.chiPhiGoc ?? 0),
+                tienSon: Number(d.tienSon ?? 0),
+                tienTBVS: Number(d.tienTBVS ?? 0)
             });
         });
 
-        // Sản lượng hàng xuất kho (tấn) từ TUYENDUONG để tính định mức chi phí kho/tấn
+        // Sản lượng hàng xuất kho (tấn) từ TUYENDUONG để tính đ/tấn
         const sanLuongStats = [];
         snapTuyen.forEach((docSnap) => {
             const d = docSnap.data();
@@ -179,23 +212,16 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
     const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
     const nganhChon = document.getElementById("bcKhoNganh")?.value || "ALL";
 
-    const danhMuc = [
-        { key: "luongKho", ten: "1. Lương Thủ kho, GN & Trích BH", loai: "NHAN_SU", thang: Array(12).fill(0) },
-        { key: "bocXep", ten: "2. Chi phí Bốc xếp hàng hóa", loai: "NHAN_SU", thang: Array(12).fill(0) },
-        { key: "matBang", ten: "3. Thuê mặt bằng / Khấu hao Kho", loai: "VAN_HANH", thang: Array(12).fill(0) },
-        { key: "dienNuocVpp", ten: "4. Điện, Nước, Internet, VPP", loai: "VAN_HANH", thang: Array(12).fill(0) },
-        { key: "vatTuBaoTri", ten: "5. Xe nâng, Vật tư & Bảo trì Kho", loai: "VAN_HANH", thang: Array(12).fill(0) },
-        { key: "chiPhiKhac", ten: "6. Chi phí quản lý & Khác tại Kho", loai: "VAN_HANH", thang: Array(12).fill(0) }
-    ];
+    const danhMuc = DANH_MUC_KHO.map((dm) => ({
+        ...dm,
+        thang: Array(12).fill(0)
+    }));
 
     const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
 
     duLieuNam.records.forEach((r) => {
         if (r.month < 1 || r.month > 12 || !mapCat[r.nhom]) return;
-        let tien = r.tongTien;
-        if (nganhChon === "SON") tien = r.tienSon;
-        else if (nganhChon === "TBVS") tien = r.tienTBVS;
-
+        const tien = laySoTienTheoNganh(r, nganhChon);
         mapCat[r.nhom].thang[r.month - 1] += tien;
     });
 
@@ -285,7 +311,10 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
 
     // Render Biểu đồ Chart.js
     const labels12Thang = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"];
-    const bangMau = ["#0082C8", "#0ea5e9", "#f59e0b", "#10b981", "#8b5cf6", "#64748b"];
+    const bangMau = [
+        "#0082C8", "#0ea5e9", "#f59e0b", "#10b981",
+        "#8b5cf6", "#ec4899", "#14b8a6", "#64748b"
+    ];
 
     const ctxTrend = document.getElementById("chartBcKhoTrend")?.getContext("2d");
     if (ctxTrend) {
@@ -296,7 +325,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
                 labels: labels12Thang,
                 datasets: danhMuc.map((c, idx) => ({
                     label: c.ten.replace(/^\d+\.\s*/, ""),
-                    data: c.thang.map((v) => Math.round(v / 1000000 * 100) / 100),
+                    data: c.thang.map((v) => Math.round((v / 1000000) * 100) / 100),
                     backgroundColor: bangMau[idx % bangMau.length]
                 }))
             },
