@@ -266,11 +266,13 @@
             }
         }
         @media print {
-            .MENU-DUOI, .thanh-tab-menu-tren, .bc-filters, .bo-loc-phi-tinh-grid, .thanh-cong-cu-van-chuyen, .nut-reset-treo, button {
+            body > *:not(#vungInChuyenBiet) {
                 display: none !important;
             }
-            .KHUNG-CAC-TAB {
-                padding-bottom: 0 !important;
+            #vungInChuyenBiet {
+                display: block !important;
+                padding: 0;
+                margin: 0;
             }
         }
     </style>
@@ -1492,33 +1494,108 @@
             window.xuatExcelDanhSach('noiDungTabPhanBo', 'PhanBo_ChiPhi_VanChuyen');
         };
 
-        // 5. Xuất PDF trực tiếp từ phần tử HTML (dùng html2pdf, fallback window.print)
+        /* ============================================================
+           MÀN HÌNH XEM TRƯỚC TRƯỚC KHI IN / LƯU PDF (CHỈ IN KHI BẤM NÚT IN)
+        ============================================================ */
+        window.moXemTruocIn = function(tieuDe, noiDungHtml) {
+            let modal = document.getElementById('modalXemTruocIn');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modalXemTruocIn';
+                modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:10000; justify-content:center; align-items:center; padding:16px;';
+                modal.innerHTML = `
+                    <div style="background:#ffffff; width:100%; max-width:960px; max-height:92vh; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+                            <div style="font-weight:700; font-size:14px; color:#0f172a;">
+                                <i class="fa-solid fa-eye" style="color:#0082C8; margin-right:6px;"></i>
+                                <span id="tieuDeXemTruocIn">Xem trước bản in / PDF</span>
+                            </div>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" onclick="thucHienInXemTruoc()" style="padding:7px 14px; border:none; border-radius:8px; background:#dc2626; color:#fff; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                    <i class="fa-solid fa-print"></i> Bấm in / Lưu PDF
+                                </button>
+                                <button type="button" onclick="dongXemTruocIn()" style="padding:7px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#334155; font-size:12px; font-weight:700; cursor:pointer;">
+                                    &times; Đóng
+                                </button>
+                            </div>
+                        </div>
+                        <div id="vungNoiDungXemTruocIn" style="padding:20px; overflow-y:auto; flex:1; background:#ffffff; color:#0f172a; font-family:'Roboto',sans-serif;"></div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+
+            let printArea = document.getElementById('vungInChuyenBiet');
+            if (!printArea) {
+                printArea = document.createElement('div');
+                printArea.id = 'vungInChuyenBiet';
+                printArea.style.display = 'none';
+                document.body.appendChild(printArea);
+            }
+
+            document.getElementById('tieuDeXemTruocIn').textContent = tieuDe || 'Xem trước bản in / PDF';
+            document.getElementById('vungNoiDungXemTruocIn').innerHTML = noiDungHtml;
+            printArea.innerHTML = `
+                <div style="font-family:'Roboto',sans-serif; color:#0f172a;">
+                    <h2 style="margin:0 0 12px 0; font-size:16px;">${tieuDe || 'Báo cáo HAMACO-TMS'}</h2>
+                    ${noiDungHtml}
+                </div>
+            `;
+            modal.style.display = 'flex';
+        };
+
+        window.dongXemTruocIn = function() {
+            const modal = document.getElementById('modalXemTruocIn');
+            if (modal) modal.style.display = 'none';
+        };
+
+        window.thucHienInXemTruoc = function() {
+            window.print();
+        };
+
+        // 5. Mở màn hình xem trước cho phần tử HTML (không tự động in/tải, chờ người dùng tự bấm in)
         window.xuatPdfPhanTu = function(elementId, tenFile) {
             const el = document.getElementById(elementId);
             if (!el) return;
 
-            if (typeof html2pdf !== 'undefined') {
-                const opt = {
-                    margin:       [8, 8, 8, 8],
-                    filename:     `${tenFile}_${layNgayGioHienTaiFile()}.pdf`,
-                    image:        { type: 'jpeg', quality: 0.98 },
-                    html2canvas:  { scale: 2, useCORS: true, logging: false },
-                    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
-                };
-                html2pdf().set(opt).from(el).save();
-            } else {
-                window.print();
-            }
+            const clone = el.cloneNode(true);
+            clone.querySelectorAll('button, .bc-filters, .thanh-cong-cu-van-chuyen, .bo-loc-phi-tinh-grid').forEach(node => node.remove());
+
+            // Sao chép ảnh biểu đồ từ canvas sang img để xem trước và in rõ nét
+            const origCanvases = el.querySelectorAll('canvas');
+            const clonedCanvases = clone.querySelectorAll('canvas');
+            origCanvases.forEach((origCanvas, idx) => {
+                const targetCanvas = clonedCanvases[idx];
+                if (targetCanvas && origCanvas.width > 0 && origCanvas.height > 0) {
+                    try {
+                        const img = document.createElement('img');
+                        img.src = origCanvas.toDataURL('image/png');
+                        img.style.cssText = 'max-width:100%; height:auto; display:block; margin:0 auto;';
+                        targetCanvas.parentNode.replaceChild(img, targetCanvas);
+                    } catch (e) {}
+                }
+            });
+
+            window.moXemTruocIn(`Xem trước: ${tenFile}`, clone.innerHTML);
         };
 
-        // 6. Xuất PDF bảng kê Phí tỉnh (giữ tương thích nếu PHITINH.JS đã có inPdfBangKePhiTinh)
+        // 6. Mở màn hình xem trước bảng kê Phí tỉnh trước khi in
         window.xuatPdfPhiTinh = function() {
-            if (typeof window.inPdfBangKePhiTinh === 'function') {
-                window.inPdfBangKePhiTinh();
-            } else {
-                const thang = document.getElementById('thangXemPhiTinh')?.value || layNgayGioHienTaiFile();
-                window.xuatPdfPhanTu('panelXemPhiTinh', `BangKe_PhiTinh_${thang}`);
-            }
+            const thang = document.getElementById('thangXemPhiTinh')?.value || layNgayGioHienTaiFile();
+            const tongTx = document.getElementById('tongPhiTinhTaiXe')?.textContent || '0 đ';
+            const tongGn = document.getElementById('tongPhiTinhGiaoNhan')?.textContent || '0 đ';
+            const tongAll = document.getElementById('tongTienXemPhiTinh')?.textContent || '0 đ';
+            const dsHtml = document.getElementById('danhSachXemPhiTinh')?.innerHTML || '';
+
+            const htmlXemTruoc = `
+                <div style="display:flex; justify-content:space-between; gap:12px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px; font-size:13px; font-weight:700;">
+                    <span>Tài xế: ${tongTx}</span>
+                    <span>Giao nhận: ${tongGn}</span>
+                    <span>Tổng cộng: ${tongAll}</span>
+                </div>
+                <div>${dsHtml}</div>
+            `;
+            window.moXemTruocIn(`Bảng kê Phí tỉnh (${thang})`, htmlXemTruoc);
         };
     </script>
   
