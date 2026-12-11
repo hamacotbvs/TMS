@@ -71,7 +71,6 @@ const DANH_MUC_KHO = [
     }
 ];
 
-// Map tra cứu nhanh: hangMuc (chuẩn hóa) -> danh mục
 const MAP_HANG_MUC_KHO = new Map();
 DANH_MUC_KHO.forEach((dm) => {
     dm.hangMucList.forEach((hm) => {
@@ -104,13 +103,8 @@ function layThangNamTuBanGhi(item, danhSachTruongNgay) {
 
 function laySoTienTheoNganh(docData, nganhChon) {
     const mode = String(nganhChon || "ALL").toUpperCase();
-    if (mode === "SON") {
-        return Number(docData.tienSon ?? 0);
-    }
-    if (mode === "TBVS") {
-        return Number(docData.tienTBVS ?? 0);
-    }
-    // Tổng (Sơn + TBVS)
+    if (mode === "SON") return Number(docData.tienSon ?? 0);
+    if (mode === "TBVS") return Number(docData.tienTBVS ?? 0);
     return Number(docData.chiPhiGoc ?? 0);
 }
 
@@ -145,21 +139,15 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     if (loadingEl) loadingEl.style.display = "block";
 
     try {
-        const [snapChiPhi, snapTuyen] = await Promise.all([
-            getDocs(collection(db, "CHIPHI")),
-            getDocs(collection(db, "TUYENDUONG"))
-        ]);
-
+        const snapChiPhi = await getDocs(collection(db, "CHIPHI"));
         const records = [];
 
         snapChiPhi.forEach((docSnap) => {
             const d = docSnap.data();
 
-            // Chỉ lấy chi phí thuộc Kho
             const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
             if (loaiChiPhi !== "kho") return;
 
-            // Xác định tháng / năm
             let my = null;
             const rawNam = Number(d.nam);
             const rawThang = Number(d.thang);
@@ -170,9 +158,7 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
             }
             if (!my || my.year !== namCanLay) return;
 
-            // Đối chiếu chính xác hangMuc theo 8 dòng quy định
-            const hangMucKey = String(d.hangMuc || "").trim().toLowerCase();
-            const nhom = MAP_HANG_MUC_KHO.get(hangMucKey);
+            const nhom = MAP_HANG_MUC_KHO.get(String(d.hangMuc || "").trim().toLowerCase());
             if (!nhom) return;
 
             records.push({
@@ -184,31 +170,14 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
             });
         });
 
-        // Sản lượng hàng xuất kho (tấn) từ TUYENDUONG để tính đ/tấn
-        const sanLuongStats = [];
-        snapTuyen.forEach((docSnap) => {
-            const d = docSnap.data();
-            const my = layThangNamTuBanGhi(d, ["ngayThangNam", "ngayxuatKho", "batDauGiaoHang"]);
-            if (!my || my.year !== namCanLay) return;
-
-            const trongLuongKg = Number(d.tongTrongLuong || d.trongLuong || 0);
-            const nganh = String(d.nganhHang || d.nganh || "").toUpperCase();
-            sanLuongStats.push({
-                month: my.month,
-                tan: trongLuongKg / 1000,
-                nganh
-            });
-        });
-
-        const ketQua = { records, sanLuongStats };
-        cacheNamKho.set(namCanLay, ketQua);
-        return ketQua;
+        cacheNamKho.set(namCanLay, records);
+        return records;
     } finally {
         if (loadingEl) loadingEl.style.display = "none";
     }
 }
 
-function renderGiaoDienBaoCaoKho(duLieuNam) {
+function renderGiaoDienBaoCaoKho(records) {
     const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
     const nganhChon = document.getElementById("bcKhoNganh")?.value || "ALL";
 
@@ -219,10 +188,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
 
     const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
 
-    duLieuNam.records.forEach((r) => {
+    records.forEach((r) => {
         if (r.month < 1 || r.month > 12 || !mapCat[r.nhom]) return;
-        const tien = laySoTienTheoNganh(r, nganhChon);
-        mapCat[r.nhom].thang[r.month - 1] += tien;
+        mapCat[r.nhom].thang[r.month - 1] += laySoTienTheoNganh(r, nganhChon);
     });
 
     const tongTheoThang = Array(12).fill(0);
@@ -237,28 +205,18 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
         }
     });
 
-    const slTheoThang = Array(12).fill(0);
-    duLieuNam.sanLuongStats.forEach((s) => {
-        if (s.month < 1 || s.month > 12) return;
-        if (nganhChon === "SON" && !s.nganh.includes("SƠN") && !s.nganh.includes("SON")) return;
-        if (nganhChon === "TBVS" && !s.nganh.includes("TBVS")) return;
-        slTheoThang[s.month - 1] += s.tan;
-    });
-
-    let tongCP = 0, tongNS = 0, tongVH = 0, tongTan = 0;
+    let tongCP = 0, tongNS = 0, tongVH = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
 
     if (thangChon === "ALL") {
         tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
         tongNS = nhanSuTheoThang.reduce((a, b) => a + b, 0);
         tongVH = vanHanhTheoThang.reduce((a, b) => a + b, 0);
-        tongTan = slTheoThang.reduce((a, b) => a + b, 0);
     } else {
         const idx = Number(thangChon) - 1;
         tongCP = tongTheoThang[idx];
         tongNS = nhanSuTheoThang[idx];
         tongVH = vanHanhTheoThang[idx];
-        tongTan = slTheoThang[idx];
 
         if (idx > 0 && tongTheoThang[idx - 1] > 0) {
             const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
@@ -268,48 +226,50 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
         }
     }
 
-    document.getElementById("bcKhoKpiTong").textContent = dinhDangTienVND(tongCP);
-    document.getElementById("bcKhoKpiTongSub").textContent = moTaSoSanh;
+    const kpiTong = document.getElementById("bcKhoKpiTong");
+    const kpiTongSub = document.getElementById("bcKhoKpiTongSub");
+    const kpiNhanSu = document.getElementById("bcKhoKpiNhanSu");
+    const kpiNhanSuSub = document.getElementById("bcKhoKpiNhanSuSub");
+    const kpiVanHanh = document.getElementById("bcKhoKpiVanHanh");
+    const kpiVanHanhSub = document.getElementById("bcKhoKpiVanHanhSub");
 
-    document.getElementById("bcKhoKpiNhanSu").textContent = dinhDangTienVND(tongNS);
-    document.getElementById("bcKhoKpiNhanSuSub").textContent =
-        `Chiếm ${tongCP > 0 ? ((tongNS / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
+    if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
+    if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
+    if (kpiNhanSu) kpiNhanSu.textContent = dinhDangTienVND(tongNS);
+    if (kpiNhanSuSub) {
+        kpiNhanSuSub.textContent = `Chiếm ${tongCP > 0 ? ((tongNS / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
+    }
+    if (kpiVanHanh) kpiVanHanh.textContent = dinhDangTienVND(tongVH);
+    if (kpiVanHanhSub) {
+        kpiVanHanhSub.textContent = `Chiếm ${tongCP > 0 ? ((tongVH / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
+    }
 
-    document.getElementById("bcKhoKpiVanHanh").textContent = dinhDangTienVND(tongVH);
-    document.getElementById("bcKhoKpiVanHanhSub").textContent =
-        `Chiếm ${tongCP > 0 ? ((tongVH / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
-
-    const donGiaTan = tongTan > 0 ? Math.round(tongCP / tongTan).toLocaleString("vi-VN") : "0";
-    document.getElementById("bcKhoKpiDonGia").textContent = `${donGiaTan} đ/tấn`;
-    document.getElementById("bcKhoKpiSanLuong").textContent =
-        `Tổng SL xuất kho: ${tongTan.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tấn`;
-
-    // Render Bảng Ma Trận 12 tháng
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
 
-    let html = "";
-    danhMuc.forEach((cat) => {
-        const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-        const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
-        html += `<tr><td>${cat.ten}</td>`;
+    if (tbody) {
+        let html = "";
+        danhMuc.forEach((cat) => {
+            const sumRow = cat.thang.reduce((a, b) => a + b, 0);
+            const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
+            html += `<tr><td>${cat.ten}</td>`;
+            for (let m = 0; m < 12; m++) {
+                const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+                html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
+            }
+            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
+        });
+
+        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-            html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
+            html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
         }
-        html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
-    });
-
-    html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
-    for (let m = 0; m < 12; m++) {
-        const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-        html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
+        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>100%</td></tr>`;
+        tbody.innerHTML = html;
     }
-    html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>100%</td></tr>`;
-    tbody.innerHTML = html;
 
-    // Render Biểu đồ Chart.js
     const labels12Thang = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"];
     const bangMau = [
         "#0082C8", "#0ea5e9", "#f59e0b", "#10b981",
@@ -406,6 +366,6 @@ window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
     }
 
     const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-    const duLieu = await taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai);
-    renderGiaoDienBaoCaoKho(duLieu);
+    const records = await taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai);
+    renderGiaoDienBaoCaoKho(records);
 };
