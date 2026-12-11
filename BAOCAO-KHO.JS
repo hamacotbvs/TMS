@@ -461,15 +461,12 @@ export async function xuatPdfBaoCaoKho() {
             danhMuc,
             tongTheoThang,
             bienPhiTheoThang,
-            dinhPhiTheoThang,
-            doanhThu
+            dinhPhiTheoThang
         } = tongHopMaTranKho(duLieuNam);
 
         const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
         const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
         const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
-        const tongDoanhThuNam = doanhThu.reduce((a, b) => a + b, 0);
-        const tyLeDtNam = tongDoanhThuNam > 0 ? ((tongCaNam / tongDoanhThuNam) * 100).toFixed(1) + "%" : "0.0%";
 
         const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
 
@@ -489,7 +486,6 @@ export async function xuatPdfBaoCaoKho() {
             .map((cat) => {
                 const sumRow = cat.thang.reduce((a, b) => a + b, 0);
                 const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-                const loaiTag = cat.loai === "BIEN_PHI" ? "Biến phí" : "Định phí";
 
                 let cols = "";
                 for (let m = 0; m < 12; m++) {
@@ -500,7 +496,6 @@ export async function xuatPdfBaoCaoKho() {
                 return `
                     <tr>
                         <td class="txt-left">${cat.ten}</td>
-                        <td class="txt-center">${loaiTag}</td>
                         ${cols}
                         <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
                         <td class="txt-right num-cell">${tyTrong}</td>
@@ -512,19 +507,12 @@ export async function xuatPdfBaoCaoKho() {
         let colsDinhPhi = "";
         let colsBienPhi = "";
         let colsTong = "";
-        let colsDoanhThu = "";
-        let colsTyLeDt = "";
 
         for (let m = 0; m < 12; m++) {
             const activeCls = m === colHighlight ? " col-active" : "";
-            const tyLeThang =
-                doanhThu[m] > 0 ? ((tongTheoThang[m] / doanhThu[m]) * 100).toFixed(1) + "%" : "-";
-
             colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
             colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
             colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
-            colsDoanhThu += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(doanhThu[m])}</td>`;
-            colsTyLeDt += `<td class="txt-right num-cell${activeCls}">${tyLeThang}</td>`;
         }
 
         const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
@@ -619,12 +607,6 @@ export async function xuatPdfBaoCaoKho() {
                         font-weight: bold;
                         font-size: 10.2px;
                     }
-                    .row-ref td {
-                        background-color: #f8fafc !important;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                        font-style: italic;
-                    }
                     .footer-sign {
                         margin-top: 16px;
                         width: 100%;
@@ -662,20 +644,19 @@ export async function xuatPdfBaoCaoKho() {
                 <table>
                     <thead>
                         <tr>
-                            <th style="width: 18.5%;">HẠNG MỤC CHI PHÍ</th>
-                            <th style="width: 4.5%;">LOẠI</th>
-                            <th style="width: 5.5%;">T1</th>
-                            <th style="width: 5.5%;">T2</th>
-                            <th style="width: 5.5%;">T3</th>
-                            <th style="width: 5.5%;">T4</th>
-                            <th style="width: 5.5%;">T5</th>
-                            <th style="width: 5.5%;">T6</th>
-                            <th style="width: 5.5%;">T7</th>
-                            <th style="width: 5.5%;">T8</th>
-                            <th style="width: 5.5%;">T9</th>
-                            <th style="width: 5.5%;">T10</th>
-                            <th style="width: 5.5%;">T11</th>
-                            <th style="width: 5.5%;">T12</th>
+                            <th style="width: 22.0%;">HẠNG MỤC CHI PHÍ</th>
+                            <th style="width: 5.6%;">T1</th>
+                            <th style="width: 5.6%;">T2</th>
+                            <th style="width: 5.6%;">T3</th>
+                            <th style="width: 5.6%;">T4</th>
+                            <th style="width: 5.6%;">T5</th>
+                            <th style="width: 5.6%;">T6</th>
+                            <th style="width: 5.6%;">T7</th>
+                            <th style="width: 5.6%;">T8</th>
+                            <th style="width: 5.6%;">T9</th>
+                            <th style="width: 5.6%;">T10</th>
+                            <th style="width: 5.6%;">T11</th>
+                            <th style="width: 5.6%;">T12</th>
                             <th style="width: 6.8%;">TỔNG CỘNG</th>
                             <th style="width: 4.2%;">TỶ TRỌNG</th>
                         </tr>
@@ -683,34 +664,22 @@ export async function xuatPdfBaoCaoKho() {
                     <tbody>
                         ${rowsHtml}
                         <tr class="row-sub-total">
-                            <td class="txt-left" colspan="2">CỘNG ĐỊNH PHÍ</td>
+                            <td class="txt-left">CỘNG ĐỊNH PHÍ</td>
                             ${colsDinhPhi}
                             <td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td>
                             <td class="txt-right num-cell">${pctDinhPhiNam}</td>
                         </tr>
                         <tr class="row-sub-total">
-                            <td class="txt-left" colspan="2">CỘNG BIẾN PHÍ</td>
+                            <td class="txt-left">CỘNG BIẾN PHÍ</td>
                             ${colsBienPhi}
                             <td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td>
                             <td class="txt-right num-cell">${pctBienPhiNam}</td>
                         </tr>
                         <tr class="row-total">
-                            <td class="txt-left" colspan="2">TỔNG CỘNG CHI PHÍ KHO</td>
+                            <td class="txt-left">TỔNG CỘNG CHI PHÍ KHO</td>
                             ${colsTong}
                             <td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td>
                             <td class="txt-right num-cell">100%</td>
-                        </tr>
-                        <tr class="row-ref">
-                            <td class="txt-left" colspan="2">Doanh thu bán hàng</td>
-                            ${colsDoanhThu}
-                            <td class="txt-right num-cell">${dinhDangSoBang(tongDoanhThuNam)}</td>
-                            <td class="txt-right num-cell">-</td>
-                        </tr>
-                        <tr class="row-ref">
-                            <td class="txt-left" colspan="2">Tỷ lệ CP Kho / Doanh thu (%)</td>
-                            ${colsTyLeDt}
-                            <td class="txt-right num-cell" style="font-weight:bold;">${tyLeDtNam}</td>
-                            <td class="txt-right num-cell">-</td>
                         </tr>
                     </tbody>
                 </table>
