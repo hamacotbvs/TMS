@@ -59,7 +59,7 @@ function getDriveClient() {
 async function downloadFileBuffer(drive, fileId) {
   return await drive.files
     .get({ fileId, alt: 'media' }, { responseType: 'arraybuffer' })
-    .then(res => Buffer.from(res.data));
+    .then((res) => Buffer.from(res.data));
 }
 
 // 📡 HÀM ĐỊNH DẠNG NGÀY GIỜ CHUẨN ĐẸP (DD/MM/YYYY HH:mm:ss)
@@ -86,9 +86,11 @@ function formatExcelDate(cellValue) {
         const mm = pad(dateObj.M);
         const ss = pad(dateObj.S);
         const dateStr = `${d}/${m}/${y}`;
-        if (dateObj.H === 0 && dateObj.M === 0 && dateObj.S === 0) { return dateStr; }
+        if (dateObj.H === 0 && dateObj.M === 0 && dateObj.S === 0) return dateStr;
         return `${dateStr} ${hh}:${mm}:${ss}`;
-      } catch (e) { return strVal; }
+      } catch (e) {
+        return strVal;
+      }
     }
   }
   return strVal;
@@ -108,9 +110,9 @@ function parseCatalogToMap(buffer) {
     if (!maCTKT) continue;
 
     catalogMap[maCTKT] = {
-      sanPham:   row[5]  ? row[5].toString().trim()  : "",
-      phanLoai:  row[6]  ? row[6].toString().trim()  : "",
-      maCatalo:  row[10] ? row[10].toString().trim() : "",
+      sanPham: row[5] ? row[5].toString().trim() : "",
+      phanLoai: row[6] ? row[6].toString().trim() : "",
+      maCatalo: row[10] ? row[10].toString().trim() : "",
       tenCatalo: row[11] ? row[11].toString().trim() : ""
     };
   }
@@ -127,8 +129,12 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
   let startRowIndex = 9;
   for (let i = 0; i < Math.min(20, jsonData.length); i++) {
     const rowStr = JSON.stringify(jsonData[i]);
-    if (rowStr.includes("Mã hàng") || rowStr.includes("Tên hàng")) { startRowIndex = i + 1; break; }
+    if (rowStr.includes("Mã hàng") || rowStr.includes("Tên hàng")) {
+      startRowIndex = i + 1;
+      break;
+    }
   }
+
   for (let i = startRowIndex; i < jsonData.length; i++) {
     const row = jsonData[i];
     if (!row || row.length < 3) continue;
@@ -155,10 +161,10 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
     let boSung_phanLoai = "";
 
     if (catalogMap && catalogMap[maHang]) {
-      boSung_maCatalo  = catalogMap[maHang].maCatalo;
+      boSung_maCatalo = catalogMap[maHang].maCatalo;
       boSung_tenCatalo = catalogMap[maHang].tenCatalo;
-      boSung_sanPham   = catalogMap[maHang].sanPham;
-      boSung_phanLoai  = catalogMap[maHang].phanLoai;
+      boSung_sanPham = catalogMap[maHang].sanPham;
+      boSung_phanLoai = catalogMap[maHang].phanLoai;
     }
 
     dataMap[tenHang] = {
@@ -197,12 +203,12 @@ function parseYcghToMap(buffer) {
     const maPhieu = row[1] ? row[1].toString().trim() : "";
     if (!maPhieu) continue;
     ycghMap[maPhieu] = {
-      congNo:   row[9]  ? row[9].toString().trim()  : "",
-      hanMuc:   row[10] ? row[10].toString().trim() : "",
-      timeNo:   row[11] ? row[11].toString().trim() : "",
-      nvbh:     row[16] ? row[16].toString().trim() : "",
+      congNo: row[9] ? row[9].toString().trim() : "",
+      hanMuc: row[10] ? row[10].toString().trim() : "",
+      timeNo: row[11] ? row[11].toString().trim() : "",
+      nvbh: row[16] ? row[16].toString().trim() : "",
       vungTieuThu: row[17] ? row[17].toString().trim() : "",
-      vanDe:    row[22] ? row[22].toString().trim() : ""
+      vanDe: row[22] ? row[22].toString().trim() : ""
     };
   }
   return ycghMap;
@@ -280,53 +286,53 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
     const vungTieuThu = ycghMap[maPhieu]?.vungTieuThu || "";
 
     routeMap[maPhieu] = {
-      phuongXa:           getTxtByIdx(row, 0),
-      khoXuat:          khoXuatVal,
-      tuyenDuong:       getTxtByIdx(row, 2),
-      maPhieu:          maPhieu,
-      doiTuong:         getTxtByIdx(row, 4),
-      ngayDatHang:      getDateByIdx(row, 5),
-      ngayXuLy:         ngayXuLyTxt,
-      ngayDuyet:        getDateByIdx(row, 7),
-      ngayDuKien:       getDateByIdx(row, 8),
-      duyet:            getTxtByIdx(row, 9),
-      status:           getTxtByIdx(row, 10),
-      botTretKg:        getNumByIdx(row, 11),
-      sonTbvsKg:        getNumByIdx(row, 12),
-      tTai:             getNumByIdx(row, 13),
-      thanhTien:        getNumByIdx(row, 14),
-      noiGiao:          getTxtByIdx(row, 15),
-      ghiChu:           getTxtByIdx(row, 16),
-      kmDuKIen:         getNumByIdx(row, 17),
-      htGiaoNhan:       getTxtByIdx(row, 18),
-      ngayGiao:         getDateByIdx(row, 19),
-      phuongTien:       getTxtByIdx(row, 20),
-      taiXe:            getTxtByIdx(row, 21),
-      chuyen:           getNumByIdx(row, 22),
-      giaoNhan:         getTxtByIdx(row, 23),
-      pxk:              getTxtByIdx(row, 26),
-      dinhVi:           dinhVi,
-      ngayxuatKho:      ngayChinh,
-      thoiGianLamViec:  getTxtByIdx(row, 28),
-      thanhPho:         getTxtByIdx(row, 29),
-      batDauGiaoHang:   batDauGiaoTxt,
-      ketThucGiaoHang:  ketThucGiaoTxt,
+      phuongXa: getTxtByIdx(row, 0),
+      khoXuat: khoXuatVal,
+      tuyenDuong: getTxtByIdx(row, 2),
+      maPhieu: maPhieu,
+      doiTuong: getTxtByIdx(row, 4),
+      ngayDatHang: getDateByIdx(row, 5),
+      ngayXuLy: ngayXuLyTxt,
+      ngayDuyet: getDateByIdx(row, 7),
+      ngayDuKien: getDateByIdx(row, 8),
+      duyet: getTxtByIdx(row, 9),
+      status: getTxtByIdx(row, 10),
+      botTretKg: getNumByIdx(row, 11),
+      sonTbvsKg: getNumByIdx(row, 12),
+      tTai: getNumByIdx(row, 13),
+      thanhTien: getNumByIdx(row, 14),
+      noiGiao: getTxtByIdx(row, 15),
+      ghiChu: getTxtByIdx(row, 16),
+      kmDuKIen: getNumByIdx(row, 17),
+      htGiaoNhan: getTxtByIdx(row, 18),
+      ngayGiao: getDateByIdx(row, 19),
+      phuongTien: getTxtByIdx(row, 20),
+      taiXe: getTxtByIdx(row, 21),
+      chuyen: getNumByIdx(row, 22),
+      giaoNhan: getTxtByIdx(row, 23),
+      pxk: getTxtByIdx(row, 26),
+      dinhVi: dinhVi,
+      ngayxuatKho: ngayChinh,
+      thoiGianLamViec: getTxtByIdx(row, 28),
+      thanhPho: getTxtByIdx(row, 29),
+      batDauGiaoHang: batDauGiaoTxt,
+      ketThucGiaoHang: ketThucGiaoTxt,
       kmBatDauGiaoHang: getNumByIdx(row, 32),
-      kmKetThucGiaoHang:getNumByIdx(row, 33),
-      checkIn:          checkIn,
-      saiLechKm:        saiLechKm,
-      theoDoi:          theoDoi,
-      thang:            thang,
-      nam:              nam,
-      nganh:            nganh,
-      vungTieuThu:      vungTieuThu,
-      ngayThangNam:     ngayThangNam,
-      chuyenVtracking:  null,
+      kmKetThucGiaoHang: getNumByIdx(row, 33),
+      checkIn: checkIn,
+      saiLechKm: saiLechKm,
+      theoDoi: theoDoi,
+      thang: thang,
+      nam: nam,
+      nganh: nganh,
+      vungTieuThu: vungTieuThu,
+      ngayThangNam: ngayThangNam,
+      chuyenVtracking: null,
       kmChuyenDiVtracking: 0,
       kmChuyenVeVtracking: 0,
       kmChuyenVtracking: 0,
-      thoiGianDau:      "00:00:00",
-      thoiGianDi:       "",
+      thoiGianDau: "00:00:00",
+      thoiGianDi: "",
       kmKhachVtracking: 0
     };
   }
@@ -337,7 +343,7 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
 async function fetchTuyenDuongDieuChinh() {
   const snapshot = await db.collection('TUYENDUONG-DIEUCHINH').get();
   const adjustMap = {};
-  snapshot.forEach(doc => {
+  snapshot.forEach((doc) => {
     const raw = doc.data() || {};
     const cleaned = {};
     Object.entries(raw).forEach(([k, v]) => {
@@ -447,7 +453,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const yyyy_mm_dd = `${y}-${m}-${d}`;
 
     const timeForId = thoiGianBatDau ? thoiGianBatDau : "00:00:00";
-    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/\.\\\s\#\$\[\]]/g, "_");
+    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/.\\s\#\$\[\]]/g, "_");
 
     const tgBatDauFull = thoiGianBatDau ? `${ngayChuan} ${thoiGianBatDau}` : "";
     const tgKetThucFull = thoiGianKetThuc ? `${ngayChuan} ${thoiGianKetThuc}` : "";
@@ -477,7 +483,7 @@ function parseVTrackingToMap(buffer, monthNum) {
   }
 
   const groupedByVehicleAndDate = {};
-  rawRows.forEach(item => {
+  rawRows.forEach((item) => {
     const groupKey = `${item.bienSo}_${item.ngayChuan}`;
     if (!groupedByVehicleAndDate[groupKey]) {
       groupedByVehicleAndDate[groupKey] = [];
@@ -487,9 +493,8 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
-  Object.keys(groupedByVehicleAndDate).forEach(key => {
+  Object.keys(groupedByVehicleAndDate).forEach((key) => {
     const items = groupedByVehicleAndDate[key];
-    // Sắp xếp các dòng có phát sinh km theo thứ tự thời gian trong ngày
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
@@ -529,7 +534,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     });
 
     const tripGroups = {};
-    items.forEach(item => {
+    items.forEach((item) => {
       const cNum = item.chuyenVtracking;
       if (!tripGroups[cNum]) {
         tripGroups[cNum] = { totalKm: 0 };
@@ -537,7 +542,7 @@ function parseVTrackingToMap(buffer, monthNum) {
       tripGroups[cNum].totalKm += item.quangDuong;
     });
 
-    items.forEach(item => {
+    items.forEach((item) => {
       const groupInfo = tripGroups[item.chuyenVtracking];
       item.kmChuyenVtracking = Number(groupInfo.totalKm.toFixed(2));
       item.kmChuyenDiVtracking = 0;
@@ -574,9 +579,11 @@ function generateKhachHangVungReport(routeDataMap) {
     groupMap[key].doanhThuMonths[thang] += dt;
   };
 
-  Object.values(routeDataMap).forEach(item => {
+  Object.values(routeDataMap).forEach((item) => {
     const trangThaiDuyet = item.duyet ? item.duyet.toString().trim() : "";
-    if (trangThaiDuyet !== "Đã giao hàng" && trangThaiDuyet !== "Đã xuất kho" && trangThaiDuyet !== "Đang giao hàng") { return; }
+    if (trangThaiDuyet !== "Đã giao hàng" && trangThaiDuyet !== "Đã xuất kho" && trangThaiDuyet !== "Đang giao hàng") {
+      return;
+    }
     const doiTuong = item.doiTuong;
     const vung = item.vungTieuThu || "Chưa xác định";
     const thang = item.thang;
@@ -597,7 +604,7 @@ function generateKhachHangVungReport(routeDataMap) {
   });
 
   const finalRecords = [];
-  Object.values(groupMap).forEach(group => {
+  Object.values(groupMap).forEach((group) => {
     const record = {
       doiTuong: group.doiTuong,
       vungTieuThu: group.vungTieuThu,
@@ -617,6 +624,283 @@ function generateKhachHangVungReport(routeDataMap) {
 function isEligibleForVTracking(item) {
   const statusDuyet = item.duyet ? item.duyet.toString().trim() : "";
   return statusDuyet === "Đã giao hàng" || statusDuyet === "Đang giao hàng" || statusDuyet === "Đã xuất kho";
+}
+
+// --- CÁC HÀM HỖ TRỢ TÍNH PHÂN BỔ XE (PHANBOXE) ---
+function laDonDaGiaoHopLe(don) {
+  const statusDuyet = don?.duyet ? don.duyet.toString().trim() : "";
+  return statusDuyet === "Đã giao hàng" || statusDuyet === "Đã xuất kho" || statusDuyet === "Đang giao hàng";
+}
+
+function chuanHoaBienSoXe(xe) {
+  return String(xe || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function layNgayChuyenDon(don) {
+  const raw = don?.ngayThangNam || don?.batDauGiaoHang || don?.ketThucGiaoHang || don?.ngayxuatKho || "";
+  return String(raw).split(" ")[0].trim();
+}
+
+function parseDateObjVN(dateStr) {
+  if (!dateStr) return null;
+  if (dateStr.includes("/")) {
+    const [d, m, y] = dateStr.split("/").map((v) => parseInt(v, 10));
+    if (y && m && d) return new Date(y, m - 1, d);
+  } else if (dateStr.includes("-")) {
+    const parts = dateStr.split("-");
+    if (parts[0].length === 4) {
+      const [y, m, d] = parts.map((v) => parseInt(v, 10));
+      if (y && m && d) return new Date(y, m - 1, d);
+    } else {
+      const [d, m, y] = parts.map((v) => parseInt(v, 10));
+      if (y && m && d) return new Date(y, m - 1, d);
+    }
+  }
+  const dt = new Date(dateStr);
+  return isNaN(dt.getTime()) ? null : dt;
+}
+
+function sapXepDonTheoKmKetThuc(dons) {
+  return [...(dons || [])].sort((a, b) => {
+    const kmA = parseFloat(a.kmKetThucGiaoHang) || 0;
+    const kmB = parseFloat(b.kmKetThucGiaoHang) || 0;
+    if (kmA !== kmB) return kmA - kmB;
+    const tA = a.ketThucGiaoHang ? a.ketThucGiaoHang.split(" ").pop() : "99:99:99";
+    const tB = b.ketThucGiaoHang ? b.ketThucGiaoHang.split(" ").pop() : "99:99:99";
+    return tA.localeCompare(tB);
+  });
+}
+
+function tinhKmDiChuyen(sortedDons) {
+  if (!sortedDons || sortedDons.length === 0) return 0;
+  const first = sortedDons[0];
+  if ((parseFloat(first.kmChuyenDiVtracking) || 0) > 0) {
+    return parseFloat(first.kmChuyenDiVtracking) || 0;
+  }
+  const start = parseFloat(first.kmBatDauGiaoHang) || 0;
+  const end = parseFloat(sortedDons[sortedDons.length - 1].kmKetThucGiaoHang) || 0;
+  return end > start ? Number((end - start).toFixed(2)) : 0;
+}
+
+function tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList = []) {
+  const firstDon = trip._sortedDons?.[0];
+  if (firstDon && (parseFloat(firstDon.kmChuyenVeVtracking) || 0) > 0) {
+    return parseFloat(firstDon.kmChuyenVeVtracking) || 0;
+  }
+  if (firstDon && (parseFloat(firstDon.kmChuyenVtracking) || 0) > 0) {
+    const total = parseFloat(firstDon.kmChuyenVtracking) || 0;
+    return Math.max(0, Number((total - (trip._kmDi || 0)).toFixed(2)));
+  }
+  return 0;
+}
+
+function layNguongNoiO(ptList, bienSo, dateObj) {
+  const xeKey = chuanHoaBienSoXe(bienSo);
+  const found = (ptList || []).find((pt) => chuanHoaBienSoXe(pt.phuongTien || pt.bienSo || pt.id) === xeKey);
+  return found ? (Number(found.nguongNoiO ?? found.noiO ?? found.dinhMucNoiO) || 0) : 0;
+}
+
+function timCoCauLuong(cocauList, tenNhanSu, dateObj, chucVu = "Tài xế") {
+  if (!tenNhanSu || !Array.isArray(cocauList)) return null;
+  const tenNorm = String(tenNhanSu).trim().toLowerCase();
+  return (
+    cocauList.find((c) => {
+      const cName = String(c.hoTen || c.ten || c.taiXe || c.nhanVien || "").trim().toLowerCase();
+      return cName === tenNorm;
+    }) || null
+  );
+}
+
+function tinhLuongSanLuongDon(don, cocauDon) {
+  const tai = Number(don?.tTai) || 0;
+  const donGiaSL = cocauDon ? (Number(cocauDon.donGiaSanLuong ?? cocauDon.donGiaSL ?? cocauDon.luongSanLuong) || 0) : 0;
+  return tai * donGiaSL;
+}
+
+function tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan) {
+  const fromDon = (trip._sortedDons || []).reduce((sum, d) => sum + (Number(d.phiTinh) || 0), 0);
+  return fromDon;
+}
+
+// Tạo dữ liệu bảng PHANBOXE: mỗi tháng + mỗi xe có 1 dòng Lương km (gồm phí tỉnh) và 1 dòng Lương sản lượng
+function generatePhanBoXeRecords(tuyenDuongList, ptList, cocauList) {
+  const tripMap = {};
+
+  (tuyenDuongList || []).forEach((don) => {
+    if (!laDonDaGiaoHopLe(don)) return;
+    const xe = String(don.phuongTien || "").trim();
+    if (!xe || xe.toLowerCase().includes("xe máy")) return;
+
+    const xeKey = chuanHoaBienSoXe(xe);
+    const ngayStr = layNgayChuyenDon(don);
+    const dateObj = parseDateObjVN(ngayStr);
+    const soChuyenRaw =
+      don.chuyenVtracking !== undefined &&
+      don.chuyenVtracking !== null &&
+      String(don.chuyenVtracking).trim() !== ""
+        ? don.chuyenVtracking
+        : don.chuyen || 1;
+    const soChuyen = Number(soChuyenRaw) || 1;
+    const key = `${xeKey}___${ngayStr}___${soChuyen}`;
+
+    if (!tripMap[key]) {
+      tripMap[key] = {
+        key,
+        xeKey,
+        bienSo: xe.toUpperCase(),
+        ngayStr,
+        dateObj,
+        soChuyen,
+        taiXeSet: new Set(),
+        giaoNhanSet: new Set(),
+        dons: []
+      };
+    }
+
+    tripMap[key].dons.push(don);
+    if (don.taiXe && String(don.taiXe).trim() !== "") {
+      tripMap[key].taiXeSet.add(String(don.taiXe).trim());
+    }
+    if (don.giaoNhan && String(don.giaoNhan).trim() !== "") {
+      tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
+    }
+  });
+
+  const dsChuyenDayDu = Object.values(tripMap).sort((a, b) => {
+    const ta = a.dateObj?.getTime() || 0;
+    const tb = b.dateObj?.getTime() || 0;
+    if (ta !== tb) return ta - tb;
+    if (a.xeKey !== b.xeKey) return a.xeKey.localeCompare(b.xeKey);
+    return a.soChuyen - b.soChuyen;
+  });
+
+  dsChuyenDayDu.forEach((trip) => {
+    trip._sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+    trip._kmDi = tinhKmDiChuyen(trip._sortedDons);
+  });
+
+  dsChuyenDayDu.forEach((trip, idx) => {
+    trip._kmVe = tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList);
+    trip._kmChuyen = trip._kmDi + trip._kmVe;
+  });
+
+  const vehicleMonthBuckets = {};
+
+  const ensureBucket = (nam, thang, xeKey, phuongTienHienThi) => {
+    const mm = String(thang).padStart(2, "0");
+    const ymKey = `${nam}-${mm}`;
+    const bucketKey = `${ymKey}_${xeKey}`;
+    if (!vehicleMonthBuckets[bucketKey]) {
+      vehicleMonthBuckets[bucketKey] = {
+        nam,
+        thang,
+        ymKey,
+        xeKey,
+        phuongTien: phuongTienHienThi,
+        luongKm: { chiPhiGoc: 0, tienSon: 0, tienTBVS: 0 },
+        luongSanLuong: { chiPhiGoc: 0, tienSon: 0, tienTBVS: 0 }
+      };
+    }
+    return vehicleMonthBuckets[bucketKey];
+  };
+
+  dsChuyenDayDu.forEach((trip) => {
+    const nam = trip.dateObj ? trip.dateObj.getFullYear() : Number(trip.dons[0]?.nam);
+    const thang = trip.dateObj ? trip.dateObj.getMonth() + 1 : Number(trip.dons[0]?.thang);
+    if (!nam || !thang || thang < 1 || thang > 12) return;
+
+    const bucket = ensureBucket(nam, thang, trip.xeKey, trip.bienSo);
+    const sortedDons = trip._sortedDons || [];
+
+    let taiSon = 0;
+    let taiTbvs = 0;
+    let luongSanLuongAll = 0;
+    let luongSanLuongSon = 0;
+    let luongSanLuongTbvs = 0;
+
+    const dsTaiXe = Array.from(trip.taiXeSet);
+    const dsGiaoNhan = Array.from(trip.giaoNhanSet);
+
+    sortedDons.forEach((don) => {
+      const tai = Number(don.tTai) || 0;
+      const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+      if (kho === "41") taiSon += tai;
+      else if (kho === "61" || kho === "69") taiTbvs += tai;
+
+      const tenTxDon =
+        don.taiXe && String(don.taiXe).trim() !== "" ? String(don.taiXe).trim() : dsTaiXe[0] || "";
+      const cocauDon = tenTxDon
+        ? timCoCauLuong(cocauList, tenTxDon, trip.dateObj, "Tài xế")
+        : null;
+      const luongDon = tinhLuongSanLuongDon(don, cocauDon);
+
+      luongSanLuongAll += luongDon;
+      if (kho === "41") luongSanLuongSon += luongDon;
+      else if (kho === "61" || kho === "69") luongSanLuongTbvs += luongDon;
+    });
+
+    const tongTaiChuyen = taiSon + taiTbvs;
+    const noiO = layNguongNoiO(ptList, trip.bienSo, trip.dateObj);
+    const isNoiO = trip._kmChuyen <= noiO;
+    const cocauTx = timCoCauLuong(cocauList, dsTaiXe[0] || "", trip.dateObj, "Tài xế");
+
+    const donGiaKm = cocauTx
+      ? isNoiO
+        ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
+        : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
+      : 0;
+
+    const luongKmChuyen = Math.round(trip._kmChuyen * donGiaKm);
+    const phiTinhChuyen = tinhPhiTinhChuyen(trip, trip._kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
+    const tongLuongKmVaPhiTinh = luongKmChuyen + phiTinhChuyen;
+
+    const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
+    const phanTbvsLuongKm = Math.round(tongLuongKmVaPhiTinh * tyLeTbvsFrac);
+    const phanSonLuongKm = Math.max(0, tongLuongKmVaPhiTinh - phanTbvsLuongKm);
+
+    bucket.luongKm.chiPhiGoc += tongLuongKmVaPhiTinh;
+    bucket.luongKm.tienSon += phanSonLuongKm;
+    bucket.luongKm.tienTBVS += phanTbvsLuongKm;
+
+    bucket.luongSanLuong.chiPhiGoc += Math.round(luongSanLuongAll);
+    bucket.luongSanLuong.tienSon += Math.round(luongSanLuongSon);
+    bucket.luongSanLuong.tienTBVS += Math.round(luongSanLuongTbvs);
+  });
+
+  const records = [];
+  Object.values(vehicleMonthBuckets)
+    .sort((a, b) => a.ymKey.localeCompare(b.ymKey) || a.phuongTien.localeCompare(b.phuongTien))
+    .forEach((b) => {
+      const safePhuongTienId = b.phuongTien.replace(/[\/.\\#\$\[\]\s]/g, "_");
+
+      const idLuongKm = `${b.ymKey}_${safePhuongTienId}_luongKm`;
+      records.push({
+        IDPhanBo: idLuongKm,
+        phuongTien: b.phuongTien,
+        thang: b.thang,
+        nam: b.nam,
+        hangMuc: "Lương km",
+        chiPhiGoc: b.luongKm.chiPhiGoc,
+        tienSon: b.luongKm.tienSon,
+        tienTBVS: b.luongKm.tienTBVS,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      const idLuongSL = `${b.ymKey}_${safePhuongTienId}_luongSanLuong`;
+      records.push({
+        IDPhanBo: idLuongSL,
+        phuongTien: b.phuongTien,
+        thang: b.thang,
+        nam: b.nam,
+        hangMuc: "Lương sản lượng",
+        chiPhiGoc: b.luongSanLuong.chiPhiGoc,
+        tienSon: b.luongSanLuong.tienSon,
+        tienTBVS: b.luongSanLuong.tienTBVS,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+  return records;
 }
 
 // 4. TIẾN TRÌNH ĐỒNG BỘ CHÍNH & TRA CỨU CHÉO V-TRACKING
@@ -692,7 +976,7 @@ async function mainSync() {
     }));
 
     const eligibleRoutes = tuyenDuongMemoryList.filter(isEligibleForVTracking);
-    console.log(`📋 [Bộ nhớ tạm] Tổng ${tuyenDuongMemoryList.length} dòng Tuyến Đường; có ${eligibleRoutes.length} dòng đủ điều kiện tra cứu chéo V-Tracking (Đã giao hàng / Đang giao hàng / Đã xuất kho).`);
+    console.log(`📋 [Bộ nhớ tạm] Tổng ${tuyenDuongMemoryList.length} dòng Tuyến Đường; có ${eligibleRoutes.length} dòng đủ điều kiện tra cứu chéo V-Tracking.`);
 
     eligibleRoutes.sort((a, b) => {
       const parseDateStr = (dateStr) => {
@@ -717,16 +1001,14 @@ async function mainSync() {
 
     const vtrackingCache = {};
 
-    // Gom các dòng Tuyến Đường đủ điều kiện theo Xe + Ngày
     const routesByVehicleDate = {};
-    eligibleRoutes.forEach(rt => {
+    eligibleRoutes.forEach((rt) => {
       if (!rt.phuongTien || !rt.ngayThangNam) return;
       const key = `${rt.phuongTien}_${rt.ngayThangNam}`;
       if (!routesByVehicleDate[key]) routesByVehicleDate[key] = [];
       routesByVehicleDate[key].push(rt);
     });
 
-    // Tải trước file V-Tracking theo tháng cho các dòng đủ điều kiện
     for (const item of eligibleRoutes) {
       const thang = item.thang;
       if (!thang) continue;
@@ -748,8 +1030,7 @@ async function mainSync() {
       }
     }
 
-    // Xử lý từng nhóm Xe + Ngày: nếu ngày không có V-Tracking thì lấy theo cột `chuyen` của TUYENDUONG
-    Object.values(routesByVehicleDate).forEach(dayRoutes => {
+    Object.values(routesByVehicleDate).forEach((dayRoutes) => {
       const sample = dayRoutes[0];
       const thang = sample.thang;
       const bienSo = sample.phuongTien;
@@ -757,23 +1038,21 @@ async function mainSync() {
       const vtrackingRows = vtrackingCache[thang] || [];
 
       const matchedVtForDay = vtrackingRows.filter(
-        vt => vt.bienSo === bienSo && vt.ngayChuan === ngayTuongUng
+        (vt) => vt.bienSo === bienSo && vt.ngayChuan === ngayTuongUng
       );
 
-      // Ngày không có dữ liệu V-Tracking -> lấy chuyến theo `chuyen` trong TUYENDUONG
       if (matchedVtForDay.length === 0) {
-        dayRoutes.forEach(rt => {
+        dayRoutes.forEach((rt) => {
           rt.chuyenVtracking = (rt.chuyen && rt.chuyen > 0) ? rt.chuyen : null;
         });
         return;
       }
 
-      // BƯỚC 1: Dò chuyenVtracking từ V-Tracking cho các dòng có ketThucGiaoHang
       const sortedVt = [...matchedVtForDay].sort((a, b) =>
         a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly)
       );
 
-      dayRoutes.forEach(rt => {
+      dayRoutes.forEach((rt) => {
         const ketThucGiao = rt.ketThucGiaoHang;
         if (!ketThucGiao) return;
 
@@ -795,13 +1074,12 @@ async function mainSync() {
         }
       });
 
-      // BƯỚC 2: Đối với dòng ketThucGiaoHang rỗng -> dựa vào kmBatDauGiaoHang để ghép cùng chuyến trong ngày của xe đó
       const assignedRoutes = dayRoutes.filter(
-        rt => rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined
+        (rt) => rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined
       );
       if (assignedRoutes.length === 0) return;
 
-      dayRoutes.forEach(rt => {
+      dayRoutes.forEach((rt) => {
         if (rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined) return;
         if (rt.ketThucGiaoHang && rt.ketThucGiaoHang.trim() !== "") return;
 
@@ -811,7 +1089,7 @@ async function mainSync() {
         let bestMatch = null;
         let minDiff = Infinity;
 
-        assignedRoutes.forEach(cand => {
+        assignedRoutes.forEach((cand) => {
           const candStart = parseFloat(cand.kmBatDauGiaoHang) || 0;
           const candEnd = parseFloat(cand.kmKetThucGiaoHang) || 0;
 
@@ -836,7 +1114,7 @@ async function mainSync() {
 
     // 1. TẠO CỘT ẢO `khachHang` VÀ `kmKhachVtracking` TRÊN V-TRACKING
     console.log(`🔗 Đang tiến hành tạo cột ảo 'khachHang' và 'kmKhachVtracking' trên bộ nhớ tạm V-Tracking...`);
-    Object.keys(vtrackingCache).forEach(thang => {
+    Object.keys(vtrackingCache).forEach((thang) => {
       const vtrackingRows = vtrackingCache[thang];
 
       const tripMap = {};
@@ -849,12 +1127,12 @@ async function mainSync() {
         tripMap[tripKey].push({ vtRow, vtIdx });
       });
 
-      Object.keys(tripMap).forEach(tripKey => {
+      Object.keys(tripMap).forEach((tripKey) => {
         const tripItems = tripMap[tripKey];
         const [bienSo, ngayChuan, chuyen] = tripKey.split("_");
         const chuyenNum = parseInt(chuyen, 10);
 
-        const matchedRoutes = eligibleRoutes.filter(rt =>
+        const matchedRoutes = eligibleRoutes.filter((rt) =>
           rt.phuongTien === bienSo &&
           rt.ngayThangNam === ngayChuan &&
           rt.chuyenVtracking === chuyenNum
@@ -862,7 +1140,7 @@ async function mainSync() {
 
         if (matchedRoutes.length === 0) return;
 
-        tripItems.forEach(itemObj => {
+        tripItems.forEach((itemObj) => {
           const vt = itemObj.vtRow;
           if (!vt.toaDoKetThuc || !vt.toaDoKetThuc.includes(",")) return;
 
@@ -906,7 +1184,7 @@ async function mainSync() {
       });
 
       const customerGroupMap = {};
-      vtrackingRows.forEach(vt => {
+      vtrackingRows.forEach((vt) => {
         if (!vt.khachHang) return;
         const groupKey = `${vt.khachHang}_${vt.ngayChuan}_${vt.bienSo}_${vt.chuyenVtracking}`;
         if (!customerGroupMap[groupKey]) {
@@ -915,21 +1193,21 @@ async function mainSync() {
         customerGroupMap[groupKey].push(vt);
       });
 
-      Object.keys(customerGroupMap).forEach(groupKey => {
+      Object.keys(customerGroupMap).forEach((groupKey) => {
         const groupItems = customerGroupMap[groupKey];
         let totalKmCustomer = 0;
-        groupItems.forEach(vt => {
+        groupItems.forEach((vt) => {
           totalKmCustomer += (vt.quangDuong || 0);
         });
 
         const roundedKm = Number(totalKmCustomer.toFixed(2));
-        groupItems.forEach(vt => {
+        groupItems.forEach((vt) => {
           vt.kmKhachVtracking = roundedKm;
         });
       });
 
       const tripCustomerKmMap = {};
-      vtrackingRows.forEach(vt => {
+      vtrackingRows.forEach((vt) => {
         if (!vt.bienSo || !vt.ngayChuan || vt.chuyenVtracking === undefined || !vt.khachHang) return;
         const tripKey = `${vt.bienSo}_${vt.ngayChuan}_${vt.chuyenVtracking}`;
         if (!tripCustomerKmMap[tripKey]) {
@@ -938,13 +1216,13 @@ async function mainSync() {
         tripCustomerKmMap[tripKey][vt.khachHang] = vt.kmKhachVtracking || 0;
       });
 
-      Object.keys(tripMap).forEach(tripKey => {
+      Object.keys(tripMap).forEach((tripKey) => {
         const tripItems = tripMap[tripKey];
         const custKmObj = tripCustomerKmMap[tripKey] || {};
         const sumKmKhachInTrip = Object.values(custKmObj).reduce((acc, val) => acc + (parseFloat(val) || 0), 0);
         const kmDiRounded = Number(sumKmKhachInTrip.toFixed(2));
 
-        tripItems.forEach(itemObj => {
+        tripItems.forEach((itemObj) => {
           const vt = itemObj.vtRow;
           const totalTripKm = parseFloat(vt.kmChuyenVtracking) || 0;
           const kmVeRounded = Number((totalTripKm - kmDiRounded).toFixed(2));
@@ -967,7 +1245,7 @@ async function mainSync() {
       const vtrackingRows = vtrackingCache[thang];
       if (!vtrackingRows) continue;
 
-      const matchedVt = vtrackingRows.find(vt =>
+      const matchedVt = vtrackingRows.find((vt) =>
         vt.bienSo === bienSo &&
         vt.ngayChuan === ngayTuongUng &&
         vt.chuyenVtracking === chuyenNum
@@ -980,7 +1258,7 @@ async function mainSync() {
       }
     }
 
-    // 🌟 3. TRA CỨU CHÉO NGƯỢC LẠI TỪ V-TRACKING VÀO TUYẾN ĐƯỜNG (KÈM ƯU TIÊN SẮP XẾP THÔNG MINH)
+    // 🌟 3. TRA CỨU CHÉO NGƯỢC LẠI TỪ V-TRACKING VÀO TUYẾN ĐƯỜNG
     console.log(`⏱️ Đang tra cứu chéo thoiGianDau, thoiGianDi, kmKhachVtracking từ V-Tracking sang Tuyến Đường theo thứ tự ưu tiên...`);
 
     const tuyenDuongTripCustomerCoordMap = {};
@@ -994,7 +1272,7 @@ async function mainSync() {
       tuyenDuongTripCustomerCoordMap[key].push(rt);
     });
 
-    Object.keys(tuyenDuongTripCustomerCoordMap).forEach(key => {
+    Object.keys(tuyenDuongTripCustomerCoordMap).forEach((key) => {
       const items = tuyenDuongTripCustomerCoordMap[key];
       const parts = key.split("_");
       const bienSo = parts[0];
@@ -1027,7 +1305,7 @@ async function mainSync() {
       let matchedVt = null;
 
       if (vtrackingRows) {
-        matchedVt = vtrackingRows.find(vt =>
+        matchedVt = vtrackingRows.find((vt) =>
           vt.bienSo === bienSo &&
           vt.ngayChuan === ngayChuan &&
           vt.chuyenVtracking === chuyenNum &&
@@ -1075,7 +1353,7 @@ async function mainSync() {
 
     for (const record of reportRows) {
       const rawId = `${record.doiTuong}_${record.vungTieuThu}_${record.htGiaoNhan}_${record.nganh}_${record.nam}`;
-      const docId = rawId.replace(/[\/\.\\\s\#\$\[\]]/g, "_");
+      const docId = rawId.replace(/[\/.\\s\#\$\[\]]/g, "_");
       const docRef = db.collection('KHACHHANGVUNG').doc(docId);
 
       reportBatch.set(docRef, record, { merge: true });
@@ -1091,12 +1369,33 @@ async function mainSync() {
     }
     console.log(`🎉 HOÀN TẤT: Đã gộp và đẩy thành công ${reportRows.length} dòng báo cáo lên 'KHACHHANGVUNG'!`);
 
+    // 4. TẠO VÀ ĐẨY DỮ LIỆU PHANBOXE LÊN FIRESTORE
+    console.log(`🚛 Đang tổng hợp và đẩy dữ liệu phân bổ xe lên 'PHANBOXE'...`);
+    const phanBoRecords = generatePhanBoXeRecords(tuyenDuongMemoryList, [], []);
+    let pbBatch = db.batch();
+    let pbCount = 0;
+
+    for (const pbRec of phanBoRecords) {
+      const docRef = db.collection('PHANBOXE').doc(pbRec.IDPhanBo);
+      pbBatch.set(docRef, pbRec, { merge: true });
+      pbCount++;
+
+      if (pbCount % 400 === 0) {
+        await pbBatch.commit();
+        pbBatch = db.batch();
+      }
+    }
+    if (pbCount % 400 !== 0) {
+      await pbBatch.commit();
+    }
+    console.log(`🎉 HOÀN TẤT: Đã cập nhật thành công ${phanBoRecords.length} dòng phân bổ lên 'PHANBOXE'!`);
+
   } catch (err) {
     console.error(`❌ Lỗi đồng bộ Tuyến Đường & Tra cứu chéo V-Tracking:`, err.message);
   }
 }
 
-mainSync().catch(err => {
+mainSync().catch((err) => {
   console.error('❌ Lỗi hệ thống nghiêm trọng:', err);
   process.exit(1);
 });
