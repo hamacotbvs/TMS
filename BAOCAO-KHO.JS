@@ -10,19 +10,19 @@ const DANH_MUC_KHO = [
     {
         key: "thueMatBang",
         ten: "1. Thuê mặt bằng",
-        loai: "VAN_HANH",
+        loai: "DINH_PHI",
         hangMucList: ["Thuê mặt bằng"]
     },
     {
         key: "phanBoSuaKho",
         ten: "2. Phân bổ phí sửa kho",
-        loai: "VAN_HANH",
+        loai: "DINH_PHI",
         hangMucList: ["Phân bổ phí sửa kho"]
     },
     {
         key: "phanBoPccc",
         ten: "3. Phân bổ phí PCCC",
-        loai: "VAN_HANH",
+        loai: "DINH_PHI",
         hangMucList: [
             "Phân bổ phí PCCC",
             "Phân bổ phí PCCC (bảo trì)",
@@ -32,19 +32,19 @@ const DANH_MUC_KHO = [
     {
         key: "baoTriKho",
         ten: "4. Bảo trì kho",
-        loai: "VAN_HANH",
+        loai: "BIEN_PHI",
         hangMucList: ["Bảo trì kho"]
     },
     {
         key: "tienIchKho",
         ten: "5. Tiện ích kho",
-        loai: "VAN_HANH",
+        loai: "BIEN_PHI",
         hangMucList: ["Tiện ích kho"]
     },
     {
         key: "luongQlKho",
-        ten: "6. Lương vị trí, phụ cấp, BHXH quản lý kho",
-        loai: "NHAN_SU",
+        ten: "6. Lương vị trí, phụ cấp, BHXH vận hành",
+        loai: "DINH_PHI",
         hangMucList: [
             "Lương vị trí, phụ cấp QL, TK, BV",
             "Trích BH, CĐ: QL, TK, BV",
@@ -54,7 +54,7 @@ const DANH_MUC_KHO = [
     {
         key: "luongXepDo",
         ten: "7. Lương vị trí, phụ cấp, BHXH xếp dỡ",
-        loai: "NHAN_SU",
+        loai: "DINH_PHI",
         hangMucList: [
             "Lương vị trí, phụ cấp GN, BX",
             "Trích BH, CĐ: GN, BX"
@@ -62,8 +62,8 @@ const DANH_MUC_KHO = [
     },
     {
         key: "luongSanLuong",
-        ten: "8. Lương sản lượng",
-        loai: "NHAN_SU",
+        ten: "8. Lương sản lượng thủ kho, xếp dỡ",
+        loai: "BIEN_PHI",
         hangMucList: [
             "Lương sản lượng thủ kho",
             "Lương sản lượng bốc xếp"
@@ -80,7 +80,7 @@ DANH_MUC_KHO.forEach((dm) => {
 
 function laySoTienTheoNganh(docData, nganhChon) {
     const mode = String(nganhChon || "ALL").toUpperCase();
-    if (mode === "SON") return Number(docData.tienSon ?? 0);
+    if (mode === "SON" || mode === "SƠN") return Number(docData.tienSon ?? 0);
     if (mode === "TBVS") return Number(docData.tienTBVS ?? 0);
     return Number(docData.chiPhiGoc ?? 0);
 }
@@ -165,29 +165,29 @@ function renderGiaoDienBaoCaoKho(records) {
     });
 
     const tongTheoThang = Array(12).fill(0);
-    const nhanSuTheoThang = Array(12).fill(0);
-    const vanHanhTheoThang = Array(12).fill(0);
+    const bienPhiTheoThang = Array(12).fill(0);
+    const dinhPhiTheoThang = Array(12).fill(0);
 
     danhMuc.forEach((c) => {
         for (let i = 0; i < 12; i++) {
             tongTheoThang[i] += c.thang[i];
-            if (c.loai === "NHAN_SU") nhanSuTheoThang[i] += c.thang[i];
-            else vanHanhTheoThang[i] += c.thang[i];
+            if (c.loai === "BIEN_PHI") bienPhiTheoThang[i] += c.thang[i];
+            else dinhPhiTheoThang[i] += c.thang[i];
         }
     });
 
-    let tongCP = 0, tongNS = 0, tongVH = 0;
+    let tongCP = 0, tongBP = 0, tongDP = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
 
     if (thangChon === "ALL") {
         tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
-        tongNS = nhanSuTheoThang.reduce((a, b) => a + b, 0);
-        tongVH = vanHanhTheoThang.reduce((a, b) => a + b, 0);
+        tongBP = bienPhiTheoThang.reduce((a, b) => a + b, 0);
+        tongDP = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
     } else {
         const idx = Number(thangChon) - 1;
         tongCP = tongTheoThang[idx];
-        tongNS = nhanSuTheoThang[idx];
-        tongVH = vanHanhTheoThang[idx];
+        tongBP = bienPhiTheoThang[idx];
+        tongDP = dinhPhiTheoThang[idx];
 
         if (idx > 0 && tongTheoThang[idx - 1] > 0) {
             const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
@@ -197,23 +197,29 @@ function renderGiaoDienBaoCaoKho(records) {
         }
     }
 
+    const pctBP = tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : "0.0";
+    const pctDP = tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : "0.0";
+
     const kpiTong = document.getElementById("bcKhoKpiTong");
     const kpiTongSub = document.getElementById("bcKhoKpiTongSub");
-    const kpiNhanSu = document.getElementById("bcKhoKpiNhanSu");
-    const kpiNhanSuSub = document.getElementById("bcKhoKpiNhanSuSub");
-    const kpiVanHanh = document.getElementById("bcKhoKpiVanHanh");
-    const kpiVanHanhSub = document.getElementById("bcKhoKpiVanHanhSub");
+    const kpiBienPhi = document.getElementById("bcKhoKpiBienPhi") || document.getElementById("bcKhoKpiNhanSu");
+    const kpiBienPhiSub = document.getElementById("bcKhoKpiBienPhiSub") || document.getElementById("bcKhoKpiNhanSuSub");
+    const kpiDinhPhi = document.getElementById("bcKhoKpiDinhPhi") || document.getElementById("bcKhoKpiVanHanh");
+    const kpiDinhPhiSub = document.getElementById("bcKhoKpiDinhPhiSub") || document.getElementById("bcKhoKpiVanHanhSub");
+    const kpiTyLe = document.getElementById("bcKhoKpiTyLe") || document.getElementById("bcKhoKpiDonGia");
+    const kpiTyLeSub = document.getElementById("bcKhoKpiTyLeSub") || document.getElementById("bcKhoKpiSanLuong");
 
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
     if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
-    if (kpiNhanSu) kpiNhanSu.textContent = dinhDangTienVND(tongNS);
-    if (kpiNhanSuSub) {
-        kpiNhanSuSub.textContent = `Chiếm ${tongCP > 0 ? ((tongNS / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
-    }
-    if (kpiVanHanh) kpiVanHanh.textContent = dinhDangTienVND(tongVH);
-    if (kpiVanHanhSub) {
-        kpiVanHanhSub.textContent = `Chiếm ${tongCP > 0 ? ((tongVH / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
-    }
+
+    if (kpiBienPhi) kpiBienPhi.textContent = dinhDangTienVND(tongBP);
+    if (kpiBienPhiSub) kpiBienPhiSub.textContent = `Chiếm ${pctBP}% tổng chi phí`;
+
+    if (kpiDinhPhi) kpiDinhPhi.textContent = dinhDangTienVND(tongDP);
+    if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng chi phí`;
+
+    if (kpiTyLe) kpiTyLe.textContent = `${pctDP}% / ${pctBP}%`;
+    if (kpiTyLeSub) kpiTyLeSub.textContent = `Định phí ${dinhDangTienVND(tongDP)} • Biến phí ${dinhDangTienVND(tongBP)}`;
 
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
