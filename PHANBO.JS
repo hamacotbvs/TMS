@@ -34,7 +34,6 @@ function parseDateObj(ngayStr) {
     if (!ngayStr || typeof ngayStr !== "string") return null;
     const clean = ngayStr.trim().split(" ")[0];
     if (!clean) return null;
-
     if (clean.includes("/")) {
         const parts = clean.split("/");
         if (parts.length === 3) {
@@ -49,23 +48,8 @@ function parseDateObj(ngayStr) {
             return new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
         }
     }
-
     const d = new Date(clean);
     return Number.isNaN(d.getTime()) ? null : d;
-}
-
-function layNgayApDungCoCau(data, docId = "") {
-    const rawDate = data?.ngayApdung ?? data?.ngayApDung ?? data?.tuNgay;
-    const parsed = parseDateObj(rawDate);
-    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
-
-    const matchIso = String(docId || "").match(/(\d{4}-\d{2}-\d{2})$/);
-    if (matchIso) {
-        const fromId = parseDateObj(matchIso[1]);
-        if (fromId && !Number.isNaN(fromId.getTime())) return fromId;
-    }
-
-    return new Date(2000, 0, 1);
 }
 
 function dinhDangNgayDdMmYyyy(ngayStr) {
@@ -130,12 +114,10 @@ function tinhKmGiaoDon(sortedDons, index) {
     const don = sortedDons[index];
     const kmKT = laySoHopLe(don?.kmKetThucGiaoHang);
     if (Number.isNaN(kmKT)) return 0;
-
     if (index === 0) {
         const kmBD = laySoHopLe(don?.kmBatDauGiaoHang);
         return Number.isNaN(kmBD) ? 0 : kmKT - kmBD;
     }
-
     const kmKTTruoc = laySoHopLe(sortedDons[index - 1]?.kmKetThucGiaoHang);
     return Number.isNaN(kmKTTruoc) ? 0 : kmKT - kmKTTruoc;
 }
@@ -156,7 +138,6 @@ function layKmDauKySau(ptList, bienSo, lastDateObj) {
     const list = (ptList || [])
         .filter((p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean)
         .sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
-
     const nextCfg = list.find(
         (cfg) => cfg._dateApDung && cfg._dateApDung.getTime() > lastDateObj.getTime()
     );
@@ -166,20 +147,16 @@ function layKmDauKySau(ptList, bienSo, lastDateObj) {
 function tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList) {
     const sortedDons = trip._sortedDons || [];
     if (sortedDons.length === 0) return 0;
-
     const kmKTCuoi = laySoHopLe(sortedDons[sortedDons.length - 1]?.kmKetThucGiaoHang);
     if (Number.isNaN(kmKTCuoi)) return 0;
-
     for (let nextIdx = idx + 1; nextIdx < dsChuyenDayDu.length; nextIdx++) {
         const nextTrip = dsChuyenDayDu[nextIdx];
         if (nextTrip.bienSo !== trip.bienSo) continue;
         const nextDons = nextTrip._sortedDons || [];
         if (nextDons.length === 0) continue;
-
         const kmBDChuyenSau = laySoHopLe(nextDons[0]?.kmBatDauGiaoHang);
         return Number.isNaN(kmBDChuyenSau) ? 0 : kmBDChuyenSau - kmKTCuoi;
     }
-
     const kmDauKySau = layKmDauKySau(ptList, trip.bienSo, trip.dateObj);
     return Number.isNaN(kmDauKySau) ? 0 : kmDauKySau - kmKTCuoi;
 }
@@ -202,10 +179,8 @@ function layCauHinhPhuongTien(ptList, bienSo, dateObj) {
         (p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean
     );
     if (list.length === 0) return null;
-
     list.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
     let chosen = list[0];
-
     if (dateObj && !Number.isNaN(dateObj.getTime())) {
         for (const cfg of list) {
             if (cfg._dateApDung && cfg._dateApDung <= dateObj) {
@@ -213,7 +188,6 @@ function layCauHinhPhuongTien(ptList, bienSo, dateObj) {
             }
         }
     }
-
     return chosen;
 }
 
@@ -234,9 +208,7 @@ function layDinhMucNhienLieu(ptList, bienSo, dateObj) {
 function timCoCauLuong(cocauList, tenNhanVien, dateObj, chucVuYeuCau = "Tài xế") {
     const targetKey = chuanHoaKeyTen(tenNhanVien);
     if (!targetKey || !Array.isArray(cocauList) || cocauList.length === 0) return null;
-
     const roleKey = chuanHoaKeyTen(chucVuYeuCau);
-
     const candidates = cocauList.filter((c) => {
         if (roleKey && c.chucVu) {
             const cRole = chuanHoaKeyTen(c.chucVu);
@@ -247,10 +219,8 @@ function timCoCauLuong(cocauList, tenNhanVien, dateObj, chucVuYeuCau = "Tài x�
         );
         return cKey && (cKey === targetKey || cKey.startsWith(targetKey) || targetKey.startsWith(cKey));
     });
-
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
-
     let chosen = candidates[0];
     if (dateObj && !Number.isNaN(dateObj.getTime())) {
         for (const item of candidates) {
@@ -264,22 +234,18 @@ function timCoCauLuong(cocauList, tenNhanVien, dateObj, chucVuYeuCau = "Tài x�
 
 function tinhLuongSanLuongDon(don, cocauTx) {
     if (!don || !cocauTx) return 0;
-
     const botKg = Number(don.botTretKg) || 0;
     const sonTbvsKg = Number(don.sonTbvsKg) || 0;
     const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
-
     const donGiaBot = Number(cocauTx.donGiaBot) || 0;
     const donGiaSon = Number(cocauTx.donGiaSon) || 0;
     const donGiaTBVS = Number(cocauTx.donGiaTBVS ?? cocauTx.donGiaTbvs) || 0;
-
     let luong = botKg * donGiaBot;
     if (kho === "41") {
         luong += sonTbvsKg * donGiaSon;
     } else if (kho === "61" || kho === "69") {
         luong += sonTbvsKg * donGiaTBVS;
     }
-
     return luong;
 }
 
@@ -293,9 +259,7 @@ function layDonGiaDauGanNhatTruocDo(nhienLieuList, bienSo, dateObj) {
             if (ta !== tb) return ta - tb;
             return String(a.ngayTaoHeThong || a.id || "").localeCompare(String(b.ngayTaoHeThong || b.id || ""));
         });
-
     if (list.length === 0) return 0;
-
     let prior = null;
     if (dateObj && !Number.isNaN(dateObj.getTime())) {
         const endDayMs = new Date(
@@ -307,7 +271,6 @@ function layDonGiaDauGanNhatTruocDo(nhienLieuList, bienSo, dateObj) {
             59,
             999
         ).getTime();
-
         for (const nl of list) {
             const t = nl._dateDo?.getTime() || 0;
             if (t <= endDayMs) {
@@ -315,7 +278,6 @@ function layDonGiaDauGanNhatTruocDo(nhienLieuList, bienSo, dateObj) {
             }
         }
     }
-
     const picked = prior || list[list.length - 1];
     return Number(picked.donGia) || 0;
 }
@@ -324,16 +286,13 @@ function khopChuyenPhi(record, bienSo, ngayChuan, soChuyen) {
     if (String(record.bienSo || "").trim().toUpperCase() !== String(bienSo || "").trim().toUpperCase()) {
         return false;
     }
-
     const recNgay = dinhDangNgayDdMmYyyy(record.ngay || record.ngayThangNam || "");
     if (recNgay !== ngayChuan) return false;
-
     const rawChuyen =
         record.chuyenVtracking ?? record.chuyenId ?? record.chuyenKey ?? record.chuyen ?? record.tenChuyen ?? "";
     const matchNum = String(rawChuyen).match(/\d+/);
     const recNum = matchNum ? parseInt(matchNum[0], 10) : NaN;
     const tripNum = parseInt(soChuyen, 10);
-
     if (!Number.isNaN(recNum) && !Number.isNaN(tripNum)) {
         return recNum === tripNum;
     }
@@ -349,9 +308,7 @@ function tinhPhiTinhChuyen(trip, kmChuyen, nguongNoiO, dsTaiXe, dsGiaoNhan) {
         }
         return sum + (Number(d.sonTbvsKg) || 0) + (Number(d.botTretKg) || 0);
     }, 0);
-
     const kmDiVe = Number(kmChuyen) || 0;
-
     if (typeof window.tinhPhiTinhChuyen === "function") {
         const kq = window.tinhPhiTinhChuyen(
             {
@@ -368,7 +325,6 @@ function tinhPhiTinhChuyen(trip, kmChuyen, nguongNoiO, dsTaiXe, dsGiaoNhan) {
             return Math.round(kq.tongPhiTinh);
         }
     }
-
     if (kmDiVe <= nguongNoiO) return 0;
     const phiTx = dsTaiXe.length > 0 ? 30000 : 0;
     let phiGn = 0;
@@ -405,10 +361,8 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
     if (!batBuocTaiLai && _refCache && Date.now() - _refCacheTime < CACHE_TTL_MS) {
         return _refCache;
     }
-
     const db = window.db;
     if (!db) throw new Error("Chưa khởi tạo window.db");
-
     const [ptSnap, clSnap, nlSnap, epSnap, bcpSnap] = await Promise.all([
         getDocs(collection(db, "PHUONGTIEN")),
         getDocs(collection(db, "COCAU-LUONG")),
@@ -416,7 +370,6 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
         getDocs(collection(db, "EPASS")),
         getDocs(collection(db, "BENCAUPHA"))
     ]);
-
     const ptList = ptSnap.docs.map((d) => {
         const data = d.data() || {};
         return {
@@ -425,7 +378,6 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
             _dateApDung: parseDateObj(data.ngayApDung) || new Date(2000, 0, 1)
         };
     });
-
     const cocauList = clSnap.docs.map((d) => {
         const data = d.data() || {};
         const docPrefix = d.id.split("_")[0] || d.id;
@@ -433,10 +385,9 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
             id: d.id,
             ...data,
             _tenKey: data.tenNhanVien || data.taiXe || data.hoTen || data.tenTaiXe || docPrefix,
-            _dateApDung: layNgayApDungCoCau(data, d.id)
+            _dateApDung: parseDateObj(data.ngayApDung || data.tuNgay) || new Date(2000, 0, 1)
         };
     });
-
     const nhienLieuList = nlSnap.docs.map((d) => {
         const data = d.data() || {};
         const dateDo =
@@ -450,10 +401,8 @@ export async function taiDuLieuPhuTroPhanBo(batBuocTaiLai = false) {
             _dateDo: dateDo
         };
     });
-
     const epassList = epSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
     const benCauPhaList = bcpSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
-
     _refCache = { ptList, cocauList, nhienLieuList, epassList, benCauPhaList };
     _refCacheTime = Date.now();
     return _refCache;
@@ -480,7 +429,6 @@ function tinhDuLieuChiTietPhanBo(
     const tapBienSoPhuongTien = chiLayPhuongTienCoTrongDanhMuc
         ? layTapBienSoPhuongTienHopLe(refData.ptList)
         : null;
-
     let donsHopLe = (dsDonVanChuyen || []).filter((d) => {
         if (!laDonDaGiao(d)) return false;
         if (tapBienSoPhuongTien) {
@@ -489,24 +437,20 @@ function tinhDuLieuChiTietPhanBo(
         }
         return true;
     });
-
     if (bienSoLoc) {
         const xeFilter = bienSoLoc.toLowerCase();
         donsHopLe = donsHopLe.filter((d) => String(d.phuongTien || "").toLowerCase().includes(xeFilter));
     }
-
     if (keySearch) {
         donsHopLe = donsHopLe.filter((d) => {
             const hay = `${d.phuongTien || ""} ${d.taiXe || ""} ${d.giaoNhan || ""} ${d.doiTuong || ""} ${d.khoXuat || ""} ${d.maPhieu || ""} ${d.vungTieuThu || ""}`;
             return loaiBoDau(hay).includes(keySearch);
         });
     }
-
     const tripMap = {};
     donsHopLe.forEach((don) => {
         const xe = String(don.phuongTien || "").trim();
         if (!xe || xe.toLowerCase().includes("xe máy")) return;
-
         const ngayStr = layNgayChuyen(don);
         const soChuyenRaw =
             don.chuyenVtracking !== undefined && don.chuyenVtracking !== null && String(don.chuyenVtracking).trim() !== ""
@@ -514,7 +458,6 @@ function tinhDuLieuChiTietPhanBo(
                 : (don.chuyen || 1);
         const soChuyen = Number(soChuyenRaw) || 1;
         const key = `${xe}___${ngayStr}___${soChuyen}`;
-
         if (!tripMap[key]) {
             tripMap[key] = {
                 key,
@@ -527,7 +470,6 @@ function tinhDuLieuChiTietPhanBo(
                 dons: []
             };
         }
-
         tripMap[key].dons.push(don);
         if (don.taiXe && String(don.taiXe).trim() !== "") {
             tripMap[key].taiXeSet.add(String(don.taiXe).trim());
@@ -536,7 +478,6 @@ function tinhDuLieuChiTietPhanBo(
             tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
         }
     });
-
     const dsChuyenDayDu = Object.values(tripMap).sort((a, b) => {
         const ta = a.dateObj?.getTime() || 0;
         const tb = b.dateObj?.getTime() || 0;
@@ -544,31 +485,26 @@ function tinhDuLieuChiTietPhanBo(
         if (a.bienSo !== b.bienSo) return a.bienSo.localeCompare(b.bienSo);
         return a.soChuyen - b.soChuyen;
     });
-
     dsChuyenDayDu.forEach((trip) => {
         trip._sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
         trip._kmDi = tinhKmDiChuyen(trip._sortedDons);
     });
-
     dsChuyenDayDu.forEach((trip, idx) => {
         trip._kmVe = tinhKmVeChuyen(trip, idx, dsChuyenDayDu, refData.ptList);
         trip._kmChuyen = trip._kmDi + trip._kmVe;
     });
-
     const dsChuyen =
         cheDoXuat === "tbvs"
             ? dsChuyenDayDu.filter((trip) => (trip.dons || []).some((d) => laKhoTbvs(d.khoXuat)))
             : dsChuyenDayDu;
-
     const tongThang = {
         soChuyen: dsChuyen.length,
         tTaiSon: 0,
         tTaiTbvs: 0,
         tongPhi: 0,
-        son: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 },
+        son: { luongSanLuong: 0, tongPhi: 0 },
         tbvs: { phiDau: 0, luongKm: 0, phiTinh: 0, epassPhaBen: 0, luongSanLuong: 0, tongPhi: 0 }
     };
-
     const bangKeChiTiet = [];
     const numericStopFields = [
         "km",
@@ -584,10 +520,8 @@ function tinhDuLieuChiTietPhanBo(
         "trongTaiSon",
         "trongTaiTbvs"
     ];
-
     const rows = dsChuyen.map((trip) => {
         const sortedDons = trip._sortedDons || sapXepDonTheoKmKetThuc(trip.dons);
-
         let taiSon = 0;
         let taiTbvs = 0;
         const khoXuatSet = new Set();
@@ -596,25 +530,20 @@ function tinhDuLieuChiTietPhanBo(
             const nganh = layNganhTheoKhoXuat(d.khoXuat);
             if (nganh === "Sơn") taiSon += tai;
             else if (nganh === "TBVS") taiTbvs += tai;
-
             const khoStr = d.khoXuat !== undefined && d.khoXuat !== null ? String(d.khoXuat).trim() : "";
             if (khoStr && khoStr !== "--") khoXuatSet.add(khoStr);
         });
-
         const tongTaiChuyen = taiSon + taiTbvs;
-
         const noiO = layNguongNoiO(refData.ptList, trip.bienSo, trip.dateObj);
         const dinhMucChuyen = layDinhMucNhienLieu(refData.ptList, trip.bienSo, trip.dateObj);
         const dsTaiXe = Array.from(trip.taiXeSet);
         const dsGiaoNhan = Array.from(trip.giaoNhanSet);
         const taiXeLabel = dsTaiXe.length > 0 ? dsTaiXe.join(", ") : "Chưa gán TX";
         const cocauTx = timCoCauLuong(refData.cocauList, dsTaiXe[0] || "", trip.dateObj, "Tài xế");
-
         const groupedStops = [];
         const stopIndexMap = {};
         const totalTaiDon = sortedDons.reduce((s, d) => s + (Number(d.tTai) || 0), 0);
         const donCount = sortedDons.length || 1;
-
         sortedDons.forEach((don, index) => {
             const kmDon = tinhKmGiaoDon(sortedDons, index);
             const taiDon = Number(don.tTai) || 0;
@@ -626,12 +555,10 @@ function tinhDuLieuChiTietPhanBo(
                 ? timCoCauLuong(refData.cocauList, tenTxDon, trip.dateObj, "Tài xế")
                 : null;
             const luongSanLuongDon = tinhLuongSanLuongDon(don, cocauDon);
-
             const dt = don.doiTuong ? vietHoaChuCaiDau(don.doiTuong) : "";
             const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
             const ct = layChungTuDon(don);
             const groupKey = `${dt}___${kho}`;
-
             const stopValues = {
                 noiGiao: dt,
                 kho,
@@ -650,7 +577,6 @@ function tinhDuLieuChiTietPhanBo(
                 trongTaiTbvs: nganhDon === "TBVS" ? taiDon : 0,
                 chungTuList: ct ? [ct] : []
             };
-
             if (stopIndexMap[groupKey] === undefined) {
                 stopIndexMap[groupKey] = groupedStops.length;
                 groupedStops.push(stopValues);
@@ -664,18 +590,15 @@ function tinhDuLieuChiTietPhanBo(
                 }
             }
         });
-
         const kmVe = trip._kmVe;
         const kmChuyen = trip._kmChuyen;
         const isNoiO = kmChuyen <= noiO;
-
         const tieuHaoLit = Number((kmChuyen * dinhMucChuyen).toFixed(2));
         const tongTrongTaiStops = groupedStops.reduce(
             (sum, s) => sum + (Number(s.trongTaiSon) || 0) + (Number(s.trongTaiTbvs) || 0),
             0
         );
         const soStop = groupedStops.length;
-
         let congDonLit = 0;
         groupedStops.forEach((stop, idx) => {
             const taiStop = (Number(stop.trongTaiSon) || 0) + (Number(stop.trongTaiTbvs) || 0);
@@ -685,7 +608,6 @@ function tinhDuLieuChiTietPhanBo(
                     : soStop > 0
                       ? 1 / soStop
                       : 0;
-
             let litStop = 0;
             if (idx === soStop - 1 && soStop > 0 && tieuHaoLit !== 0) {
                 litStop = Number((tieuHaoLit - congDonLit).toFixed(2));
@@ -695,32 +617,27 @@ function tinhDuLieuChiTietPhanBo(
             }
             stop.tieuThuLit = litStop;
         });
-
         const donGiaKm = cocauTx
             ? isNoiO
                 ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
                 : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
             : 0;
         const luongKmChuyen = Math.round(kmChuyen * donGiaKm);
-
         const donGiaDau = layDonGiaDauGanNhatTruocDo(refData.nhienLieuList, trip.bienSo, trip.dateObj);
         const phiDauChuyen = Math.round(tieuHaoLit * donGiaDau);
-
         const phiEpassChuyen = Math.round(
             (refData.epassList || [])
                 .filter((ep) => khopChuyenPhi(ep, trip.bienSo, trip.ngayStr, trip.soChuyen))
                 .reduce((sum, ep) => sum + (Number(ep.soTien) || 0), 0)
         );
-
         const phiBenCauPhaChuyen = Math.round(
             (refData.benCauPhaList || [])
                 .filter((bcp) => khopChuyenPhi(bcp, trip.bienSo, trip.ngayStr, trip.soChuyen))
                 .reduce((sum, bcp) => sum + (Number(bcp.soTien) || 0), 0)
         );
-
         const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
         const phiTinhChuyen = tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
-
+        // Lương sản lượng của đơn vị nào đơn vị đó tự chịu, không chia theo tỷ trọng tải chuyến
         const luongSanLuongSonChuyen = Math.round(
             groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuongSon) || 0), 0)
         );
@@ -730,34 +647,22 @@ function tinhDuLieuChiTietPhanBo(
         const luongSanLuongChuyen = Math.round(
             groupedStops.reduce((sum, stop) => sum + (Number(stop.luongSanLuong) || 0), 0)
         );
-
         const phiChungChuyen = luongKmChuyen + phiDauChuyen + epassPhaBenChuyen + phiTinhChuyen;
         const tongPhiChuyen = phiChungChuyen + luongSanLuongChuyen;
-
         const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
         const tyLeSonFrac = tongTaiChuyen > 0 ? taiSon / tongTaiChuyen : 0;
-
+        // Các chi phí chung của chuyến chia theo tỷ trọng tải TBVS
         const tbvsPhiDau = Math.round(phiDauChuyen * tyLeTbvsFrac);
         const tbvsLuongKm = Math.round(luongKmChuyen * tyLeTbvsFrac);
         const tbvsPhiTinh = Math.round(phiTinhChuyen * tyLeTbvsFrac);
         const tbvsEpassPhaBen = Math.round(epassPhaBenChuyen * tyLeTbvsFrac);
-
-        const sonPhiDau = Math.max(0, phiDauChuyen - tbvsPhiDau);
-        const sonLuongKm = Math.max(0, luongKmChuyen - tbvsLuongKm);
-        const sonPhiTinh = Math.max(0, phiTinhChuyen - tbvsPhiTinh);
-        const sonEpassPhaBen = Math.max(0, epassPhaBenChuyen - tbvsEpassPhaBen);
-
+        // Phân bổ TBVS = phần chi phí chung chia theo tỷ trọng + lương sản lượng thực tế của TBVS
         const phiChungTbvsChuyen = Math.round(phiChungChuyen * tyLeTbvsFrac);
         const phanBoTbvsChuyen = phiChungTbvsChuyen + luongSanLuongTbvsChuyen;
         const phiSon = Math.max(0, tongPhiChuyen - phanBoTbvsChuyen);
-
         tongThang.tTaiSon += taiSon;
         tongThang.tTaiTbvs += taiTbvs;
         tongThang.tongPhi += tongPhiChuyen;
-        tongThang.son.phiDau += sonPhiDau;
-        tongThang.son.luongKm += sonLuongKm;
-        tongThang.son.phiTinh += sonPhiTinh;
-        tongThang.son.epassPhaBen += sonEpassPhaBen;
         tongThang.son.luongSanLuong += luongSanLuongSonChuyen;
         tongThang.son.tongPhi += phiSon;
         tongThang.tbvs.phiDau += tbvsPhiDau;
@@ -766,7 +671,6 @@ function tinhDuLieuChiTietPhanBo(
         tongThang.tbvs.epassPhaBen += tbvsEpassPhaBen;
         tongThang.tbvs.luongSanLuong += luongSanLuongTbvsChuyen;
         tongThang.tbvs.tongPhi += phanBoTbvsChuyen;
-
         bangKeChiTiet.push({
             isTongChuyen: true,
             bienSo: trip.bienSo,
@@ -792,7 +696,6 @@ function tinhDuLieuChiTietPhanBo(
             phanBoTbvs: phanBoTbvsChuyen,
             chungTu: ""
         });
-
         groupedStops.forEach((stop) => {
             const tongTaiStop = stop.trongTaiSon + stop.trongTaiTbvs;
             const pctSoVoiChuyen = tongTaiChuyen > 0 ? (tongTaiStop / tongTaiChuyen) * 100 : 0;
@@ -808,7 +711,6 @@ function tinhDuLieuChiTietPhanBo(
             const tongPhiStop = phiChungStop + luongSanLuongStop;
             const phanBoTbvsStop =
                 Math.round(phiChungStop * (pctTbvsStop / 100)) + luongSanLuongTbvsStop;
-
             bangKeChiTiet.push({
                 isTongChuyen: false,
                 bienSo: trip.bienSo,
@@ -835,7 +737,6 @@ function tinhDuLieuChiTietPhanBo(
                 chungTu: stop.chungTuList.join(", ")
             });
         });
-
         bangKeChiTiet.push({
             isTongChuyen: false,
             bienSo: trip.bienSo,
@@ -861,13 +762,17 @@ function tinhDuLieuChiTietPhanBo(
             phanBoTbvs: 0,
             chungTu: ""
         });
-
         return {
             ...trip,
             taiXeLabel,
             kmChuyen,
+            isNoiO,
             taiSon,
             taiTbvs,
+            phiDauChuyen,
+            luongKmChuyen,
+            phiTinhChuyen,
+            epassPhaBenChuyen,
             luongSanLuongChuyen,
             luongSanLuongSonChuyen,
             luongSanLuongTbvsChuyen,
@@ -878,8 +783,145 @@ function tinhDuLieuChiTietPhanBo(
             tyLeTbvsPct: (tyLeTbvsFrac * 100).toFixed(0)
         };
     });
-
     return { rows, tongThang, bangKeChiTiet };
+}
+
+function tongHopTheoPhuongTien(rows = [], refData = {}) {
+    const mapXe = new Map();
+
+    const taoDongTrong = (bienSo) => ({
+        bienSo,
+        luongSanLuong: 0,
+        luongKmVaPhiTinh: 0,
+        phiDau: 0,
+        epassPhaBen: 0,
+        tong: 0,
+        kmNoiO: 0,
+        kmNgoaiO: 0
+    });
+
+    const damBaoXe = (bienSo) => {
+        if (!mapXe.has(bienSo)) {
+            mapXe.set(bienSo, {
+                tongHop: taoDongTrong(bienSo),
+                son: taoDongTrong(bienSo),
+                tbvs: taoDongTrong(bienSo)
+            });
+        }
+        return mapXe.get(bienSo);
+    };
+
+    rows.forEach((r) => {
+        const xe = String(r.bienSo || "").trim();
+        if (!xe) return;
+        const entry = damBaoXe(xe);
+
+        const noiO = layNguongNoiO(refData.ptList, xe, r.dateObj);
+        const kmChuyen = Number(r.kmChuyen) || 0;
+        const isNoiO = kmChuyen <= noiO;
+        const kmNoiOChuyen = isNoiO ? kmChuyen : 0;
+        const kmNgoaiOChuyen = isNoiO ? 0 : kmChuyen;
+
+        const phiDauChuyen = Math.round(Number(r.phiDauChuyen) || 0);
+        const luongKmChuyen = Math.round(Number(r.luongKmChuyen) || 0);
+        const phiTinhChuyen = Math.round(Number(r.phiTinhChuyen) || 0);
+        const epassChuyen = Math.round(Number(r.epassPhaBenChuyen) || 0);
+        const luongKmPhiTinhChuyen = luongKmChuyen + phiTinhChuyen;
+
+        const luongSlSon = Math.round(Number(r.luongSanLuongSonChuyen) || 0);
+        const luongSlTbvs = Math.round(Number(r.luongSanLuongTbvsChuyen) || 0);
+        const luongSlTong = Math.round(Number(r.luongSanLuongChuyen) || 0);
+
+        const tongTai = (Number(r.taiSon) || 0) + (Number(r.taiTbvs) || 0);
+        const tyLeTbvs = tongTai > 0 ? (Number(r.taiTbvs) || 0) / tongTai : 0;
+        const tyLeSon = tongTai > 0 ? (Number(r.taiSon) || 0) / tongTai : 0;
+
+        // 1. TỔNG HỢP
+        entry.tongHop.luongSanLuong += luongSlTong;
+        entry.tongHop.luongKmVaPhiTinh += luongKmPhiTinhChuyen;
+        entry.tongHop.phiDau += phiDauChuyen;
+        entry.tongHop.epassPhaBen += epassChuyen;
+        entry.tongHop.kmNoiO += kmNoiOChuyen;
+        entry.tongHop.kmNgoaiO += kmNgoaiOChuyen;
+
+        // 2. NGÀNH SƠN (Kho 41)
+        const hasSon = (Number(r.taiSon) || 0) > 0 || luongSlSon > 0;
+        if (hasSon) {
+            entry.son.luongSanLuong += luongSlSon;
+            entry.son.luongKmVaPhiTinh += Math.round(luongKmPhiTinhChuyen * tyLeSon);
+            entry.son.phiDau += Math.round(phiDauChuyen * tyLeSon);
+            entry.son.epassPhaBen += Math.round(epassChuyen * tyLeSon);
+            entry.son.kmNoiO += kmNoiOChuyen;
+            entry.son.kmNgoaiO += kmNgoaiOChuyen;
+        }
+
+        // 3. NGÀNH THIẾT BỊ VỆ SINH (Kho 61, 69)
+        const hasTbvs = (Number(r.taiTbvs) || 0) > 0 || luongSlTbvs > 0;
+        if (hasTbvs) {
+            entry.tbvs.luongSanLuong += luongSlTbvs;
+            entry.tbvs.luongKmVaPhiTinh += Math.round(luongKmPhiTinhChuyen * tyLeTbvs);
+            entry.tbvs.phiDau += Math.round(phiDauChuyen * tyLeTbvs);
+            entry.tbvs.epassPhaBen += Math.round(epassChuyen * tyLeTbvs);
+            entry.tbvs.kmNoiO += kmNoiOChuyen;
+            entry.tbvs.kmNgoaiO += kmNgoaiOChuyen;
+        }
+    });
+
+    const danhSachXe = Array.from(mapXe.values()).sort((a, b) =>
+        a.tongHop.bienSo.localeCompare(b.tongHop.bienSo, "vi")
+    );
+
+    const hoanTatBang = (list) => {
+        const rowsWithTotal = list
+            .filter(
+                (item) =>
+                    item.luongSanLuong !== 0 ||
+                    item.luongKmVaPhiTinh !== 0 ||
+                    item.phiDau !== 0 ||
+                    item.epassPhaBen !== 0 ||
+                    item.kmNoiO !== 0 ||
+                    item.kmNgoaiO !== 0
+            )
+            .map((item) => ({
+                ...item,
+                tong:
+                    item.luongSanLuong +
+                    item.luongKmVaPhiTinh +
+                    item.phiDau +
+                    item.epassPhaBen
+            }));
+
+        const tongCuoi = rowsWithTotal.reduce(
+            (acc, cur) => {
+                acc.luongSanLuong += cur.luongSanLuong;
+                acc.luongKmVaPhiTinh += cur.luongKmVaPhiTinh;
+                acc.phiDau += cur.phiDau;
+                acc.epassPhaBen += cur.epassPhaBen;
+                acc.tong += cur.tong;
+                acc.kmNoiO += cur.kmNoiO;
+                acc.kmNgoaiO += cur.kmNgoaiO;
+                return acc;
+            },
+            {
+                bienSo: "TỔNG CUỐI",
+                luongSanLuong: 0,
+                luongKmVaPhiTinh: 0,
+                phiDau: 0,
+                epassPhaBen: 0,
+                tong: 0,
+                kmNoiO: 0,
+                kmNgoaiO: 0
+            }
+        );
+
+        return { rows: rowsWithTotal, tongCuoi };
+    };
+
+    return {
+        tongHop: hoanTatBang(danhSachXe.map((x) => x.tongHop)),
+        son: hoanTatBang(danhSachXe.map((x) => x.son)),
+        tbvs: hoanTatBang(danhSachXe.map((x) => x.tbvs))
+    };
 }
 
 function moChonCheDoXuatPdf(btnPdf) {
@@ -888,12 +930,10 @@ function moChonCheDoXuatPdf(btnPdf) {
         popover.remove();
         return;
     }
-
     popover = document.createElement("div");
     popover.id = "popoverCheDoPdfPhanBo";
     popover.style.cssText =
         "position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px; box-shadow: 0 6px 18px rgba(0,0,0,0.15); display: flex; flex-direction: column; gap: 5px; min-width: 175px; font-family: Arial, sans-serif;";
-
     if (btnPdf) {
         const rect = btnPdf.getBoundingClientRect();
         popover.style.top = `${Math.min(window.innerHeight - 105, rect.bottom + 6)}px`;
@@ -902,7 +942,6 @@ function moChonCheDoXuatPdf(btnPdf) {
         popover.style.top = "80px";
         popover.style.left = "50%";
     }
-
     popover.innerHTML = `
         <div style="font-size:11px; font-weight:700; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
             Xuất PDF Bảng kê phân bổ
@@ -914,7 +953,6 @@ function moChonCheDoXuatPdf(btnPdf) {
             TBVS (chuyến có kho 61, 69)
         </button>
     `;
-
     popover.querySelectorAll("button[data-mode]").forEach((b) => {
         b.onclick = () => {
             const mode = b.getAttribute("data-mode") || "tat-ca";
@@ -922,9 +960,7 @@ function moChonCheDoXuatPdf(btnPdf) {
             window.xuatPdfBangKePhanBo?.(mode);
         };
     });
-
     document.body.appendChild(popover);
-
     setTimeout(() => {
         const closeOutside = (ev) => {
             if (!popover.contains(ev.target) && ev.target !== btnPdf && !(btnPdf && btnPdf.contains(ev.target))) {
@@ -939,7 +975,6 @@ function moChonCheDoXuatPdf(btnPdf) {
 function ganNutXuatPdfVaoPanelPhanBo() {
     const btnTai = document.getElementById("btnTaiPhanBo");
     if (!btnTai || !btnTai.parentNode || document.getElementById("btnXuatPdfPhanBo")) return;
-
     const btnPdf = document.createElement("button");
     btnPdf.id = "btnXuatPdfPhanBo";
     btnPdf.type = "button";
@@ -950,7 +985,6 @@ function ganNutXuatPdfVaoPanelPhanBo() {
     btnPdf.addEventListener("click", () => {
         moChonCheDoXuatPdf(btnPdf);
     });
-
     btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
 }
 
@@ -962,15 +996,12 @@ export async function renderTabPhanBo({
     batBuocTaiLai = false
 } = {}) {
     ganNutXuatPdfVaoPanelPhanBo();
-
     const container = document.getElementById(containerId);
     if (!container) return;
-
     container.innerHTML = `<div style="text-align:center; padding:16px; color:#64748b; font-size:12px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tính phân bổ chi phí...</div>`;
-
     try {
         const refData = await taiDuLieuPhuTroPhanBo(batBuocTaiLai);
-        const { rows, tongThang } = tinhDuLieuChiTietPhanBo(
+        const { rows } = tinhDuLieuChiTietPhanBo(
             dsDonVanChuyen,
             refData,
             bienSoLoc,
@@ -978,57 +1009,98 @@ export async function renderTabPhanBo({
             "tat-ca"
         );
 
-        const fmtVnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")} đ`;
-        const fmtNum = (n, dec = 0) =>
-            (Number(n) || 0).toLocaleString("vi-VN", {
-                minimumFractionDigits: dec,
-                maximumFractionDigits: dec
+        if (rows.length === 0) {
+            container.innerHTML = `<div style="text-align:center; padding:18px; color:#64748b; font-size:12px;">Không có chuyến nào khớp bộ lọc.</div>`;
+            return;
+        }
+
+        const duLieu3Bang = tongHopTheoPhuongTien(rows, refData);
+
+        const fmtTien = (n) => Math.round(Number(n) || 0).toLocaleString("vi-VN");
+        const fmtKm = (n) => {
+            const num = Number(n) || 0;
+            const hasDec = Math.abs(num % 1) > 0.0001;
+            return num.toLocaleString("vi-VN", {
+                minimumFractionDigits: hasDec ? 1 : 0,
+                maximumFractionDigits: hasDec ? 1 : 0
             });
+        };
 
-        const summaryHtml = `
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:12px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-weight:700; color:#0f172a;">
-                    <span>Tổng chi phí (${tongThang.soChuyen} chuyến)</span>
-                    <span style="color:#dc2626;">${fmtVnd(tongThang.tongPhi)}</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-top:1px dashed #e2e8f0; color:#1d4ed8;">
-                    <span>Sơn (Kho 41 • ${fmtNum(tongThang.tTaiSon)} kg)</span>
-                    <strong>${fmtVnd(tongThang.son.tongPhi)}</strong>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-top:1px dashed #e2e8f0; color:#7e22ce;">
-                    <span>TBVS (Kho 61/69 • ${fmtNum(tongThang.tTaiTbvs)} kg)</span>
-                    <strong>${fmtVnd(tongThang.tbvs.tongPhi)}</strong>
-                </div>
-            </div>
-        `;
+        const renderBang = (tieuDe, mauHeader, mauNenHeader, mauTongCuoi, dataBang) => {
+            const bodyRows =
+                dataBang.rows.length === 0
+                    ? `<tr><td colspan="8" style="text-align:center; padding:12px; color:#64748b; font-style:italic;">Không có dữ liệu phương tiện</td></tr>`
+                    : dataBang.rows
+                          .map(
+                              (item) => `
+                            <tr style="border-bottom:1px solid #e2e8f0; background:#fff;">
+                                <td style="padding:7px 8px; font-weight:700; color:#0f172a; white-space:nowrap; position:sticky; left:0; background:#fff; z-index:1; border-right:1px solid #e2e8f0;">
+                                    ${item.bienSo}
+                                </td>
+                                <td style="padding:7px 8px; text-align:right; color:#1e293b; white-space:nowrap;">${fmtTien(item.luongSanLuong)}</td>
+                                <td style="padding:7px 8px; text-align:right; color:#1e293b; white-space:nowrap;">${fmtTien(item.luongKmVaPhiTinh)}</td>
+                                <td style="padding:7px 8px; text-align:right; color:#1e293b; white-space:nowrap;">${fmtTien(item.phiDau)}</td>
+                                <td style="padding:7px 8px; text-align:right; color:#1e293b; white-space:nowrap;">${fmtTien(item.epassPhaBen)}</td>
+                                <td style="padding:7px 8px; text-align:right; font-weight:700; color:#dc2626; white-space:nowrap;">${fmtTien(item.tong)}</td>
+                                <td style="padding:7px 8px; text-align:right; color:#334155; white-space:nowrap;">${fmtKm(item.kmNoiO)}</td>
+                                <td style="padding:7px 8px; text-align:right; color:#334155; white-space:nowrap;">${fmtKm(item.kmNgoaiO)}</td>
+                            </tr>
+                        `
+                          )
+                          .join("");
 
-        const listHtml =
-            rows.length === 0
-                ? `<div style="text-align:center; padding:18px; color:#64748b; font-size:12px;">Không có chuyến nào khớp bộ lọc.</div>`
-                : rows
-                      .map(
-                          (r) => `
-                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:9px 11px; display:flex; flex-direction:column; gap:5px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#0f172a;">
-                            <span>${r.ngayStr} • ${r.bienSo} (Chuyến ${r.soChuyen})</span>
-                            <span style="color:#dc2626;">${fmtVnd(r.tongPhiChuyen)}</span>
-                        </div>
-                        <div style="font-size:11px; color:#64748b;">
-                            TX: ${r.taiXeLabel} • ${fmtNum(r.kmChuyen, 1)} km
-                        </div>
-                        <div style="display:flex; justify-content:space-between; gap:8px; font-size:11px; padding-top:4px; border-top:1px solid #f1f5f9;">
-                            <span style="color:#1d4ed8;">Sơn (${r.tyLeSonPct}%): <strong>${fmtVnd(r.phiSon)}</strong></span>
-                            <span style="color:#7e22ce;">TBVS (${r.tyLeTbvsPct}%): <strong>${fmtVnd(r.phiTbvs)}</strong></span>
-                        </div>
+            const tc = dataBang.tongCuoi;
+            const totalRow = `
+                <tr style="background:${mauTongCuoi}; font-weight:700; border-top:2px solid #94a3b8;">
+                    <td style="padding:8px 8px; color:#0f172a; white-space:nowrap; position:sticky; left:0; background:${mauTongCuoi}; z-index:1; border-right:1px solid #cbd5e1;">
+                        TỔNG CUỐI
+                    </td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtTien(tc.luongSanLuong)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtTien(tc.luongKmVaPhiTinh)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtTien(tc.phiDau)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtTien(tc.epassPhaBen)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#b91c1c; white-space:nowrap;">${fmtTien(tc.tong)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtKm(tc.kmNoiO)}</td>
+                    <td style="padding:8px 8px; text-align:right; color:#0f172a; white-space:nowrap;">${fmtKm(tc.kmNgoaiO)}</td>
+                </tr>
+            `;
+
+            return `
+                <div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                    <div style="padding:8px 12px; background:${mauNenHeader}; color:${mauHeader}; font-weight:700; font-size:12.5px; border-bottom:1px solid #cbd5e1; letter-spacing:0.2px;">
+                        ${tieuDe}
                     </div>
-                `
-                      )
-                      .join("");
+                    <div style="overflow-x:auto; width:100%;">
+                        <table style="width:100%; border-collapse:collapse; font-size:11.5px; min-width:740px;">
+                            <thead>
+                                <tr style="background:#f8fafc; color:#334155; border-bottom:1px solid #cbd5e1;">
+                                    <th style="padding:7px 8px; text-align:left; font-weight:700; white-space:nowrap; position:sticky; left:0; background:#f8fafc; z-index:2; border-right:1px solid #e2e8f0;">
+                                        Phương tiện
+                                    </th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; white-space:nowrap;">Lương sản lượng</th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; min-width:135px;">Lương km<br><span style="font-weight:400; font-size:10px; color:#64748b;">(gồm lương km và phí tỉnh)</span></th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; white-space:nowrap;">Phí dầu</th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; white-space:nowrap;">Epass, Phà, Bến</th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; color:#dc2626; white-space:nowrap;">TỔNG</th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; white-space:nowrap;">Km nội ô</th>
+                                    <th style="padding:7px 8px; text-align:right; font-weight:700; white-space:nowrap;">Km Ngoại ô</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${bodyRows}
+                                ${totalRow}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        };
 
         container.innerHTML = `
-            ${summaryHtml}
-            <div style="display:flex; flex-direction:column; gap:8px; max-height:420px; overflow-y:auto;">
-                ${listHtml}
+            <div style="display:flex; flex-direction:column; gap:14px;">
+                ${renderBang("1. TỔNG HỢP", "#0f172a", "#e2e8f0", "#f1f5f9", duLieu3Bang.tongHop)}
+                ${renderBang("2. NGÀNH SƠN", "#1e40af", "#dbeafe", "#eff6ff", duLieu3Bang.son)}
+                ${renderBang("3. NGÀNH THIẾT BỊ VỆ SINH", "#6b21a8", "#f3e8ff", "#faf5ff", duLieu3Bang.tbvs)}
             </div>
         `;
     } catch (err) {
@@ -1045,7 +1117,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
         btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         btnPdf.disabled = true;
     }
-
     try {
         const inputThang =
             document.getElementById("thangPhanBo") ||
@@ -1053,21 +1124,17 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
         const now = new Date();
         let namNum = now.getFullYear();
         let thangNum = now.getMonth() + 1;
-
         if (inputThang && /^\d{4}-\d{2}$/.test(inputThang.value)) {
             const [y, m] = inputThang.value.split("-");
             namNum = parseInt(y, 10);
             thangNum = parseInt(m, 10);
         }
-
         const mm2 = String(thangNum).padStart(2, "0");
-
         let dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
         if (dsDon.length === 0 && typeof window.taiLichSuVanChuyen === "function") {
             await window.taiLichSuVanChuyen(thangNum, namNum);
             dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
         }
-
         const refData = await taiDuLieuPhuTroPhanBo(false);
         const { tongThang, bangKeChiTiet } = tinhDuLieuChiTietPhanBo(
             dsDon,
@@ -1077,7 +1144,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             mode,
             true
         );
-
         const fmtInt = (v) => {
             if (v === "" || v === null || v === undefined) return "";
             const rounded = Math.round(Number(v) || 0);
@@ -1111,7 +1177,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 maximumFractionDigits: 1
             })}%`;
         };
-
         const sumTotals = {
             km: 0,
             tieuThuLit: 0,
@@ -1126,7 +1191,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
             trongTaiSon: 0,
             trongTaiTbvs: 0
         };
-
         bangKeChiTiet
             .filter((r) => r.isTongChuyen)
             .forEach((r) => {
@@ -1134,18 +1198,15 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     sumTotals[k] += Number(r[k]) || 0;
                 });
             });
-
         const pctTbvsTong =
             sumTotals.trongTaiSon + sumTotals.trongTaiTbvs > 0
                 ? (sumTotals.trongTaiTbvs / (sumTotals.trongTaiSon + sumTotals.trongTaiTbvs)) * 100
                 : 0;
-
         const dataRows = [...bangKeChiTiet];
         const minRows = 14;
         while (dataRows.length < minRows) {
             dataRows.push({ isEmpty: true });
         }
-
         const rowsHtml = dataRows
             .map((r) => {
                 if (r.isEmpty) {
@@ -1154,12 +1215,10 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 const isKho41Detail = !r.isTongChuyen && String(r.kho || "").trim() === "41";
                 const classes = [r.isTongChuyen ? "row-trip-sum" : "row-detail"];
                 if (isKho41Detail) classes.push("row-kho41-italic");
-
                 const lastColVal = r.isTongChuyen ? fmtInt(r.phanBoTbvs) : (r.chungTu || "");
                 const lastColClass = r.isTongChuyen ? "txt-right num-cell" : "txt-left";
                 const noiGiaoClass = r.isTongChuyen ? "txt-left" : "txt-left doi-tuong-cell";
                 const khoClass = r.isTongChuyen ? "txt-center num-cell kho-trip-sum" : "txt-center num-cell";
-
                 return `
                     <tr class="${classes.join(" ")}">
                         <td class="${noiGiaoClass}">${r.noiGiao || ""}</td>
@@ -1180,89 +1239,19 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                 `;
             })
             .join("");
-
-        const tongHopSonCuoiThang =
-            tongThang.son.phiDau +
-            tongThang.son.luongKm +
-            tongThang.son.phiTinh +
-            tongThang.son.epassPhaBen +
-            tongThang.son.luongSanLuong;
-
+        // Tổng hợp chi phí ngành TBVS (lấy đúng lương sản lượng của TBVS, không chia theo tỷ trọng)
         const tongHopTbvsCuoiThang =
             tongThang.tbvs.phiDau +
             tongThang.tbvs.luongKm +
             tongThang.tbvs.phiTinh +
             tongThang.tbvs.epassPhaBen +
             tongThang.tbvs.luongSanLuong;
-
-        const bangTongHopSonHtml = `
-            <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH SƠN</div>
-            <table class="summary-tbvs">
-                <thead>
-                    <tr>
-                        <th style="width: 16.6%;">PHÍ DẦU</th>
-                        <th style="width: 16.6%;">LƯƠNG KM</th>
-                        <th style="width: 16.6%;">PHÍ TỈNH</th>
-                        <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
-                        <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
-                        <th style="width: 16.8%;">TỔNG</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>${fmtInt(tongThang.son.phiDau)}</td>
-                        <td>${fmtInt(tongThang.son.luongKm)}</td>
-                        <td>${fmtInt(tongThang.son.phiTinh)}</td>
-                        <td>${fmtInt(tongThang.son.epassPhaBen)}</td>
-                        <td>${fmtInt(tongThang.son.luongSanLuong)}</td>
-                        <td>${fmtInt(tongHopSonCuoiThang)}</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-
-        const bangTongHopTbvsHtml = `
-            <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
-            <table class="summary-tbvs">
-                <thead>
-                    <tr>
-                        <th style="width: 16.6%;">PHÍ DẦU</th>
-                        <th style="width: 16.6%;">LƯƠNG KM</th>
-                        <th style="width: 16.6%;">PHÍ TỈNH</th>
-                        <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
-                        <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
-                        <th style="width: 16.8%;">TỔNG</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>${fmtInt(tongThang.tbvs.phiDau)}</td>
-                        <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
-                        <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
-                        <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
-                        <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
-                        <td>${fmtInt(tongHopTbvsCuoiThang)}</td>
-                    </tr>
-                </tbody>
-            </table>
-        `;
-
-        const khoiTongHopDauTrangHtml =
-            mode === "tat-ca"
-                ? `<div class="top-summary-group">${bangTongHopSonHtml}${bangTongHopTbvsHtml}</div>`
-                : "";
-
-        const khoiTongHopCuoiTrangHtml =
-            mode === "tbvs" ? bangTongHopTbvsHtml : "";
-
         const labelCheDo = mode === "tbvs" ? "TBVS (Kho 61, 69)" : "Tất cả phương tiện";
-
         const printWindow = window.open("", "_blank", "width=1280,height=860");
         if (!printWindow) {
             alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
             return;
         }
-
         printWindow.document.write(`
             <!DOCTYPE html>
             <html lang="vi">
@@ -1298,9 +1287,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         font-size: 11.5px;
                         line-height: 1.35;
                         margin-bottom: 5px;
-                    }
-                    .top-summary-group {
-                        margin-bottom: 8px;
                     }
                     table {
                         width: 100%;
@@ -1373,9 +1359,6 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                     }
-                    .top-summary-group .sub-section-title:first-child {
-                        margin-top: 0;
-                    }
                     .summary-tbvs td {
                         font-weight: bold;
                         text-align: right;
@@ -1403,21 +1386,15 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                     <span style="font-size:11.5px; color:#334155;">Bảng kê phân bổ phí xe tháng <b>${mm2}/${namNum}</b> — Chế độ: <b>${labelCheDo}</b></span>
                     <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:4px 10px; border-radius:4px; font-size:11.5px; cursor:pointer;">Đóng</button>
                 </div>
-
                 <div class="company-header">
                     CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
                     PHÒNG KINH DOANH SƠN
                 </div>
-
                 <div class="doc-title">BẢNG KÊ PHÂN BỔ PHÍ XE THÁNG ${mm2}/${namNum}</div>
-
                 <div class="receiver-block">
                     <div><strong>Kính gửi: PHÒNG KINH DOANH THIẾT BỊ VỆ SINH</strong></div>
                     <div>Phòng Kinh Doanh Sơn xin gửi bảng kê chi tiết vận chuyển trong tháng cụ thể như sau:</div>
                 </div>
-
-                ${khoiTongHopDauTrangHtml}
-
                 <table>
                     <thead>
                         <tr>
@@ -1439,7 +1416,8 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                             <th style="width: 7.0%;">Thành tiền<br>(đ)</th>
                         </tr>
                         <tr>
-                            <th colspan="8" class="sub-header-split">(đã chia theo tải ngành)</th>
+                            <th colspan="7" class="sub-header-split">(đã chia theo tải ngành)</th>
+                            <th class="sub-header-split">(riêng)</th>
                             <th style="width: 4.4%;">Kg</th>
                             <th style="width: 4.1%;">%</th>
                         </tr>
@@ -1464,9 +1442,29 @@ export async function xuatPdfBangKePhanBo(cheDoXuat = "tat-ca") {
                         </tr>
                     </tbody>
                 </table>
-
-                ${khoiTongHopCuoiTrangHtml}
-
+                <div class="sub-section-title">TỔNG HỢP PHÂN BỔ CHI PHÍ TRONG THÁNG NGÀNH THIẾT BỊ VỆ SINH</div>
+                <table class="summary-tbvs">
+                    <thead>
+                        <tr>
+                            <th style="width: 16.6%;">PHÍ DẦU</th>
+                            <th style="width: 16.6%;">LƯƠNG KM</th>
+                            <th style="width: 16.6%;">PHÍ TỈNH</th>
+                            <th style="width: 16.6%;">EPAS, PHÀ, BẾN</th>
+                            <th style="width: 16.8%;">LƯƠNG SẢN LƯỢNG</th>
+                            <th style="width: 16.8%;">TỔNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>${fmtInt(tongThang.tbvs.phiDau)}</td>
+                            <td>${fmtInt(tongThang.tbvs.luongKm)}</td>
+                            <td>${fmtInt(tongThang.tbvs.phiTinh)}</td>
+                            <td>${fmtInt(tongThang.tbvs.epassPhaBen)}</td>
+                            <td>${fmtInt(tongThang.tbvs.luongSanLuong)}</td>
+                            <td>${fmtInt(tongHopTbvsCuoiThang)}</td>
+                        </tr>
+                    </tbody>
+                </table>
                 <div class="footer-sign">
                     <div class="sign-cols">
                         <div style="width: 33%;">PHÒNG KINH DOANH SƠN</div>
