@@ -149,7 +149,7 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     try {
         const promList = [];
 
-        // 1. Lấy Doanh thu 12 tháng từ TUYENDUONG (Server sum giống BAOCAO-VANCHUYEN)
+        // 1. Lấy Doanh thu 12 tháng từ TUYENDUONG
         for (let thang = 1; thang <= 12; thang++) {
             const condsTuyen = [
                 where("nam", "==", Number(namCanLay)),
@@ -218,9 +218,8 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
     }
 }
 
-function renderGiaoDienBaoCaoKho(duLieuNam) {
+function tongHopMaTranKho(duLieuNam) {
     const { records, doanhThu, nganhChon } = duLieuNam;
-    const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
 
     const danhMuc = DANH_MUC_KHO.map((dm) => ({
         ...dm,
@@ -245,6 +244,26 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
             else dinhPhiTheoThang[i] += c.thang[i];
         }
     });
+
+    return {
+        danhMuc,
+        tongTheoThang,
+        bienPhiTheoThang,
+        dinhPhiTheoThang,
+        doanhThu,
+        nganhChon
+    };
+}
+
+function renderGiaoDienBaoCaoKho(duLieuNam) {
+    const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
+    const {
+        danhMuc,
+        tongTheoThang,
+        bienPhiTheoThang,
+        dinhPhiTheoThang,
+        doanhThu
+    } = tongHopMaTranKho(duLieuNam);
 
     let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
@@ -282,7 +301,6 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
     const kpiTyLeDTMain = document.getElementById("bcKhoKpiTyLeDTMain") || document.getElementById("bcKhoKpiDonGia");
     const kpiTyLeDTSub = document.getElementById("bcKhoKpiTyLeDT") || document.getElementById("bcKhoKpiSanLuong");
 
-    // Cập nhật tiêu đề 4 thẻ KPI
     capNhatTieuDeCardKpi(kpiBienPhi, "Tổng Biến phí");
     capNhatTieuDeCardKpi(kpiDinhPhi, "Tổng Định phí");
     capNhatTieuDeCardKpi(kpiTyLeDTMain, "Tỷ lệ CP Kho / Doanh thu");
@@ -405,8 +423,323 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
     }
 }
 
+// =========================================================================
+// XUẤT / IN PDF BẢNG CHI PHÍ KHO (CHỈ LẤY BẢNG DỮ LIỆU, KHÔNG LẤY BIỂU ĐỒ)
+// =========================================================================
+function ganNutXuatPdfBaoCaoKho() {
+    const btnTai = document.getElementById("btnTaiBaoCaoKho");
+    if (!btnTai || !btnTai.parentNode || document.getElementById("btnXuatPdfBaoCaoKho")) return;
+
+    const btnPdf = document.createElement("button");
+    btnPdf.id = "btnXuatPdfBaoCaoKho";
+    btnPdf.type = "button";
+    btnPdf.title = "In / Xuất PDF Bảng Chi Phí Kho";
+    btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
+    btnPdf.style.cssText =
+        "padding: 8px 12px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
+    btnPdf.addEventListener("click", () => window.xuatPdfBaoCaoKho());
+
+    btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
+}
+
+export async function xuatPdfBaoCaoKho() {
+    const btnPdf = document.getElementById("btnXuatPdfBaoCaoKho");
+    const oldHtml = btnPdf ? btnPdf.innerHTML : "";
+    if (btnPdf) {
+        btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        btnPdf.disabled = true;
+    }
+
+    try {
+        khoiTaoBoLocNamKho();
+        const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
+        const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
+        const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
+
+        const duLieuNam = await taiDuLieuChiPhiKhoNam(nam, false);
+        const {
+            danhMuc,
+            tongTheoThang,
+            bienPhiTheoThang,
+            dinhPhiTheoThang,
+            doanhThu
+        } = tongHopMaTranKho(duLieuNam);
+
+        const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+        const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
+        const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
+        const tongDoanhThuNam = doanhThu.reduce((a, b) => a + b, 0);
+        const tyLeDtNam = tongDoanhThuNam > 0 ? ((tongCaNam / tongDoanhThuNam) * 100).toFixed(1) + "%" : "0.0%";
+
+        const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
+
+        const labelNganh =
+            nganhChon === "Sơn"
+                ? "NGÀNH SƠN"
+                : nganhChon === "TBVS"
+                  ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
+                  : "TẤT CẢ NGÀNH (SƠN + TBVS)";
+
+        const labelKy =
+            thangChon === "ALL"
+                ? `NĂM ${nam}`
+                : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
+
+        const rowsHtml = danhMuc
+            .map((cat) => {
+                const sumRow = cat.thang.reduce((a, b) => a + b, 0);
+                const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+                const loaiTag = cat.loai === "BIEN_PHI" ? "Biến phí" : "Định phí";
+
+                let cols = "";
+                for (let m = 0; m < 12; m++) {
+                    const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
+                    cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
+                }
+
+                return `
+                    <tr>
+                        <td class="txt-left">${cat.ten}</td>
+                        <td class="txt-center">${loaiTag}</td>
+                        ${cols}
+                        <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
+                        <td class="txt-right num-cell">${tyTrong}</td>
+                    </tr>
+                `;
+            })
+            .join("");
+
+        let colsDinhPhi = "";
+        let colsBienPhi = "";
+        let colsTong = "";
+        let colsDoanhThu = "";
+        let colsTyLeDt = "";
+
+        for (let m = 0; m < 12; m++) {
+            const activeCls = m === colHighlight ? " col-active" : "";
+            const tyLeThang =
+                doanhThu[m] > 0 ? ((tongTheoThang[m] / doanhThu[m]) * 100).toFixed(1) + "%" : "-";
+
+            colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
+            colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
+            colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
+            colsDoanhThu += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(doanhThu[m])}</td>`;
+            colsTyLeDt += `<td class="txt-right num-cell${activeCls}">${tyLeThang}</td>`;
+        }
+
+        const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+        const pctBienPhiNam = tongCaNam > 0 ? ((tongBienPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
+
+        const printWindow = window.open("", "_blank", "width=1280,height=860");
+        if (!printWindow) {
+            alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
+            return;
+        }
+
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html lang="vi">
+            <head>
+                <meta charset="UTF-8">
+                <title>Báo Cáo Chi Phí Kho ${labelKy} - ${labelNganh}</title>
+                <style>
+                    @page {
+                        size: A4 landscape;
+                        margin: 9mm 8mm 9mm 8mm;
+                    }
+                    body {
+                        font-family: "Times New Roman", Times, serif;
+                        font-size: 11.5px;
+                        color: #000;
+                        margin: 0;
+                        padding: 0;
+                    }
+                    .company-header {
+                        font-weight: bold;
+                        font-size: 11.5px;
+                        line-height: 1.3;
+                        text-align: left;
+                    }
+                    .doc-title {
+                        text-align: center;
+                        font-weight: bold;
+                        font-size: 16px;
+                        margin: 6px 0 3px 0;
+                        text-transform: uppercase;
+                    }
+                    .doc-subtitle {
+                        text-align: center;
+                        font-size: 12px;
+                        font-weight: bold;
+                        margin-bottom: 8px;
+                    }
+                    .unit-note {
+                        text-align: right;
+                        font-style: italic;
+                        font-size: 10.5px;
+                        margin-bottom: 3px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        table-layout: fixed;
+                    }
+                    th, td {
+                        border: 1px solid #000;
+                        padding: 3.5px 3px;
+                        font-size: 9.8px;
+                        line-height: 1.2;
+                        word-wrap: break-word;
+                    }
+                    th {
+                        background-color: #bfbfbf !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-weight: bold;
+                        text-align: center;
+                    }
+                    .txt-left { text-align: left; }
+                    .txt-right { text-align: right; }
+                    .txt-center { text-align: center; }
+                    .col-active {
+                        background-color: #fef3c7 !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+                    .row-sub-total td {
+                        background-color: #e5e7eb !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-weight: bold;
+                    }
+                    .row-total td {
+                        background-color: #a6a6a6 !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-weight: bold;
+                        font-size: 10.2px;
+                    }
+                    .row-ref td {
+                        background-color: #f8fafc !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                        font-style: italic;
+                    }
+                    .footer-sign {
+                        margin-top: 16px;
+                        width: 100%;
+                    }
+                    .sign-cols {
+                        display: flex;
+                        justify-content: space-around;
+                        text-align: center;
+                        font-weight: bold;
+                        font-size: 11.5px;
+                    }
+                    @media print {
+                        .no-print { display: none !important; }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="no-print" style="background:#f1f5f9; padding:6px 12px; margin-bottom:10px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif;">
+                    <span style="font-size:12px; color:#334155;">Báo cáo chi phí kho <b>${labelKy}</b> — <b>${labelNganh}</b></span>
+                    <div style="display:flex; gap:8px;">
+                        <button onclick="window.print()" style="background:#dc2626; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">In / Lưu PDF</button>
+                        <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-size:12px; cursor:pointer;">Đóng</button>
+                    </div>
+                </div>
+
+                <div class="company-header">
+                    CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
+                    BỘ PHẬN KHO VẬN & LOGISTICS
+                </div>
+
+                <div class="doc-title">BÁO CÁO TỔNG HỢP CHI PHÍ KHO ${labelKy}</div>
+                <div class="doc-subtitle">Phạm vi: ${labelNganh}</div>
+                <div class="unit-note">Đơn vị tính: Đồng (VNĐ)</div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 18.5%;">HẠNG MỤC CHI PHÍ</th>
+                            <th style="width: 4.5%;">LOẠI</th>
+                            <th style="width: 5.5%;">T1</th>
+                            <th style="width: 5.5%;">T2</th>
+                            <th style="width: 5.5%;">T3</th>
+                            <th style="width: 5.5%;">T4</th>
+                            <th style="width: 5.5%;">T5</th>
+                            <th style="width: 5.5%;">T6</th>
+                            <th style="width: 5.5%;">T7</th>
+                            <th style="width: 5.5%;">T8</th>
+                            <th style="width: 5.5%;">T9</th>
+                            <th style="width: 5.5%;">T10</th>
+                            <th style="width: 5.5%;">T11</th>
+                            <th style="width: 5.5%;">T12</th>
+                            <th style="width: 6.8%;">TỔNG CỘNG</th>
+                            <th style="width: 4.2%;">TỶ TRỌNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                        <tr class="row-sub-total">
+                            <td class="txt-left" colspan="2">CỘNG ĐỊNH PHÍ</td>
+                            ${colsDinhPhi}
+                            <td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td>
+                            <td class="txt-right num-cell">${pctDinhPhiNam}</td>
+                        </tr>
+                        <tr class="row-sub-total">
+                            <td class="txt-left" colspan="2">CỘNG BIẾN PHÍ</td>
+                            ${colsBienPhi}
+                            <td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td>
+                            <td class="txt-right num-cell">${pctBienPhiNam}</td>
+                        </tr>
+                        <tr class="row-total">
+                            <td class="txt-left" colspan="2">TỔNG CỘNG CHI PHÍ KHO</td>
+                            ${colsTong}
+                            <td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td>
+                            <td class="txt-right num-cell">100%</td>
+                        </tr>
+                        <tr class="row-ref">
+                            <td class="txt-left" colspan="2">Doanh thu bán hàng</td>
+                            ${colsDoanhThu}
+                            <td class="txt-right num-cell">${dinhDangSoBang(tongDoanhThuNam)}</td>
+                            <td class="txt-right num-cell">-</td>
+                        </tr>
+                        <tr class="row-ref">
+                            <td class="txt-left" colspan="2">Tỷ lệ CP Kho / Doanh thu (%)</td>
+                            ${colsTyLeDt}
+                            <td class="txt-right num-cell" style="font-weight:bold;">${tyLeDtNam}</td>
+                            <td class="txt-right num-cell">-</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="footer-sign">
+                    <div class="sign-cols">
+                        <div style="width: 33%;">BAN GIÁM ĐỐC</div>
+                        <div style="width: 33%;">KẾ TOÁN TRƯỞNG</div>
+                        <div style="width: 33%;">NGƯỜI LẬP BIỂU</div>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+    } catch (err) {
+        console.error("Lỗi xuất PDF báo cáo kho:", err);
+        alert("Lỗi khi xuất PDF báo cáo kho: " + err.message);
+    } finally {
+        if (btnPdf) {
+            btnPdf.innerHTML = oldHtml;
+            btnPdf.disabled = false;
+        }
+    }
+}
+
 window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
     khoiTaoBoLocNamKho();
+    ganNutXuatPdfBaoCaoKho();
 
     if (!daKhoiTaoSuKienKho) {
         document.getElementById("bcKhoNam")?.addEventListener("change", () => window.khoiChayBaoCaoKho(false));
@@ -440,3 +773,5 @@ window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
     const duLieu = await taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai);
     renderGiaoDienBaoCaoKho(duLieu);
 };
+
+window.xuatPdfBaoCaoKho = xuatPdfBaoCaoKho;
