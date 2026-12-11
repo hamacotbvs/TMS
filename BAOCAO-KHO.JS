@@ -5,6 +5,7 @@ const cacheBaoCaoKho = new Map();
 let chartKhoTrendInstance = null;
 let chartKhoPieInstance = null;
 let daKhoiTaoSuKienKho = false;
+let excelJsLoadingPromise = null;
 
 let nganhKhoHienTai = chuanHoaNganhKho(window.nganhHienTai || "All");
 
@@ -430,22 +431,336 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
 }
 
 // =========================================================================
-// XUẤT / IN PDF BẢNG CHI PHÍ KHO (3 BẢNG: TỔNG HỢP + NGÀNH SƠN + NGÀNH TBVS)
+// NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
 // =========================================================================
 function ganNutXuatPdfBaoCaoKho() {
     const btnTai = document.getElementById("btnTaiBaoCaoKho");
-    if (!btnTai || !btnTai.parentNode || document.getElementById("btnXuatPdfBaoCaoKho")) return;
+    if (!btnTai || !btnTai.parentNode) return;
 
-    const btnPdf = document.createElement("button");
-    btnPdf.id = "btnXuatPdfBaoCaoKho";
-    btnPdf.type = "button";
-    btnPdf.title = "In / Xuất PDF Bảng Chi Phí Kho";
-    btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
-    btnPdf.style.cssText =
-        "padding: 8px 12px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
-    btnPdf.addEventListener("click", () => window.xuatPdfBaoCaoKho());
+    if (!document.getElementById("btnXuatPdfBaoCaoKho")) {
+        const btnPdf = document.createElement("button");
+        btnPdf.id = "btnXuatPdfBaoCaoKho";
+        btnPdf.type = "button";
+        btnPdf.title = "In / Xuất PDF Bảng Chi Phí Kho";
+        btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
+        btnPdf.style.cssText =
+            "padding: 8px 12px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
+        btnPdf.addEventListener("click", () => window.xuatPdfBaoCaoKho());
+        btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
+    }
 
-    btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
+    const anchorBtn = document.getElementById("btnXuatPdfBaoCaoKho") || btnTai;
+    if (!document.getElementById("btnXuatExcelBaoCaoKho")) {
+        const btnXlsx = document.createElement("button");
+        btnXlsx.id = "btnXuatExcelBaoCaoKho";
+        btnXlsx.type = "button";
+        btnXlsx.title = "Xuất Excel (.xlsx) 3 Bảng Chi Phí Kho trong 1 Sheet";
+        btnXlsx.innerHTML = '<i class="fa-solid fa-file-excel"></i> XLSX';
+        btnXlsx.style.cssText =
+            "padding: 8px 12px; border: none; border-radius: 8px; background: #15803d; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
+        btnXlsx.addEventListener("click", () => window.xuatExcelBaoCaoKho());
+        anchorBtn.parentNode.insertBefore(btnXlsx, anchorBtn.nextSibling);
+    }
+}
+
+function taiThuVienExcelJS() {
+    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+    if (excelJsLoadingPromise) return excelJsLoadingPromise;
+
+    excelJsLoadingPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+        script.onload = () => {
+            if (window.ExcelJS) resolve(window.ExcelJS);
+            else reject(new Error("Không khởi tạo được ExcelJS."));
+        };
+        script.onerror = () => reject(new Error("Không tải được thư viện ExcelJS từ CDN."));
+        document.head.appendChild(script);
+    });
+
+    return excelJsLoadingPromise;
+}
+
+function ghiKhoiBangVaoSheetExcel(ws, startRow, tieuDeKhoi, maTran, colHighlight, labelTongCong) {
+    const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
+    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+    const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
+    const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
+
+    const thinBorder = {
+        top: { style: "thin", color: { argb: "FF000000" } },
+        left: { style: "thin", color: { argb: "FF000000" } },
+        bottom: { style: "thin", color: { argb: "FF000000" } },
+        right: { style: "thin", color: { argb: "FF000000" } }
+    };
+
+    const fillHeader = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBFBFBF" } };
+    const fillSubTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5E7EB" } };
+    const fillTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFA6A6A6" } };
+    const fillActiveCol = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+
+    const numFmtSo = '#,##0;-#,##0;"-"';
+    const numFmtPct = "0.0%";
+
+    // Tiêu đề khối bảng (cột A -> O: 15 cột)
+    ws.mergeCells(startRow, 1, startRow, 15);
+    const titleCell = ws.getCell(startRow, 1);
+    titleCell.value = tieuDeKhoi;
+    titleCell.font = { name: "Times New Roman", size: 13, bold: true, color: { argb: "FF000000" } };
+    titleCell.alignment = { horizontal: "center", vertical: "middle" };
+    ws.getRow(startRow).height = 24;
+
+    // Dòng ghi chú đơn vị
+    const noteRowIdx = startRow + 1;
+    ws.mergeCells(noteRowIdx, 1, noteRowIdx, 15);
+    const noteCell = ws.getCell(noteRowIdx, 1);
+    noteCell.value = "Đơn vị tính: Đồng (VNĐ)";
+    noteCell.font = { name: "Times New Roman", size: 10.5, italic: true, color: { argb: "FF000000" } };
+    noteCell.alignment = { horizontal: "right", vertical: "middle" };
+    ws.getRow(noteRowIdx).height = 18;
+
+    // Header bảng
+    const headerRowIdx = startRow + 2;
+    const headers = [
+        "HẠNG MỤC CHI PHÍ",
+        "T1", "T2", "T3", "T4", "T5", "T6",
+        "T7", "T8", "T9", "T10", "T11", "T12",
+        "TỔNG CỘNG",
+        "TỶ TRỌNG"
+    ];
+    const headerRow = ws.getRow(headerRowIdx);
+    headerRow.height = 22;
+    headers.forEach((h, idx) => {
+        const cell = headerRow.getCell(idx + 1);
+        cell.value = h;
+        cell.font = { name: "Times New Roman", size: 10, bold: true, color: { argb: "FF000000" } };
+        cell.fill = fillHeader;
+        cell.border = thinBorder;
+        cell.alignment = {
+            horizontal: idx === 0 ? "left" : "center",
+            vertical: "middle",
+            wrapText: true
+        };
+    });
+
+    // Các dòng hạng mục
+    let curRowIdx = headerRowIdx + 1;
+    danhMuc.forEach((cat) => {
+        const sumRow = cat.thang.reduce((a, b) => a + b, 0);
+        const tyTrong = tongCaNam > 0 ? sumRow / tongCaNam : 0;
+        const row = ws.getRow(curRowIdx);
+        row.height = 19;
+
+        const cTen = row.getCell(1);
+        cTen.value = cat.ten;
+        cTen.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
+        cTen.border = thinBorder;
+        cTen.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+
+        for (let m = 0; m < 12; m++) {
+            const c = row.getCell(m + 2);
+            c.value = Math.round(Number(cat.thang[m]) || 0);
+            c.numFmt = numFmtSo;
+            c.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
+            c.border = thinBorder;
+            c.alignment = { horizontal: "right", vertical: "middle" };
+            if (m === colHighlight) c.fill = fillActiveCol;
+        }
+
+        const cSum = row.getCell(14);
+        cSum.value = Math.round(Number(sumRow) || 0);
+        cSum.numFmt = numFmtSo;
+        cSum.font = { name: "Times New Roman", size: 10, bold: true, color: { argb: "FF000000" } };
+        cSum.border = thinBorder;
+        cSum.alignment = { horizontal: "right", vertical: "middle" };
+
+        const cPct = row.getCell(15);
+        cPct.value = tyTrong;
+        cPct.numFmt = numFmtPct;
+        cPct.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
+        cPct.border = thinBorder;
+        cPct.alignment = { horizontal: "right", vertical: "middle" };
+
+        curRowIdx++;
+    });
+
+    const ghiDongTong = (rowIdx, nhan, arrThang, tongNam, pctNam, fillStyle, fontSize = 10) => {
+        const row = ws.getRow(rowIdx);
+        row.height = 20;
+
+        const cNhan = row.getCell(1);
+        cNhan.value = nhan;
+        cNhan.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
+        cNhan.fill = fillStyle;
+        cNhan.border = thinBorder;
+        cNhan.alignment = { horizontal: "left", vertical: "middle" };
+
+        for (let m = 0; m < 12; m++) {
+            const c = row.getCell(m + 2);
+            c.value = Math.round(Number(arrThang[m]) || 0);
+            c.numFmt = numFmtSo;
+            c.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
+            c.fill = m === colHighlight ? fillActiveCol : fillStyle;
+            c.border = thinBorder;
+            c.alignment = { horizontal: "right", vertical: "middle" };
+        }
+
+        const cTong = row.getCell(14);
+        cTong.value = Math.round(Number(tongNam) || 0);
+        cTong.numFmt = numFmtSo;
+        cTong.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
+        cTong.fill = fillStyle;
+        cTong.border = thinBorder;
+        cTong.alignment = { horizontal: "right", vertical: "middle" };
+
+        const cTyTrong = row.getCell(15);
+        cTyTrong.value = pctNam;
+        cTyTrong.numFmt = numFmtPct;
+        cTyTrong.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
+        cTyTrong.fill = fillStyle;
+        cTyTrong.border = thinBorder;
+        cTyTrong.alignment = { horizontal: "right", vertical: "middle" };
+    };
+
+    ghiDongTong(
+        curRowIdx,
+        "CỘNG ĐỊNH PHÍ",
+        dinhPhiTheoThang,
+        tongDinhPhiNam,
+        tongCaNam > 0 ? tongDinhPhiNam / tongCaNam : 0,
+        fillSubTotal,
+        10
+    );
+    curRowIdx++;
+
+    ghiDongTong(
+        curRowIdx,
+        "CỘNG BIẾN PHÍ",
+        bienPhiTheoThang,
+        tongBienPhiNam,
+        tongCaNam > 0 ? tongBienPhiNam / tongCaNam : 0,
+        fillSubTotal,
+        10
+    );
+    curRowIdx++;
+
+    ghiDongTong(
+        curRowIdx,
+        labelTongCong,
+        tongTheoThang,
+        tongCaNam,
+        tongCaNam > 0 ? 1 : 0,
+        fillTotal,
+        10.5
+    );
+
+    return curRowIdx + 1;
+}
+
+export async function xuatExcelBaoCaoKho() {
+    const btnXlsx = document.getElementById("btnXuatExcelBaoCaoKho");
+    const oldHtml = btnXlsx ? btnXlsx.innerHTML : "";
+    if (btnXlsx) {
+        btnXlsx.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        btnXlsx.disabled = true;
+    }
+
+    try {
+        khoiTaoBoLocNamKho();
+        const ExcelJS = await taiThuVienExcelJS();
+
+        const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
+        const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
+        const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
+
+        const duLieuNam = await taiDuLieuChiPhiKhoNam(nam, false);
+        const tongHop = tongHopMaTranKho(duLieuNam);
+        const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
+
+        const labelNganh =
+            nganhChon === "Sơn"
+                ? "NGÀNH SƠN"
+                : nganhChon === "TBVS"
+                  ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
+                  : "TẤT CẢ NGÀNH (SƠN + TBVS)";
+
+        const labelKy =
+            thangChon === "ALL"
+                ? `NĂM ${nam}`
+                : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
+
+        const wb = new ExcelJS.Workbook();
+        wb.creator = "HAMACO";
+        const ws = wb.addWorksheet("BaoCaoChiPhiKho", {
+            pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+        });
+
+        ws.columns = [
+            { width: 38 },
+            { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 },
+            { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 },
+            { width: 17 },
+            { width: 11 }
+        ];
+
+        const cHeader = ws.getCell(1, 1);
+        cHeader.value = "CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG - BỘ PHẬN KHO VẬN & LOGISTICS";
+        cHeader.font = { name: "Times New Roman", size: 11, bold: true, color: { argb: "FF000000" } };
+        ws.getRow(1).height = 20;
+
+        let nextRow = 3;
+        nextRow = ghiKhoiBangVaoSheetExcel(
+            ws,
+            nextRow,
+            `BÁO CÁO TỔNG HỢP CHI PHÍ KHO ${labelKy} — ${labelNganh}`,
+            tongHop,
+            colHighlight,
+            "TỔNG CỘNG CHI PHÍ KHO"
+        );
+
+        nextRow += 1;
+        nextRow = ghiKhoiBangVaoSheetExcel(
+            ws,
+            nextRow,
+            `BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH SƠN`,
+            tongHop.son,
+            colHighlight,
+            "TỔNG CỘNG KHO — NGÀNH SƠN"
+        );
+
+        nextRow += 1;
+        ghiKhoiBangVaoSheetExcel(
+            ws,
+            nextRow,
+            `BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH THIẾT BỊ VỆ SINH (TBVS)`,
+            tongHop.tbvs,
+            colHighlight,
+            "TỔNG CỘNG KHO — NGÀNH TBVS"
+        );
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const kySlug = thangChon === "ALL" ? `Nam_${nam}` : `Thang_${String(thangChon).padStart(2, "0")}_${nam}`;
+        const nganhSlug = nganhChon === "All" ? "TatCa" : nganhChon === "Sơn" ? "Son" : "TBVS";
+        a.href = url;
+        a.download = `Bao_Cao_Chi_Phi_Kho_${kySlug}_${nganhSlug}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+        console.error("Lỗi xuất XLSX báo cáo kho:", err);
+        alert("Lỗi khi xuất Excel báo cáo kho: " + err.message);
+    } finally {
+        if (btnXlsx) {
+            btnXlsx.innerHTML = oldHtml;
+            btnXlsx.disabled = false;
+        }
+    }
 }
 
 function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, pageBreakBefore = false) {
@@ -755,3 +1070,4 @@ window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
 };
 
 window.xuatPdfBaoCaoKho = xuatPdfBaoCaoKho;
+window.xuatExcelBaoCaoKho = xuatExcelBaoCaoKho;
