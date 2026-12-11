@@ -765,17 +765,6 @@ export async function xuatPdfBaoCaoKho() {
                         font-weight: bold;
                         font-size: 10px;
                     }
-                    .footer-sign {
-                        margin-top: 16px;
-                        width: 100%;
-                    }
-                    .sign-cols {
-                        display: flex;
-                        justify-content: space-around;
-                        text-align: center;
-                        font-weight: bold;
-                        font-size: 11.5px;
-                    }
                     @media print {
                         .no-print { display: none !important; }
                     }
@@ -802,14 +791,6 @@ export async function xuatPdfBaoCaoKho() {
                 ${bangChinhHtml}
                 ${bangSonHtml}
                 ${bangTbvsHtml}
-
-                <div class="footer-sign">
-                    <div class="sign-cols">
-                        <div style="width: 33%;">BAN GIÁM ĐỐC</div>
-                        <div style="width: 33%;">KẾ TOÁN TRƯỞNG</div>
-                        <div style="width: 33%;">NGƯỜI LẬP BIỂU</div>
-                    </div>
-                </div>
             </body>
             </html>
         `);
