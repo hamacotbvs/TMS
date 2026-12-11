@@ -19,7 +19,7 @@ function chuanHoaNganhVC(val) {
     return raw;
 }
 
-// Lấy số tiền của từng bản ghi CHIPHI / PHANBOXE theo ngành đang chọn
+// Lấy số tiền của từng bản ghi CHIPHI theo ngành đang chọn
 function layTienChiPhiTheoNganh(d, nganhChon) {
     const nganh = chuanHoaNganhVC(nganhChon);
     if (nganh === "Sơn") {
@@ -77,7 +77,7 @@ async function taiDanhSachXeVC(batBuocTaiLai = false) {
     return cacheDanhSachXe;
 }
 
-// Tính tổng phía server Firebase (sử dụng getAggregateFromServer + sum) và đọc PHANBOXE theo ngành
+// Tính tổng phía server Firebase (sử dụng getAggregateFromServer + sum) để tối ưu lượt đọc
 async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLai = false) {
     const nganhChon = chuanHoaNganhVC(nganhHienTai);
     const cacheKey = `${namCanLay}_${xeChon}_${nganhChon}`;
@@ -169,46 +169,17 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     dangKiemBaoHiem[idx] += tien;
                 } else if (hm === "bảo trì, bảo dưỡng xe" || hm === "giám sát hành trình") {
                     suaChuaXe[idx] += tien;
-                }
-            });
-        });
-
-        // 6. PHANBOXE (Lấy Lương km + Phí tỉnh và Lương sản lượng theo năm, phương tiện và ngành đã chọn)
-        const condsPhanBo = [where("nam", "==", Number(namCanLay))];
-        if (bienSoGoc) condsPhanBo.push(where("phuongTien", "==", bienSoGoc));
-        const qPhanBo = query(collection(db, "PHANBOXE"), ...condsPhanBo);
-        const promPhanBo = getDocs(qPhanBo).then((snapPB) => {
-            snapPB.forEach((docSnap) => {
-                const d = docSnap.data() || {};
-                const rawThang = Number(d.thang);
-                if (!rawThang || rawThang < 1 || rawThang > 12) return;
-                const idx = rawThang - 1;
-                const tien = layTienChiPhiTheoNganh(d, nganhChon);
-                if (tien === 0) return;
-
-                const hm = String(d.hangMuc || "").trim().toLowerCase();
-                if (hm === "lương km") {
+                } else if (hm === "lương km tài xế") {
                     luongKm[idx] += tien;
-                } else if (hm === "lương sản lượng") {
+                } else if (hm === "lương sản lượng tài xế") {
                     luongSanLuong[idx] += tien;
                 }
             });
         });
 
-        await Promise.all([...promAgg, promChiPhi, promPhanBo]);
+        await Promise.all([...promAgg, promChiPhi]);
 
-        const ketQua = {
-            thueXe,
-            luongTaiXe,
-            dangKiemBaoHiem,
-            suaChuaXe,
-            nhienLieu,
-            phiCauDuong,
-            luongKm,
-            luongSanLuong,
-            doanhThu,
-            km
-        };
+        const ketQua = { thueXe, luongTaiXe, dangKiemBaoHiem, suaChuaXe, nhienLieu, phiCauDuong, luongKm, luongSanLuong, doanhThu, km };
         cacheBaoCaoVC.set(cacheKey, ketQua);
         return ketQua;
     } catch (e) {
@@ -260,7 +231,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
         { key: "suaChuaXe", ten: "4. Bảo trì, Sửa chữa xe", loai: "DINH_PHI", thang: duLieuNam.suaChuaXe },
         { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: duLieuNam.nhienLieu },
         { key: "phiCauDuong", ten: "6. Phí cầu đường", loai: "BIEN_PHI", thang: duLieuNam.phiCauDuong },
-        { key: "luongKm", ten: "7. Lương km (bao gồm lương km và phí tỉnh)", loai: "BIEN_PHI", thang: duLieuNam.luongKm },
+        { key: "luongKm", ten: "7. Lương km", loai: "BIEN_PHI", thang: duLieuNam.luongKm },
         { key: "luongSanLuong", ten: "8. Lương sản lượng", loai: "BIEN_PHI", thang: duLieuNam.luongSanLuong }
     ];
 
@@ -348,7 +319,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
 
     // Render Biểu đồ Chart.js
     const labels12Thang = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"];
-    const bangMau = ["#0082C8", "#f59e0b", "#10b981", "#6366f1", "#ef4444", "#64748b", "#0ea5e9", "#8b5cf6"];
+    const bangMau = ["#0082C8", "#f59e0b", "#10b981", "#6366f1", "#ef4444", "#64748b", "#06b6d4", "#8b5cf6"];
 
     const ctxTrend = document.getElementById("chartBcVcTrend")?.getContext("2d");
     if (ctxTrend) {
