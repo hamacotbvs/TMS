@@ -1,10 +1,22 @@
-import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { collection, getDocs, query, where, getAggregateFromServer, sum } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const db = window.db;
-const cacheNamKho = new Map();
+const cacheBaoCaoKho = new Map();
 let chartKhoTrendInstance = null;
 let chartKhoPieInstance = null;
 let daKhoiTaoSuKienKho = false;
+
+let nganhKhoHienTai = chuanHoaNganhKho(window.nganhHienTai || "All");
+
+// Chuẩn hóa giá trị ngành đồng bộ giữa bộ lọc ("All", "Sơn", "TBVS") và Firestore
+function chuanHoaNganhKho(val) {
+    const raw = String(val || "All").trim();
+    const lower = raw.toLowerCase();
+    if (lower === "all" || lower === "tất cả" || lower === "tất cả ngành") return "All";
+    if (lower === "sơn" || lower === "ngành sơn" || lower === "son") return "Sơn";
+    if (lower === "tbvs" || lower === "ngành tbvs") return "TBVS";
+    return raw;
+}
 
 const DANH_MUC_KHO = [
     {
@@ -79,9 +91,9 @@ DANH_MUC_KHO.forEach((dm) => {
 });
 
 function laySoTienTheoNganh(docData, nganhChon) {
-    const mode = String(nganhChon || "ALL").toUpperCase();
-    if (mode === "SON" || mode === "SƠN") return Number(docData.tienSon ?? 0);
-    if (mode === "TBVS") return Number(docData.tienTBVS ?? 0);
+    const nganh = chuanHoaNganhKho(nganhChon);
+    if (nganh === "Sơn") return Number(docData.tienSon ?? 0);
+    if (nganh === "TBVS") return Number(docData.tienTBVS ?? 0);
     return Number(docData.chiPhiGoc ?? 0);
 }
 
@@ -118,49 +130,97 @@ function khoiTaoBoLocNamKho() {
 }
 
 async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false) {
-    if (!batBuocTaiLai && cacheNamKho.has(namCanLay)) {
-        return cacheNamKho.get(namCanLay);
+    const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
+    const cacheKey = `${namCanLay}_${nganhChon}`;
+
+    if (!batBuocTaiLai && cacheBaoCaoKho.has(cacheKey)) {
+        return cacheBaoCaoKho.get(cacheKey);
     }
 
     const loadingEl = document.getElementById("loadingBaoCaoKho");
-    if (loadingEl) loadingEl.style.display = "block";
+    if (loadingEl) {
+        loadingEl.style.display = "block";
+        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tải dữ liệu chi phí kho năm ${namCanLay}...`;
+    }
+
+    const doanhThu = Array(12).fill(0);
+    const records = [];
 
     try {
+        const promList = [];
+
+        // 1. Lấy Doanh thu 12 tháng từ TUYENDUONG (Server sum giống BAOCAO-VANCHUYEN)
+        for (let thang = 1; thang <= 12; thang++) {
+            const condsTuyen = [
+                where("nam", "==", Number(namCanLay)),
+                where("thang", "==", thang)
+            ];
+            if (nganhChon && nganhChon !== "All") {
+                condsTuyen.push(where("nganh", "==", nganhChon));
+            }
+
+            const qTuyen = query(collection(db, "TUYENDUONG"), ...condsTuyen);
+            promList.push(
+                getAggregateFromServer(qTuyen, { tongDT: sum("thanhTien") }).then((s) => {
+                    doanhThu[thang - 1] += s.data().tongDT || 0;
+                })
+            );
+        }
+
+        // 2. Lấy dữ liệu CHIPHI của năm đã chọn
         const qChiPhi = query(collection(db, "CHIPHI"), where("nam", "==", Number(namCanLay)));
-        const snapChiPhi = await getDocs(qChiPhi);
-        const records = [];
+        promList.push(
+            getDocs(qChiPhi).then((snapChiPhi) => {
+                snapChiPhi.forEach((docSnap) => {
+                    const d = docSnap.data();
 
-        snapChiPhi.forEach((docSnap) => {
-            const d = docSnap.data();
+                    const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
+                    if (loaiChiPhi !== "kho") return;
 
-            const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
-            if (loaiChiPhi !== "kho") return;
+                    const rawThang = Number(d.thang);
+                    if (!rawThang || rawThang < 1 || rawThang > 12) return;
 
-            const rawThang = Number(d.thang);
-            if (!rawThang || rawThang < 1 || rawThang > 12) return;
+                    const nhom = MAP_HANG_MUC_KHO.get(String(d.hangMuc || "").trim().toLowerCase());
+                    if (!nhom) return;
 
-            const nhom = MAP_HANG_MUC_KHO.get(String(d.hangMuc || "").trim().toLowerCase());
-            if (!nhom) return;
+                    records.push({
+                        month: rawThang,
+                        nhom,
+                        chiPhiGoc: Number(d.chiPhiGoc ?? 0),
+                        tienSon: Number(d.tienSon ?? 0),
+                        tienTBVS: Number(d.tienTBVS ?? 0)
+                    });
+                });
+            })
+        );
 
-            records.push({
-                month: rawThang,
-                nhom,
-                chiPhiGoc: Number(d.chiPhiGoc ?? 0),
-                tienSon: Number(d.tienSon ?? 0),
-                tienTBVS: Number(d.tienTBVS ?? 0)
-            });
-        });
+        await Promise.all(promList);
 
-        cacheNamKho.set(namCanLay, records);
-        return records;
+        const ketQua = { records, doanhThu, nganhChon };
+        cacheBaoCaoKho.set(cacheKey, ketQua);
+        return ketQua;
+    } catch (e) {
+        console.error("Lỗi tải báo cáo kho:", e);
+        if (loadingEl) {
+            loadingEl.style.display = "block";
+            if (e.message && e.message.includes("https://console.firebase.google.com")) {
+                const link = e.message.match(/https:\/\/console\.firebase\.google\.com[^\s]*/)?.[0] || "";
+                loadingEl.innerHTML = `<span style="color:#b91c1c;"><b>Thiếu Composite Index:</b> Vui lòng <a href="${link}" target="_blank" style="text-decoration:underline;font-weight:bold;color:#b91c1c;">nhấp vào đây để tạo Index tự động</a> trên Firebase Console.</span>`;
+            } else {
+                loadingEl.innerHTML = `<span style="color:#b91c1c;">Lỗi: ${e.message}</span>`;
+            }
+        }
+        throw e;
     } finally {
-        if (loadingEl) loadingEl.style.display = "none";
+        if (loadingEl && (!loadingEl.innerHTML || !loadingEl.innerHTML.includes("<span"))) {
+            loadingEl.style.display = "none";
+        }
     }
 }
 
-function renderGiaoDienBaoCaoKho(records) {
+function renderGiaoDienBaoCaoKho(duLieuNam) {
+    const { records, doanhThu, nganhChon } = duLieuNam;
     const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
-    const nganhChon = document.getElementById("bcKhoNganh")?.value || "ALL";
 
     const danhMuc = DANH_MUC_KHO.map((dm) => ({
         ...dm,
@@ -186,18 +246,20 @@ function renderGiaoDienBaoCaoKho(records) {
         }
     });
 
-    let tongCP = 0, tongBP = 0, tongDP = 0;
+    let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
 
     if (thangChon === "ALL") {
         tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
         tongBP = bienPhiTheoThang.reduce((a, b) => a + b, 0);
         tongDP = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
+        tongDT = doanhThu.reduce((a, b) => a + b, 0);
     } else {
         const idx = Number(thangChon) - 1;
         tongCP = tongTheoThang[idx];
         tongBP = bienPhiTheoThang[idx];
         tongDP = dinhPhiTheoThang[idx];
+        tongDT = doanhThu[idx];
 
         if (idx > 0 && tongTheoThang[idx - 1] > 0) {
             const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
@@ -209,6 +271,7 @@ function renderGiaoDienBaoCaoKho(records) {
 
     const pctBP = tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : "0.0";
     const pctDP = tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : "0.0";
+    const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
 
     const kpiTong = document.getElementById("bcKhoKpiTong");
     const kpiTongSub = document.getElementById("bcKhoKpiTongSub");
@@ -216,13 +279,13 @@ function renderGiaoDienBaoCaoKho(records) {
     const kpiBienPhiSub = document.getElementById("bcKhoKpiBienPhiSub") || document.getElementById("bcKhoKpiNhanSuSub");
     const kpiDinhPhi = document.getElementById("bcKhoKpiDinhPhi") || document.getElementById("bcKhoKpiVanHanh");
     const kpiDinhPhiSub = document.getElementById("bcKhoKpiDinhPhiSub") || document.getElementById("bcKhoKpiVanHanhSub");
-    const kpiTyLe = document.getElementById("bcKhoKpiTyLe") || document.getElementById("bcKhoKpiDonGia");
-    const kpiTyLeSub = document.getElementById("bcKhoKpiTyLeSub") || document.getElementById("bcKhoKpiSanLuong");
+    const kpiTyLeDTMain = document.getElementById("bcKhoKpiTyLeDTMain") || document.getElementById("bcKhoKpiDonGia");
+    const kpiTyLeDTSub = document.getElementById("bcKhoKpiTyLeDT") || document.getElementById("bcKhoKpiSanLuong");
 
-    // Đổi tiêu đề thẻ KPI thành Biến phí, Định phí và Tỷ trọng Định phí / Biến phí
+    // Cập nhật tiêu đề 4 thẻ KPI
     capNhatTieuDeCardKpi(kpiBienPhi, "Tổng Biến phí");
     capNhatTieuDeCardKpi(kpiDinhPhi, "Tổng Định phí");
-    capNhatTieuDeCardKpi(kpiTyLe, "Tỷ trọng Định phí / Biến phí");
+    capNhatTieuDeCardKpi(kpiTyLeDTMain, "Tỷ lệ CP Kho / Doanh thu");
 
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
     if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
@@ -233,8 +296,10 @@ function renderGiaoDienBaoCaoKho(records) {
     if (kpiDinhPhi) kpiDinhPhi.textContent = dinhDangTienVND(tongDP);
     if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng chi phí`;
 
-    if (kpiTyLe) kpiTyLe.textContent = `${pctDP}% / ${pctBP}%`;
-    if (kpiTyLeSub) kpiTyLeSub.textContent = `Định phí ${dinhDangTienVND(tongDP)} • Biến phí ${dinhDangTienVND(tongBP)}`;
+    if (kpiTyLeDTMain) kpiTyLeDTMain.textContent = `${tyLeDT}%`;
+    if (kpiTyLeDTSub) {
+        kpiTyLeDTSub.textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
+    }
 
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
@@ -347,20 +412,31 @@ window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
         document.getElementById("bcKhoNam")?.addEventListener("change", () => window.khoiChayBaoCaoKho(false));
         document.getElementById("bcKhoThang")?.addEventListener("change", () => {
             const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-            if (cacheNamKho.has(nam)) renderGiaoDienBaoCaoKho(cacheNamKho.get(nam));
+            const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
+            const cacheKey = `${nam}_${nganhChon}`;
+            if (cacheBaoCaoKho.has(cacheKey)) renderGiaoDienBaoCaoKho(cacheBaoCaoKho.get(cacheKey));
         });
-        document.getElementById("bcKhoNganh")?.addEventListener("change", () => {
-            const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-            if (cacheNamKho.has(nam)) renderGiaoDienBaoCaoKho(cacheNamKho.get(nam));
-        });
+
+        const xuLyDoiNganhKho = (e) => {
+            nganhKhoHienTai = chuanHoaNganhKho(e.target.value);
+            window.nganhHienTai = nganhKhoHienTai;
+            const selKhoNganh = document.getElementById("bcKhoNganh");
+            if (selKhoNganh && chuanHoaNganhKho(selKhoNganh.value) !== nganhKhoHienTai) {
+                selKhoNganh.value = nganhKhoHienTai;
+            }
+            window.khoiChayBaoCaoKho(false);
+        };
+
+        document.getElementById("boLocNganh")?.addEventListener("change", xuLyDoiNganhKho);
+        document.getElementById("bcKhoNganh")?.addEventListener("change", xuLyDoiNganhKho);
         document.getElementById("btnTaiBaoCaoKho")?.addEventListener("click", () => {
-            cacheNamKho.clear();
+            cacheBaoCaoKho.clear();
             window.khoiChayBaoCaoKho(true);
         });
         daKhoiTaoSuKienKho = true;
     }
 
     const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-    const records = await taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai);
-    renderGiaoDienBaoCaoKho(records);
+    const duLieu = await taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai);
+    renderGiaoDienBaoCaoKho(duLieu);
 };
