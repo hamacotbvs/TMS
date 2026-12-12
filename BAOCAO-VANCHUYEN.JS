@@ -253,9 +253,11 @@ function tongHopMaTranVC(duLieuNam) {
     };
 }
 function layHoacTaoCanvasPie5Nhom() {
-    let canvas5 = document.getElementById("chartBcVcPie5Nhom");
     const pieCanvas3 = document.getElementById("chartBcVcPie");
-    const card3 = pieCanvas3?.closest(".card, .box, .panel, .chart-card") || pieCanvas3?.parentElement;
+    let card3 =
+        document.getElementById("cardChartBcVcPie3Nhom") ||
+        pieCanvas3?.closest(".card, .box, .panel, .chart-card") ||
+        pieCanvas3?.parentElement;
 
     if (card3 && card3.parentElement) {
         let rowWrap = document.getElementById("rowBieuDoTronVC");
@@ -268,6 +270,11 @@ function layHoacTaoCanvasPie5Nhom() {
             card3.style.marginTop = "0";
             rowWrap.appendChild(card3);
         }
+
+        const cardStyle =
+            "margin: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; box-sizing: border-box;";
+        card3.id = "cardChartBcVcPie3Nhom";
+        card3.style.cssText = cardStyle;
 
         let styleResponsive = document.getElementById("styleRowBieuDoTronVC");
         if (!styleResponsive) {
@@ -288,8 +295,7 @@ function layHoacTaoCanvasPie5Nhom() {
             card5 = document.createElement("div");
             card5.id = "cardChartBcVcPie5Nhom";
             card5.className = card3.className || "";
-            card5.style.cssText =
-                "margin-top: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;";
+            card5.style.cssText = cardStyle;
             card5.innerHTML = `
                 <div id="titleChartBcVcPie5Nhom" style="font-weight: 700; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; text-align: center;">
                     Cơ cấu Chi phí Vận chuyển theo 5 nhóm
@@ -299,13 +305,15 @@ function layHoacTaoCanvasPie5Nhom() {
                 </div>
             `;
             rowWrap.appendChild(card5);
-        } else if (card5.parentElement !== rowWrap) {
-            card5.style.marginTop = "0";
-            rowWrap.appendChild(card5);
+        } else {
+            card5.style.cssText = cardStyle;
+            if (card5.parentElement !== rowWrap) {
+                rowWrap.appendChild(card5);
+            }
         }
     }
 
-    canvas5 = document.getElementById("chartBcVcPie5Nhom");
+    const canvas5 = document.getElementById("chartBcVcPie5Nhom");
     return canvas5 ? canvas5.getContext("2d") : null;
 }
 function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
@@ -348,19 +356,30 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
                 }
 
                 const pos = arc.tooltipPosition();
-                ctx.fillStyle = darkTextIndices.includes(idx) ? "#1e293b" : "#ffffff";
+                const isDark = darkTextIndices.includes(idx);
 
-                if (pctNum >= 8) {
+                if (pctNum >= 11) {
+                    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
                     ctx.font = "bold 10.5px Arial, sans-serif";
                     ctx.fillText(valTr, pos.x, pos.y - 17);
                     ctx.fillText(pct, pos.x, pos.y - 5);
                     ctx.font = "bold 9px Arial, sans-serif";
                     ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
                     ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 17);
-                } else {
+                } else if (pctNum >= 6) {
+                    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
                     ctx.font = "bold 9.5px Arial, sans-serif";
                     ctx.fillText(valTr, pos.x, pos.y - 6);
                     ctx.fillText(pct, pos.x, pos.y + 6);
+                } else {
+                    const midAngle = (arc.startAngle + arc.endAngle) / 2;
+                    const outerR = arc.outerRadius || 95;
+                    const labelR = outerR + 18;
+                    const lx = (arc.x ?? chart.chartArea.left + (chart.chartArea.right - chart.chartArea.left) / 2) + Math.cos(midAngle) * labelR;
+                    const ly = (arc.y ?? chart.chartArea.top + (chart.chartArea.bottom - chart.chartArea.top) / 2) + Math.sin(midAngle) * labelR;
+                    ctx.fillStyle = "#1e293b";
+                    ctx.font = "bold 9.5px Arial, sans-serif";
+                    ctx.fillText(`${valTr} (${pct})`, lx, ly);
                 }
             });
             ctx.restore();
@@ -386,6 +405,9 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: {
+                padding: 18
+            },
             plugins: {
                 legend: {
                     position: "bottom",
