@@ -812,7 +812,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 if (!chartArea) return;
                 boxRegions.length = 0;
 
-                const leftLabelW = 94;
+                const leftLabelW = 148;
                 const xStart = chartArea.left + leftLabelW;
                 const xEnd = chartArea.right - 8;
                 const totalW = Math.max(120, xEnd - xStart);
@@ -841,6 +841,10 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                             ? Math.max(4, yEnd - curY)
                             : Math.max(4, usableH * ratioH);
 
+                    const valNhom = Math.max(0, Number(bar4TongAll[i] || 0));
+                    const valTrStr = Math.round(valNhom / 1000000).toLocaleString("vi-VN") + "tr";
+                    const pctNhomStr = (nhomPctList[i] * 100).toFixed(1) + "%";
+
                     const valSon = Math.max(0, Number(bar4SonValues[i] || 0));
                     const valTbvs = Math.max(0, Number(bar4TbvsValues[i] || 0));
                     const tongHai = valSon + valTbvs;
@@ -852,21 +856,20 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
 
                     const pctSonStr = (fracSon * 100).toFixed(1) + "%";
                     const pctTbvsStr = ((1 - fracSon) * 100).toFixed(1) + "%";
-                    const pctNhomStr = (nhomPctList[i] * 100).toFixed(1) + "%";
 
                     const segGap = fracSon > 0 && fracSon < 1 ? 3 : 0;
                     const wSon = fracSon > 0 ? Math.max(2, (totalW - segGap) * fracSon) : 0;
                     const wTbvs = fracSon < 1 ? Math.max(2, totalW - segGap - wSon) : 0;
 
                     ctx.fillStyle = "#1e293b";
-                    ctx.font = "bold 11.5px Roboto, Arial, sans-serif";
+                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
                     ctx.textAlign = "right";
                     ctx.textBaseline = "middle";
-                    ctx.fillText(bar4Labels[i], xStart - 10, curY + rowH / 2 - 6);
-
-                    ctx.fillStyle = "#94a3b8";
-                    ctx.font = "10px Roboto, Arial, sans-serif";
-                    ctx.fillText(`(${pctNhomStr})`, xStart - 10, curY + rowH / 2 + 7);
+                    ctx.fillText(
+                        `${bar4Labels[i]}: ${valTrStr} (${pctNhomStr})`,
+                        xStart - 10,
+                        curY + rowH / 2
+                    );
 
                     if (wSon > 0) {
                         ctx.fillStyle = "#3498db";
