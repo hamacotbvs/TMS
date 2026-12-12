@@ -1,5 +1,4 @@
 import { collection, getDocs, query, where, getAggregateFromServer, sum } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
 const db = window.db;
 let cacheDanhSachXe = null;
 const cacheBaoCaoVC = new Map();
@@ -7,10 +6,8 @@ let chartVcTrendInstance = null;
 let chartVcPieInstance = null;
 let daKhoiTaoSuKienVC = false;
 let excelJsLoadingPromise = null;
-
 let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
 window.nganhHienTai = nganhHienTai;
-
 // Chuẩn hóa giá trị ngành để đồng bộ giữa bộ lọc ("All", "Sơn", "TBVS") và logic tính tiền
 function chuanHoaNganhVC(val) {
     const raw = String(val || "All").trim();
@@ -20,7 +17,6 @@ function chuanHoaNganhVC(val) {
     if (lower === "tbvs" || lower === "ngành tbvs" || lower === "thiết bị vệ sinh") return "TBVS";
     return raw;
 }
-
 // Lấy số tiền của từng bản ghi CHIPHI theo ngành đang chọn
 function layTienChiPhiTheoNganh(d, nganhChon) {
     const nganh = chuanHoaNganhVC(nganhChon);
@@ -32,25 +28,20 @@ function layTienChiPhiTheoNganh(d, nganhChon) {
     }
     return Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0);
 }
-
 // Chuẩn hóa biển số xe để so sánh chính xác
 function chuanHoaBienSo(bs) {
     return String(bs || "").trim().toUpperCase().replace(/[\s.-]/g, "");
 }
-
 function dinhDangBienSoHienThi(bs) {
     return String(bs || "").trim().toUpperCase();
 }
-
 function dinhDangTienVND(so) {
     return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ";
 }
-
 function dinhDangSoBang(so) {
     const val = Math.round(Number(so) || 0);
     return val === 0 ? "-" : val.toLocaleString("vi-VN");
 }
-
 function khoiTaoBoLocNamVC() {
     const selNam = document.getElementById("bcVcNam");
     if (!selNam || selNam.options.length > 0) return;
@@ -63,7 +54,6 @@ function khoiTaoBoLocNamVC() {
         selNam.appendChild(opt);
     }
 }
-
 // Tải và cache danh sách xe từ PHUONGTIEN
 async function taiDanhSachXeVC(batBuocTaiLai = false) {
     if (!batBuocTaiLai && cacheDanhSachXe) return cacheDanhSachXe;
@@ -78,7 +68,6 @@ async function taiDanhSachXeVC(batBuocTaiLai = false) {
     cacheDanhSachXe = map;
     return cacheDanhSachXe;
 }
-
 // Tính tổng phía server Firebase (sử dụng getAggregateFromServer + sum) để tối ưu lượt đọc
 async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLai = false, nganhEpBuoc = null) {
     const nganhChon = chuanHoaNganhVC(nganhEpBuoc || nganhHienTai);
@@ -86,13 +75,11 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
     if (!batBuocTaiLai && cacheBaoCaoVC.has(cacheKey)) {
         return cacheBaoCaoVC.get(cacheKey);
     }
-
     const loadingEl = document.getElementById("loadingBaoCaoVC");
     if (loadingEl) {
         loadingEl.style.display = "block";
         loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tính toán dữ liệu vận chuyển năm ${namCanLay} trên máy chủ...`;
     }
-
     const nhienLieu = Array(12).fill(0);
     const phiCauDuong = Array(12).fill(0);
     const phiCauDuongTBVS = Array(12).fill(0);
@@ -104,12 +91,9 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
     const luongSanLuong = Array(12).fill(0);
     const doanhThu = Array(12).fill(0);
     const km = Array(12).fill(0);
-
     const bienSoGoc = xeChon !== "ALL" ? cacheDanhSachXe?.get(xeChon) : null;
-
     try {
         const promAgg = [];
-
         // Vòng lặp 12 tháng lấy dữ liệu định lượng
         for (let thang = 1; thang <= 12; thang++) {
             // 1. NHIENLIEU (Server sum) - Chỉ áp dụng khi chọn Tất cả ngành ("All")
@@ -121,7 +105,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     nhienLieu[thang - 1] += s.data().tong || 0;
                 }));
             }
-
             // 2. EPASS (Server sum)
             const condsEpass = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsEpass.push(where("bienSo", "==", bienSoGoc));
@@ -131,7 +114,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     phiCauDuong[thang - 1] += s.data().tong || 0;
                 }
             }));
-
             // 3. BENCAUPHA (Server sum)
             const condsBcp = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
@@ -141,7 +123,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     phiCauDuong[thang - 1] += s.data().tong || 0;
                 }
             }));
-
             // 4. TUYENDUONG: Doanh thu & Km (Server sum)
             const condsTuyen = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (nganhChon && nganhChon !== "All") condsTuyen.push(where("nganh", "==", nganhChon));
@@ -152,7 +133,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 km[thang - 1] += s.data().tongKm || 0;
             }));
         }
-
         // 5. CHIPHI (Lọc theo năm / phương tiện và lấy trường chiPhiGoc / tienSon / tienTBVS theo ngành đã chọn)
         const condsChiPhi = [where("nam", "==", Number(namCanLay))];
         if (bienSoGoc) condsChiPhi.push(where("phuongTien", "==", bienSoGoc));
@@ -164,7 +144,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 if (!rawThang || rawThang < 1 || rawThang > 12) return;
                 const idx = rawThang - 1;
                 const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
-
                 if (hm === "bot") {
                     phiCauDuongTBVS[idx] += Number(d.tienTBVS ?? 0);
                     return;
@@ -177,10 +156,8 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                     }
                     return;
                 }
-
                 const tien = layTienChiPhiTheoNganh(d, nganhChon);
                 if (tien === 0) return;
-
                 if (hm === "thuê xe") {
                     thueXe[idx] += tien;
                 } else if (hm === "lương vị trí, phụ cấp tx" || hm === "trích bh, cđ: tx") {
@@ -196,9 +173,7 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 }
             });
         });
-
         await Promise.all([...promAgg, promChiPhi]);
-
         if (nganhChon === "TBVS") {
             for (let i = 0; i < 12; i++) {
                 phiCauDuong[i] = phiCauDuongTBVS[i];
@@ -208,7 +183,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 phiCauDuong[i] = phiCauDuong[i] - phiCauDuongTBVS[i];
             }
         }
-
         const ketQua = { thueXe, luongTaiXe, dangKiemBaoHiem, suaChuaXe, nhienLieu, phiCauDuong, luongKm, luongSanLuong, doanhThu, km, nganhChon };
         cacheBaoCaoVC.set(cacheKey, ketQua);
         return ketQua;
@@ -230,7 +204,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
         }
     }
 }
-
 function capNhatDropdownXeVC(dsXeMap) {
     const selXe = document.getElementById("bcVcXe");
     if (!selXe) return;
@@ -248,7 +221,6 @@ function capNhatDropdownXeVC(dsXeMap) {
         selXe.value = giaTriCu;
     }
 }
-
 function tongHopMaTranVC(duLieuNam) {
     const danhMuc = [
         { key: "thueXe", ten: "1. Thuê xe", loai: "DINH_PHI", thang: duLieuNam.thueXe },
@@ -260,11 +232,9 @@ function tongHopMaTranVC(duLieuNam) {
         { key: "luongKm", ten: "7. Lương km", loai: "BIEN_PHI", thang: duLieuNam.luongKm },
         { key: "luongSanLuong", ten: "8. Lương sản lượng", loai: "BIEN_PHI", thang: duLieuNam.luongSanLuong }
     ];
-
     const tongTheoThang = Array(12).fill(0);
     const bienPhiTheoThang = Array(12).fill(0);
     const dinhPhiTheoThang = Array(12).fill(0);
-
     danhMuc.forEach((c) => {
         for (let i = 0; i < 12; i++) {
             tongTheoThang[i] += c.thang[i];
@@ -272,7 +242,6 @@ function tongHopMaTranVC(duLieuNam) {
             else dinhPhiTheoThang[i] += c.thang[i];
         }
     });
-
     return {
         danhMuc,
         tongTheoThang,
@@ -282,7 +251,6 @@ function tongHopMaTranVC(duLieuNam) {
         km: duLieuNam.km
     };
 }
-
 function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
     const {
@@ -293,11 +261,9 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         doanhThu: dtTheoThang,
         km: kmTheoThang
     } = tongHopMaTranVC(duLieuNam);
-
     // Tính KPI theo tháng đang chọn hoặc cả năm
     let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0, tongKm = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
-
     if (thangChon === "ALL") {
         tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
         tongBP = bienPhiTheoThang.reduce((a, b) => a + b, 0);
@@ -311,7 +277,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         tongDP = dinhPhiTheoThang[idx];
         tongDT = dtTheoThang[idx];
         tongKm = kmTheoThang[idx];
-
         if (idx > 0 && tongTheoThang[idx - 1] > 0) {
             const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
             moTaSoSanh = `So với Tháng ${idx}: ${Number(pct) > 0 ? "+" : ""}${pct}%`;
@@ -319,7 +284,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             moTaSoSanh = `Chi tiết riêng Tháng ${thangChon}`;
         }
     }
-
     document.getElementById("bcVcKpiTong").textContent = dinhDangTienVND(tongCP);
     document.getElementById("bcVcKpiTongSub").textContent = moTaSoSanh;
     document.getElementById("bcVcKpiBienPhi").textContent = dinhDangTienVND(tongBP);
@@ -328,18 +292,15 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     document.getElementById("bcVcKpiDinhPhi").textContent = dinhDangTienVND(tongDP);
     document.getElementById("bcVcKpiDinhPhiSub").textContent =
         `Chiếm ${tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
-
     const donGiaKm = tongKm > 0 ? Math.round(tongCP / tongKm).toLocaleString("vi-VN") : "0";
     const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
     document.getElementById("bcVcKpiDonGia").textContent = `${donGiaKm} đ/km`;
     document.getElementById("bcVcKpiTyLeDT").textContent =
         `Chiếm ${tyLeDT}% doanh thu (${Math.round(tongKm).toLocaleString("vi-VN")} km)`;
-
     // Render Bảng Ma Trận 12 tháng trên app
     const tbody = document.getElementById("tbodyBcVcMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-
     let html = "";
     danhMuc.forEach((cat) => {
         const sumRow = cat.thang.reduce((a, b) => a + b, 0);
@@ -351,7 +312,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         }
         html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
     });
-
     html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ VẬN CHUYỂN</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
@@ -359,7 +319,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     }
     html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
     tbody.innerHTML = html;
-
     // Render Biểu đồ Chart.js (Kiểu cột lồng và đường theo 11 BAOCAO-SLDT)
     const labels12Thang = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
     const nganhChon = duLieuNam.nganhChon || chuanHoaNganhVC(nganhHienTai);
@@ -383,7 +342,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         dataSonHienThi = Array(12).fill(0);
         dataAllHienThi = [...dataTbvsHienThi];
     }
-
     const customDatalabelsChiPhiTrend = {
         id: "customDatalabelsChiPhiTrend",
         afterDatasetsDraw(chart) {
@@ -471,7 +429,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             ctx.restore();
         }
     };
-
     const ctxTrend = document.getElementById("chartBcVcTrend")?.getContext("2d");
     if (ctxTrend) {
         if (chartVcTrendInstance) chartVcTrendInstance.destroy();
@@ -554,42 +511,47 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             plugins: [customDatalabelsChiPhiTrend]
         });
     }
-        const canvasTrendEl = document.getElementById("chartBcVcTrend");
-        if (canvasTrendEl && canvasTrendEl.parentElement) {
-            let noteEl = document.getElementById("ghiChuPctChartBcVcTrend");
-            if (!noteEl) {
-                noteEl = document.createElement("div");
-                noteEl.id = "ghiChuPctChartBcVcTrend";
-                canvasTrendEl.parentElement.insertAdjacentElement("afterend", noteEl);
-            }
-            let sumTongKy = 0, sumSonKy = 0, sumTbvsKy = 0, textKyNote = "";
-            if (thangChon === "ALL") {
-                sumTongKy = arrTongAll.reduce((a, b) => a + b, 0);
-                sumSonKy = arrTongSon.reduce((a, b) => a + b, 0);
-                sumTbvsKy = arrTongTbvs.reduce((a, b) => a + b, 0);
-                textKyNote = "Cả năm";
-            } else {
-                const mIdx = Number(thangChon) - 1;
-                sumTongKy = arrTongAll[mIdx] || 0;
-                sumSonKy = arrTongSon[mIdx] || 0;
-                sumTbvsKy = arrTongTbvs[mIdx] || 0;
-                textKyNote = `Tháng ${thangChon}`;
-            }
-            const pctSonKy = sumTongKy > 0 ? ((sumSonKy / sumTongKy) * 100).toFixed(1) : "0.0";
-            const pctTbvsKy = sumTongKy > 0 ? Math.max(0, 100 - Number(pctSonKy)).toFixed(1) : "0.0";
-            noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
-            noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
+    const canvasTrendEl = document.getElementById("chartBcVcTrend");
+    if (canvasTrendEl && canvasTrendEl.parentElement) {
+        let noteEl = document.getElementById("ghiChuPctChartBcVcTrend");
+        if (!noteEl) {
+            noteEl = document.createElement("div");
+            noteEl.id = "ghiChuPctChartBcVcTrend";
+            canvasTrendEl.parentElement.insertAdjacentElement("afterend", noteEl);
         }
-
+        let sumTongKy = 0, sumSonKy = 0, sumTbvsKy = 0, textKyNote = "";
+        if (thangChon === "ALL") {
+            sumTongKy = arrTongAll.reduce((a, b) => a + b, 0);
+            sumSonKy = arrTongSon.reduce((a, b) => a + b, 0);
+            sumTbvsKy = arrTongTbvs.reduce((a, b) => a + b, 0);
+            textKyNote = "Cả năm";
+        } else {
+            const mIdx = Number(thangChon) - 1;
+            sumTongKy = arrTongAll[mIdx] || 0;
+            sumSonKy = arrTongSon[mIdx] || 0;
+            sumTbvsKy = arrTongTbvs[mIdx] || 0;
+            textKyNote = `Tháng ${thangChon}`;
+        }
+        const pctSonKy = sumTongKy > 0 ? ((sumSonKy / sumTongKy) * 100).toFixed(1) : "0.0";
+        const pctTbvsKy = sumTongKy > 0 ? Math.max(0, 100 - Number(pctSonKy)).toFixed(1) : "0.0";
+        noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
+        noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
+    }
+    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Cột lồng nhau qua 12 tháng + đường Tổng chi phí
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
         titlePie.textContent = "Cơ cấu Chi phí Vận chuyển qua 12 tháng";
     }
-
-    const dataTongHienThi = tongTheoThang.map((v) => v / 1000000);
-    const dataNlBotHienThi = duLieuNam.nhienLieu.map((v, i) => (Number(v || 0) + Number(duLieuNam.phiCauDuong[i] || 0)) / 1000000);
-    const dataNhanSuHienThi = duLieuNam.luongTaiXe.map((v, i) => (Number(v || 0) + Number(duLieuNam.luongKm[i] || 0) + Number(duLieuNam.luongSanLuong[i] || 0)) / 1000000);
-    const dataXeHienThi = duLieuNam.thueXe.map((v, i) => (Number(v || 0) + Number(duLieuNam.dangKiemBaoHiem[i] || 0) + Number(duLieuNam.suaChuaXe[i] || 0)) / 1000000);
+    const nhienLieuBot12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.nhienLieu?.[i] || 0) + (duLieuNam.phiCauDuong?.[i] || 0)) / 1000000
+    );
+    const nhanSu12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.luongTaiXe?.[i] || 0) + (duLieuNam.luongKm?.[i] || 0) + (duLieuNam.luongSanLuong?.[i] || 0)) / 1000000
+    );
+    const xe12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.thueXe?.[i] || 0) + (duLieuNam.dangKiemBaoHiem?.[i] || 0) + (duLieuNam.suaChuaXe?.[i] || 0)) / 1000000
+    );
+    const tongChiPhi12 = tongTheoThang.map((v) => (Number(v) || 0) / 1000000);
 
     const customDatalabelsCoCauVC = {
         id: "customDatalabelsCoCauVC",
@@ -597,36 +559,52 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             const { ctx, scales: { x, y } } = chart;
             ctx.save();
             const bottomY = y.getPixelForValue(0);
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
             for (let i = 0; i < 12; i++) {
                 const xPos = x.getPixelForValue(i);
-                const valTong = Number(dataTongHienThi[i] || 0);
-                const valNlBot = Number(dataNlBotHienThi[i] || 0);
-                const valNhanSu = Number(dataNhanSuHienThi[i] || 0);
-                const valXe = Number(dataXeHienThi[i] || 0);
-                const yTop = Math.min(y.getPixelForValue(valTong), y.getPixelForValue(valNlBot), y.getPixelForValue(valNhanSu), y.getPixelForValue(valXe));
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.font = "bold 10px Roboto, Arial, sans-serif";
-                if (valTong > 0) {
+                const vTong = Number(tongChiPhi12[i] || 0);
+                const vBlue = Number(nhienLieuBot12[i] || 0);
+                const vRed = Number(nhanSu12[i] || 0);
+                const vYellow = Number(xe12[i] || 0);
+
+                const yTopTong = y.getPixelForValue(vTong);
+                const yTopBlue = y.getPixelForValue(vBlue);
+                const yTopRed = y.getPixelForValue(vRed);
+                const yTopYellow = y.getPixelForValue(vYellow);
+
+                const highestTop = Math.min(yTopTong, yTopBlue, yTopRed, yTopYellow);
+                if (vTong > 0) {
                     ctx.fillStyle = "#d4ac0d";
-                    ctx.fillText(Math.round(valTong).toLocaleString("vi-VN"), xPos, yTop - 36);
+                    ctx.font = "bold 10px Roboto, Arial, sans-serif";
+                    ctx.fillText(Math.round(vTong).toLocaleString("vi-VN"), xPos, highestTop - 10);
                 }
-                if (valNlBot > 0) {
-                    ctx.fillStyle = "#3498db";
-                    ctx.fillText(Math.round(valNlBot).toLocaleString("vi-VN"), xPos, yTop - 24);
-                }
-                if (valNhanSu > 0) {
-                    ctx.fillStyle = "#e74c3c";
-                    ctx.fillText(Math.round(valNhanSu).toLocaleString("vi-VN"), xPos, yTop - 12);
-                }
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 8.5px Arial, sans-serif";
-                if (valTong > 0) {
-                    const pctNlBot = Math.round((valNlBot / valTong) * 100);
-                    const yTopNlBot = y.getPixelForValue(valNlBot);
-                    const hNlBot = bottomY - yTopNlBot;
-                    if (valNlBot > 0 && hNlBot >= 14) {
-                        ctx.fillText(`${pctNlBot}%`, xPos, yTopNlBot + hNlBot / 2);
+
+                // Tỷ trọng so với Tổng chi phí trong tháng hiển thị gọn trên các cột lồng
+                if (vTong > 0) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "bold 8.5px Arial, sans-serif";
+
+                    const pctBlue = Math.round((vBlue / vTong) * 100);
+                    const hBlue = bottomY - yTopBlue;
+                    if (vBlue > 0 && hBlue >= 14) {
+                        const yMidBlue = vRed > 0 && yTopRed < bottomY
+                            ? (yTopBlue + Math.min(bottomY, yTopRed)) / 2
+                            : yTopBlue + hBlue / 2;
+                        ctx.fillText(`${pctBlue}%`, xPos, yMidBlue);
+                    }
+
+                    const pctRed = Math.round((vRed / vTong) * 100);
+                    const hRed = bottomY - yTopRed;
+                    if (vRed > 0 && hRed >= 14) {
+                        ctx.fillText(`${pctRed}%`, xPos, yTopRed + hRed / 2);
+                    }
+
+                    const pctYellow = Math.round((vYellow / vTong) * 100);
+                    const hYellow = bottomY - yTopYellow;
+                    if (vYellow > 0 && hYellow >= 14) {
+                        ctx.fillStyle = "#1e293b";
+                        ctx.fillText(`${pctYellow}%`, xPos, yTopYellow + hYellow / 2);
                     }
                 }
             }
@@ -645,51 +623,51 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     {
                         type: "line",
                         label: "Tổng chi phí",
-                        data: dataTongHienThi,
+                        data: tongChiPhi12,
                         borderColor: "#f1c40f",
                         backgroundColor: "#f1c40f",
-                        borderWidth: 1.5,
+                        borderWidth: 2,
                         tension: 0,
-                        pointRadius: 0,
-                        pointHoverRadius: 0,
+                        pointRadius: 2.5,
+                        pointHoverRadius: 4,
                         fill: false,
                         order: 1
                     },
                     {
                         type: "bar",
-                        label: "Xe",
-                        data: dataXeHienThi,
-                        backgroundColor: "#f59e0b",
+                        label: "Nhiên liệu / BOT",
+                        data: nhienLieuBot12,
+                        backgroundColor: "#3498db",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.9,
+                        barPercentage: 0.85,
                         categoryPercentage: 0.8,
                         grouped: false,
-                        order: 4
+                        order: 2
                     },
                     {
                         type: "bar",
                         label: "Nhân sự",
-                        data: dataNhanSuHienThi,
+                        data: nhanSu12,
                         backgroundColor: "#e74c3c",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.75,
+                        barPercentage: 0.65,
                         categoryPercentage: 0.8,
                         grouped: false,
                         order: 3
                     },
                     {
                         type: "bar",
-                        label: "Nhiên liệu / BOT",
-                        data: dataNlBotHienThi,
-                        backgroundColor: "#3498db",
+                        label: "Xe",
+                        data: xe12,
+                        backgroundColor: "#f1c40f",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.6,
+                        barPercentage: 0.45,
                         categoryPercentage: 0.8,
                         grouped: false,
-                        order: 2
+                        order: 4
                     }
                 ]
             },
@@ -703,12 +681,8 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     },
                     y: {
                         beginAtZero: true,
-                        grace: "35%",
+                        grace: "25%",
                         grid: { color: "#f0f2f5" },
-                        ticks: {
-                            color: "#94a3b8",
-                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
-                        }
                         ticks: {
                             color: "#94a3b8",
                             callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
@@ -725,52 +699,28 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                             font: { size: 11 }
                         }
                     },
-                    tooltip: { enabled: false },
+                    tooltip: {
+                        enabled: true,
+                        callbacks: {
+                            label: (ctx) => {
+                                const valVnd = (Number(ctx.parsed.y) || 0) * 1000000;
+                                return `${ctx.dataset.label}: ${dinhDangTienVND(valVnd)}`;
+                            }
+                        }
+                    },
                     datalabels: { display: false }
                 }
             },
             plugins: [customDatalabelsCoCauVC]
         });
     }
-
-    const canvasPieEl = document.getElementById("chartBcVcPie");
-    if (canvasPieEl && canvasPieEl.parentElement) {
-        let notePieEl = document.getElementById("ghiChuPctChartBcVcPie");
-        if (!notePieEl) {
-            notePieEl = document.createElement("div");
-            notePieEl.id = "ghiChuPctChartBcVcPie";
-            canvasPieEl.parentElement.insertAdjacentElement("afterend", notePieEl);
-        }
-        let sumTongKy = 0, sumNlBotKy = 0, sumNhanSuKy = 0, sumXeKy = 0, textKyNote = "";
-        if (thangChon === "ALL") {
-            sumTongKy = tongTheoThang.reduce((a, b) => a + b, 0);
-            sumNlBotKy = dataNlBotHienThi.reduce((a, b) => a + b, 0) * 1000000;
-            sumNhanSuKy = dataNhanSuHienThi.reduce((a, b) => a + b, 0) * 1000000;
-            sumXeKy = dataXeHienThi.reduce((a, b) => a + b, 0) * 1000000;
-            textKyNote = "Cả năm";
-        } else {
-            const mIdx = Number(thangChon) - 1;
-            sumTongKy = tongTheoThang[mIdx] || 0;
-            sumNlBotKy = (dataNlBotHienThi[mIdx] || 0) * 1000000;
-            sumNhanSuKy = (dataNhanSuHienThi[mIdx] || 0) * 1000000;
-            sumXeKy = (dataXeHienThi[mIdx] || 0) * 1000000;
-            textKyNote = `Tháng ${thangChon}`;
-        }
-        const pctNlBotKy = sumTongKy > 0 ? ((sumNlBotKy / sumTongKy) * 100).toFixed(1) : "0.0";
-        const pctNhanSuKy = sumTongKy > 0 ? ((sumNhanSuKy / sumTongKy) * 100).toFixed(1) : "0.0";
-        const pctXeKy = sumTongKy > 0 ? ((sumXeKy / sumTongKy) * 100).toFixed(1) : "0.0";
-        notePieEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
-        notePieEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Nhiên liệu / BOT:</b> (${textKyNote}: <b style="color:#3498db;">${pctNlBotKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% Nhân sự:</b> (${textKyNote}: <b style="color:#e74c3c;">${pctNhanSuKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#f59e0b;border-radius:2px;"></span><b>% Xe:</b> (${textKyNote}: <b style="color:#f59e0b;">${pctXeKy}%</b>)</span>`;
-    }
 }
-
 // =========================================================================
 // NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
 // =========================================================================
 function ganNutXuatPdfVaExcelVC() {
     const btnTai = document.getElementById("btnTaiBaoCaoVC");
     if (!btnTai || !btnTai.parentNode) return;
-
     if (!document.getElementById("btnXuatPdfBaoCaoVC")) {
         const btnPdf = document.createElement("button");
         btnPdf.id = "btnXuatPdfBaoCaoVC";
@@ -782,7 +732,6 @@ function ganNutXuatPdfVaExcelVC() {
         btnPdf.addEventListener("click", () => window.xuatPdfBaoCaoVC());
         btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
     }
-
     const anchorBtn = document.getElementById("btnXuatPdfBaoCaoVC") || btnTai;
     if (!document.getElementById("btnXuatExcelBaoCaoVC")) {
         const btnXlsx = document.createElement("button");
@@ -796,11 +745,9 @@ function ganNutXuatPdfVaExcelVC() {
         anchorBtn.parentNode.insertBefore(btnXlsx, anchorBtn.nextSibling);
     }
 }
-
 function taiThuVienExcelJS() {
     if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
     if (excelJsLoadingPromise) return excelJsLoadingPromise;
-
     excelJsLoadingPromise = new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
@@ -811,24 +758,20 @@ function taiThuVienExcelJS() {
         script.onerror = () => reject(new Error("Không tải được thư viện ExcelJS từ CDN."));
         document.head.appendChild(script);
     });
-
     return excelJsLoadingPromise;
 }
-
 async function layDuLieuBaBangVC(nam, xeChon, nganhChon) {
     const [duLieuChinh, duLieuSon, duLieuTbvs] = await Promise.all([
         taiDuLieuBaoCaoVCTuServer(nam, xeChon, false, nganhChon),
         taiDuLieuBaoCaoVCTuServer(nam, xeChon, false, "Sơn"),
         taiDuLieuBaoCaoVCTuServer(nam, xeChon, false, "TBVS")
     ]);
-
     return {
         chinh: tongHopMaTranVC(duLieuChinh),
         son: tongHopMaTranVC(duLieuSon),
         tbvs: tongHopMaTranVC(duLieuTbvs)
     };
 }
-
 function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageBreakBefore = false) {
     const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
@@ -836,18 +779,15 @@ function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageB
     const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
     const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
     const pctBienPhiNam = tongCaNam > 0 ? ((tongBienPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-
     const rowsHtml = danhMuc
         .map((cat) => {
             const sumRow = cat.thang.reduce((a, b) => a + b, 0);
             const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-
             let cols = "";
             for (let m = 0; m < 12; m++) {
                 const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
                 cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
             }
-
             return `
                 <tr>
                     <td class="txt-left">${cat.ten}</td>
@@ -858,18 +798,15 @@ function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageB
             `;
         })
         .join("");
-
     let colsDinhPhi = "";
     let colsBienPhi = "";
     let colsTong = "";
-
     for (let m = 0; m < 12; m++) {
         const activeCls = m === colHighlight ? " col-active" : "";
         colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
         colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
         colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
     }
-
     return `
         <div class="${pageBreakBefore ? "page-break" : ""}">
             <div class="table-section-title">${tieuDeBang}</div>
@@ -919,7 +856,6 @@ function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageB
         </div>
     `;
 }
-
 export async function xuatPdfBaoCaoVC() {
     const btnPdf = document.getElementById("btnXuatPdfBaoCaoVC");
     const oldHtml = btnPdf ? btnPdf.innerHTML : "";
@@ -927,36 +863,29 @@ export async function xuatPdfBaoCaoVC() {
         btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         btnPdf.disabled = true;
     }
-
     try {
         khoiTaoBoLocNamVC();
         await taiDanhSachXeVC(false);
-
         const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
         const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
         const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
         const nganhChon = chuanHoaNganhVC(nganhHienTai);
-
         const { chinh, son, tbvs } = await layDuLieuBaBangVC(nam, xeChon, nganhChon);
         const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-
         const labelNganh =
             nganhChon === "Sơn"
                 ? "NGÀNH SƠN"
                 : nganhChon === "TBVS"
                   ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
                   : "TẤT CẢ NGÀNH (SƠN + TBVS)";
-
         const labelXe =
             xeChon === "ALL"
                 ? "TẤT CẢ XE"
                 : `XE ${cacheDanhSachXe?.get(xeChon) || xeChon}`;
-
         const labelKy =
             thangChon === "ALL"
                 ? `NĂM ${nam}`
                 : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
-
         const bangChinhHtml = taoHtmlBangPdfVC(
             `BÁO CÁO TỔNG HỢP CHI PHÍ VẬN CHUYỂN ${labelKy} — ${labelNganh} (${labelXe})`,
             chinh,
@@ -978,13 +907,11 @@ export async function xuatPdfBaoCaoVC() {
             "TỔNG CỘNG VẬN CHUYỂN — NGÀNH TBVS",
             true
         );
-
         const printWindow = window.open("", "_blank", "width=1280,height=860");
         if (!printWindow) {
             alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
             return;
         }
-
         printWindow.document.write(`
             <!DOCTYPE html>
             <html lang="vi">
@@ -1080,12 +1007,10 @@ export async function xuatPdfBaoCaoVC() {
                         <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-size:12px; cursor:pointer;">Đóng</button>
                     </div>
                 </div>
-
                 <div class="company-header">
                     CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>
                     BỘ PHẬN VẬN CHUYỂN & LOGISTICS
                 </div>
-
                 ${bangChinhHtml}
                 ${bangSonHtml}
                 ${bangTbvsHtml}
@@ -1103,35 +1028,29 @@ export async function xuatPdfBaoCaoVC() {
         }
     }
 }
-
 function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlight, labelTongCong) {
     const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
     const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
-
     const thinBorder = {
         top: { style: "thin", color: { argb: "FF000000" } },
         left: { style: "thin", color: { argb: "FF000000" } },
         bottom: { style: "thin", color: { argb: "FF000000" } },
         right: { style: "thin", color: { argb: "FF000000" } }
     };
-
     const fillHeader = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBFBFBF" } };
     const fillSubTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5E7EB" } };
     const fillTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFA6A6A6" } };
     const fillActiveCol = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
-
     const numFmtSo = '#,##0;-#,##0;"-"';
     const numFmtPct = "0.0%";
-
     ws.mergeCells(startRow, 1, startRow, 15);
     const titleCell = ws.getCell(startRow, 1);
     titleCell.value = tieuDeKhoi;
     titleCell.font = { name: "Times New Roman", size: 13, bold: true, color: { argb: "FF000000" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle" };
     ws.getRow(startRow).height = 24;
-
     const noteRowIdx = startRow + 1;
     ws.mergeCells(noteRowIdx, 1, noteRowIdx, 15);
     const noteCell = ws.getCell(noteRowIdx, 1);
@@ -1139,7 +1058,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
     noteCell.font = { name: "Times New Roman", size: 10.5, italic: true, color: { argb: "FF000000" } };
     noteCell.alignment = { horizontal: "right", vertical: "middle" };
     ws.getRow(noteRowIdx).height = 18;
-
     const headerRowIdx = startRow + 2;
     const headers = [
         "HẠNG MỤC CHI PHÍ",
@@ -1162,20 +1080,17 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
             wrapText: true
         };
     });
-
     let curRowIdx = headerRowIdx + 1;
     danhMuc.forEach((cat) => {
         const sumRow = cat.thang.reduce((a, b) => a + b, 0);
         const tyTrong = tongCaNam > 0 ? sumRow / tongCaNam : 0;
         const row = ws.getRow(curRowIdx);
         row.height = 19;
-
         const cTen = row.getCell(1);
         cTen.value = cat.ten;
         cTen.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
         cTen.border = thinBorder;
         cTen.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
-
         for (let m = 0; m < 12; m++) {
             const c = row.getCell(m + 2);
             c.value = Math.round(Number(cat.thang[m]) || 0);
@@ -1185,35 +1100,29 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
             c.alignment = { horizontal: "right", vertical: "middle" };
             if (m === colHighlight) c.fill = fillActiveCol;
         }
-
         const cSum = row.getCell(14);
         cSum.value = Math.round(Number(sumRow) || 0);
         cSum.numFmt = numFmtSo;
         cSum.font = { name: "Times New Roman", size: 10, bold: true, color: { argb: "FF000000" } };
         cSum.border = thinBorder;
         cSum.alignment = { horizontal: "right", vertical: "middle" };
-
         const cPct = row.getCell(15);
         cPct.value = tyTrong;
         cPct.numFmt = numFmtPct;
         cPct.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
         cPct.border = thinBorder;
         cPct.alignment = { horizontal: "right", vertical: "middle" };
-
         curRowIdx++;
     });
-
     const ghiDongTong = (rowIdx, nhan, arrThang, tongNam, pctNam, fillStyle, fontSize = 10) => {
         const row = ws.getRow(rowIdx);
         row.height = 20;
-
         const cNhan = row.getCell(1);
         cNhan.value = nhan;
         cNhan.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
         cNhan.fill = fillStyle;
         cNhan.border = thinBorder;
         cNhan.alignment = { horizontal: "left", vertical: "middle" };
-
         for (let m = 0; m < 12; m++) {
             const c = row.getCell(m + 2);
             c.value = Math.round(Number(arrThang[m]) || 0);
@@ -1223,7 +1132,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
             c.border = thinBorder;
             c.alignment = { horizontal: "right", vertical: "middle" };
         }
-
         const cTong = row.getCell(14);
         cTong.value = Math.round(Number(tongNam) || 0);
         cTong.numFmt = numFmtSo;
@@ -1231,7 +1139,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         cTong.fill = fillStyle;
         cTong.border = thinBorder;
         cTong.alignment = { horizontal: "right", vertical: "middle" };
-
         const cTyTrong = row.getCell(15);
         cTyTrong.value = pctNam;
         cTyTrong.numFmt = numFmtPct;
@@ -1240,7 +1147,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         cTyTrong.border = thinBorder;
         cTyTrong.alignment = { horizontal: "right", vertical: "middle" };
     };
-
     ghiDongTong(
         curRowIdx,
         "CỘNG ĐỊNH PHÍ",
@@ -1251,7 +1157,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         10
     );
     curRowIdx++;
-
     ghiDongTong(
         curRowIdx,
         "CỘNG BIẾN PHÍ",
@@ -1262,7 +1167,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         10
     );
     curRowIdx++;
-
     ghiDongTong(
         curRowIdx,
         labelTongCong,
@@ -1272,10 +1176,8 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         fillTotal,
         10.5
     );
-
     return curRowIdx + 1;
 }
-
 export async function xuatExcelBaoCaoVC() {
     const btnXlsx = document.getElementById("btnXuatExcelBaoCaoVC");
     const oldHtml = btnXlsx ? btnXlsx.innerHTML : "";
@@ -1283,43 +1185,35 @@ export async function xuatExcelBaoCaoVC() {
         btnXlsx.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         btnXlsx.disabled = true;
     }
-
     try {
         khoiTaoBoLocNamVC();
         await taiDanhSachXeVC(false);
         const ExcelJS = await taiThuVienExcelJS();
-
         const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
         const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
         const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
         const nganhChon = chuanHoaNganhVC(nganhHienTai);
-
         const { chinh, son, tbvs } = await layDuLieuBaBangVC(nam, xeChon, nganhChon);
         const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-
         const labelNganh =
             nganhChon === "Sơn"
                 ? "NGÀNH SƠN"
                 : nganhChon === "TBVS"
                   ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
                   : "TẤT CẢ NGÀNH (SƠN + TBVS)";
-
         const labelXe =
             xeChon === "ALL"
                 ? "TẤT CẢ XE"
                 : `XE ${cacheDanhSachXe?.get(xeChon) || xeChon}`;
-
         const labelKy =
             thangChon === "ALL"
                 ? `NĂM ${nam}`
                 : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
-
         const wb = new ExcelJS.Workbook();
         wb.creator = "HAMACO";
         const ws = wb.addWorksheet("BaoCaoChiPhiVanChuyen", {
             pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
         });
-
         ws.columns = [
             { width: 38 },
             { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 },
@@ -1327,12 +1221,10 @@ export async function xuatExcelBaoCaoVC() {
             { width: 17 },
             { width: 11 }
         ];
-
         const cHeader = ws.getCell(1, 1);
         cHeader.value = "CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG - BỘ PHẬN VẬN CHUYỂN & LOGISTICS";
         cHeader.font = { name: "Times New Roman", size: 11, bold: true, color: { argb: "FF000000" } };
         ws.getRow(1).height = 20;
-
         let nextRow = 3;
         nextRow = ghiKhoiBangVaoSheetExcelVC(
             ws,
@@ -1342,7 +1234,6 @@ export async function xuatExcelBaoCaoVC() {
             colHighlight,
             "TỔNG CỘNG CHI PHÍ VẬN CHUYỂN"
         );
-
         nextRow += 1;
         nextRow = ghiKhoiBangVaoSheetExcelVC(
             ws,
@@ -1352,7 +1243,6 @@ export async function xuatExcelBaoCaoVC() {
             colHighlight,
             "TỔNG CỘNG VẬN CHUYỂN — NGÀNH SƠN"
         );
-
         nextRow += 1;
         ghiKhoiBangVaoSheetExcelVC(
             ws,
@@ -1362,7 +1252,6 @@ export async function xuatExcelBaoCaoVC() {
             colHighlight,
             "TỔNG CỘNG VẬN CHUYỂN — NGÀNH TBVS"
         );
-
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], {
             type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -1388,7 +1277,6 @@ export async function xuatExcelBaoCaoVC() {
         }
     }
 }
-
 async function xuLyDoiNamHoacXeVC(batBuocTaiLai = false) {
     const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
     const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
@@ -1406,11 +1294,9 @@ async function xuLyDoiNamHoacXeVC(batBuocTaiLai = false) {
     const duLieuHienTai = nganhChon === "Sơn" ? duLieuSon : nganhChon === "TBVS" ? duLieuTbvs : duLieuAll;
     renderGiaoDienBaoCaoVC(duLieuHienTai, duLieuBaNganh);
 }
-
 window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     khoiTaoBoLocNamVC();
     ganNutXuatPdfVaExcelVC();
-
     if (!daKhoiTaoSuKienVC) {
         document.getElementById("bcVcNam")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
         document.getElementById("bcVcThang")?.addEventListener("change", () => {
@@ -1436,7 +1322,6 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
             }
         });
         document.getElementById("bcVcXe")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
-
         const xuLyDoiNganh = (e) => {
             nganhHienTai = chuanHoaNganhVC(e.target.value);
             window.nganhHienTai = nganhHienTai;
@@ -1446,7 +1331,6 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
             }
             xuLyDoiNamHoacXeVC(false);
         };
-
         document.getElementById("boLocNganh")?.addEventListener("change", xuLyDoiNganh);
         document.getElementById("bcVcNganh")?.addEventListener("change", xuLyDoiNganh);
         document.getElementById("btnTaiBaoCaoVC")?.addEventListener("click", () => {
@@ -1455,11 +1339,9 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
         });
         daKhoiTaoSuKienVC = true;
     }
-
     const dsXeMap = await taiDanhSachXeVC(batBuocTaiLai);
     capNhatDropdownXeVC(dsXeMap);
     await xuLyDoiNamHoacXeVC(batBuocTaiLai);
 };
-
 window.xuatPdfBaoCaoVC = xuatPdfBaoCaoVC;
 window.xuatExcelBaoCaoVC = xuatExcelBaoCaoVC;
