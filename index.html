@@ -19,6 +19,17 @@
     <link rel="stylesheet" href="style.css">
 
     <style>
+        .vung-bieu-do-ba-ngang {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 1024px) {
+            .vung-bieu-do-ba-ngang {
+                grid-template-columns: 1fr;
+            }
+        }
         .thanh-tab-menu-tren {
             display: flex;
             align-items: stretch;
@@ -411,8 +422,8 @@
                     </div>
                 </div>
 
-                <!-- 2 Biểu đồ: Diễn biến 12 tháng & Cơ cấu (Tròn) -->
-                <div class="vung-bieu-do-doi-ngang" style="margin-bottom: 14px;">
+                <!-- 3 Biểu đồ nằm ngang trên máy tính -->
+                <div class="vung-bieu-do-ba-ngang">
                     <div class="KHUNG-CON-TRONG-TAB" style="min-height: 290px;">
                         <h3 class="tieu-de-bieu-do">Diễn biến Chi phí Vận chuyển qua 12 tháng</h3>
                         <div style="height: 250px; position: relative;">
@@ -425,13 +436,11 @@
                             <canvas id="chartBcVcPie"></canvas>
                         </div>
                     </div>
-                </div>
-
-                <!-- Biểu đồ thanh ngang: Cơ cấu Chi phí theo 4 nhóm (Sơn / TBVS) -->
-                <div class="KHUNG-CON-TRONG-TAB" style="min-height: 290px; margin-bottom: 14px;">
-                    <h3 class="tieu-de-bieu-do" id="titleChartBcVcBar4">Cơ cấu Chi phí theo 4 nhóm</h3>
-                    <div style="height: 250px; position: relative;">
-                        <canvas id="chartBcVcBar4"></canvas>
+                    <div class="KHUNG-CON-TRONG-TAB" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcVcBar4">Cơ cấu Chi phí theo 4 nhóm</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcVcBar4"></canvas>
+                        </div>
                     </div>
                 </div>
 
@@ -1295,6 +1304,5 @@
     <script type="module" src="EPASS.JS"></script>
     <script type="module" src="BEN-CAU-PHA.JS"></script>
     <script type="module" src="PHITINH.JS"></script>
-    <!-- Giữ nguyên các thẻ <script> còn lại ở cuối file gốc của bạn -->
 </body>
 </html>
