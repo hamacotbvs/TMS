@@ -297,15 +297,14 @@ function layHoacTaoCanvasPie5Nhom() {
             card5.className = card3.className || "";
             card5.style.cssText = cardStyle;
             card5.innerHTML = `
-                <div id="titleChartBcVcPie5Nhom" style="font-weight: 700; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; text-align: center;">
-                    Cơ cấu Chi phí Vận chuyển theo 5 nhóm
-                </div>
                 <div style="position: relative; height: 290px; width: 100%;">
                     <canvas id="chartBcVcPie5Nhom"></canvas>
                 </div>
             `;
             rowWrap.appendChild(card5);
         } else {
+            const oldTitle5 = document.getElementById("titleChartBcVcPie5Nhom");
+            if (oldTitle5) oldTitle5.remove();
             card5.style.cssText = cardStyle;
             if (card5.parentElement !== rowWrap) {
                 rowWrap.appendChild(card5);
@@ -812,7 +811,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         );
     }
 
-    // 2. Biểu đồ tròn 5 nhóm (Định phí / Sửa xe - Nhiên liệu - BOT - Lương km - Lương sản lượng)
+    // 2. Biểu đồ tròn 5 nhóm (Định phí - Nhiên liệu - BOT - Lương km - Lương sản lượng)
     const tongDinhPhiSuaXe =
         layTongNhomTheoKy(duLieuNam.thueXe) +
         layTongNhomTheoKy(duLieuNam.luongTaiXe) +
@@ -824,7 +823,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const tongLuongSanLuong5 = layTongNhomTheoKy(duLieuNam.luongSanLuong);
 
     const pie5Values = [tongDinhPhiSuaXe, tongNhienLieu5, tongBot5, tongLuongKm5, tongLuongSanLuong5];
-    const pie5Labels = ["Định phí / Sửa xe", "Nhiên liệu", "BOT", "Lương km", "Lương sản lượng"];
+    const pie5Labels = ["Định phí", "Nhiên liệu", "BOT", "Lương km", "Lương sản lượng"];
     const pie5Colors = ["#3498db", "#e74c3c", "#f1c40f", "#10b981", "#8b5cf6"];
 
     let pie5SonValues = [0, 0, 0, 0, 0];
@@ -842,7 +841,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         chartVcPie5NhomInstance = renderBieuDoTronCoNganh(
             ctxPie5,
             chartVcPie5NhomInstance,
-            `Cơ cấu Chi phí Vận chuyển theo 5 nhóm ${suffixKy}`,
+            null,
             pie5Labels,
             pie5Values,
             pie5SonValues,
