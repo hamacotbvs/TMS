@@ -472,27 +472,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         }
     };
 
-    let titleTrend = document.getElementById("titleChartBcVcTrend");
-    if (!titleTrend) {
-        const canvasEl = document.getElementById("chartBcVcTrend");
-        const container = canvasEl?.closest(".chart-container, .card, .chart-card, .card-body") || canvasEl?.parentElement;
-        titleTrend = container?.querySelector("h3, h4, h5, .chart-title, .card-title");
-        if (titleTrend) {
-            titleTrend.id = "titleChartBcVcTrend";
-        } else if (container) {
-            titleTrend = document.createElement("div");
-            titleTrend.id = "titleChartBcVcTrend";
-            titleTrend.className = "chart-title fw-bold text-center mb-2";
-            container.insertBefore(titleTrend, container.firstChild);
-        }
-    }
-    if (titleTrend) {
-        titleTrend.textContent =
-            thangChon === "ALL"
-                ? "Chi tiết phân bổ Chi phí Vận chuyển qua 12 tháng"
-                : `Chi tiết phân bổ Chi phí Vận chuyển qua 12 tháng (Tháng ${thangChon})`;
-    }
-
     const ctxTrend = document.getElementById("chartBcVcTrend")?.getContext("2d");
     if (ctxTrend) {
         if (chartVcTrendInstance) chartVcTrendInstance.destroy();
@@ -1338,4 +1317,3 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
 
 window.xuatPdfBaoCaoVC = xuatPdfBaoCaoVC;
 window.xuatExcelBaoCaoVC = xuatExcelBaoCaoVC;
-
