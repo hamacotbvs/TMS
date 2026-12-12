@@ -537,7 +537,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
     }
-    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính + tỷ lệ Sơn (%) / TBVS (%) bên dưới %
+    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính + ...Tr trên % và Sơn (%) / TBVS (%) bên dưới %
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
         titlePie.textContent =
@@ -606,6 +606,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             meta.data.forEach((arc, idx) => {
                 const val = Number(pieValues[idx] || 0);
                 if (val <= 0) return;
+                const valTr = Math.round(val / 1000000).toLocaleString("vi-VN") + "Tr";
                 const pct = ((val / total) * 100).toFixed(1) + "%";
                 const valSon = Number(pieSonValues[idx] || 0);
                 const valTbvs = Number(pieTbvsValues[idx] || 0);
@@ -628,14 +629,18 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 const pos = arc.tooltipPosition();
                 ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
 
-                // Dòng 1: % tổng của nhóm phí
+                // Dòng 1: ...Tr nằm trên %
                 ctx.font = "bold 11px Arial, sans-serif";
-                ctx.fillText(pct, pos.x, pos.y - 12);
+                ctx.fillText(valTr, pos.x, pos.y - 18);
 
-                // Dòng 2 & 3: Sơn (%) và TBVS (%) bên dưới %
+                // Dòng 2: % tổng của nhóm phí
+                ctx.font = "bold 11px Arial, sans-serif";
+                ctx.fillText(pct, pos.x, pos.y - 6);
+
+                // Dòng 3 & 4: Sơn (%) và TBVS (%) bên dưới %
                 ctx.font = "bold 9.5px Arial, sans-serif";
-                ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 1);
-                ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 12);
+                ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
+                ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 18);
             });
             ctx.restore();
         }
