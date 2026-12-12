@@ -537,7 +537,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
     }
-    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính (Nhiên liệu / BOT - Nhân Sự - Xe)
+    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính + tỷ lệ Sơn (%) / TBVS (%) bên dưới %
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
         titlePie.textContent =
@@ -552,6 +552,19 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         }
         return Number(arr12[Number(thangChon) - 1] || 0);
     };
+    const layBaNhomTuMaTran = (maTran) => {
+        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0];
+        const byKey = {};
+        maTran.danhMuc.forEach((c) => {
+            byKey[c.key] = layTongNhomTheoKy(c.thang);
+        });
+        return [
+            (byKey.nhienLieu || 0) + (byKey.phiCauDuong || 0),
+            (byKey.luongTaiXe || 0) + (byKey.luongKm || 0) + (byKey.luongSanLuong || 0),
+            (byKey.thueXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0)
+        ];
+    };
+
     const tongNhienLieuBot =
         layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
     const tongNhanSu =
@@ -566,6 +579,18 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const pieValues = [tongNhienLieuBot, tongNhanSu, tongXe];
     const pieLabels = ["Nhiên liệu / BOT", "Nhân Sự", "Xe"];
     const pieColors = ["#3498db", "#e74c3c", "#f1c40f"];
+
+    // Tính giá trị 3 nhóm cho Sơn và TBVS để hiển thị % bên dưới mỗi miếng bánh
+    let pieSonValues = [0, 0, 0];
+    let pieTbvsValues = [0, 0, 0];
+    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
+        pieSonValues = layBaNhomTuMaTran(duLieuBaNganh.son);
+        pieTbvsValues = layBaNhomTuMaTran(duLieuBaNganh.tbvs);
+    } else if (nganhChon === "Sơn") {
+        pieSonValues = [...pieValues];
+    } else if (nganhChon === "TBVS") {
+        pieTbvsValues = [...pieValues];
+    }
 
     const customDatalabelsPieVC = {
         id: "customDatalabelsPieVC",
@@ -582,10 +607,35 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 const val = Number(pieValues[idx] || 0);
                 if (val <= 0) return;
                 const pct = ((val / total) * 100).toFixed(1) + "%";
+                const valSon = Number(pieSonValues[idx] || 0);
+                const valTbvs = Number(pieTbvsValues[idx] || 0);
+                const tongNhomHaiNganh = valSon + valTbvs;
+
+                let pctSon = "0.0";
+                let pctTbvs = "0.0";
+                if (nganhChon === "Sơn") {
+                    pctSon = "100.0";
+                    pctTbvs = "0.0";
+                } else if (nganhChon === "TBVS") {
+                    pctSon = "0.0";
+                    pctTbvs = "100.0";
+                } else if (tongNhomHaiNganh > 0) {
+                    const pS = (valSon / tongNhomHaiNganh) * 100;
+                    pctSon = pS.toFixed(1);
+                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
+                }
+
                 const pos = arc.tooltipPosition();
                 ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
+
+                // Dòng 1: % tổng của nhóm phí
                 ctx.font = "bold 11px Arial, sans-serif";
-                ctx.fillText(pct, pos.x, pos.y);
+                ctx.fillText(pct, pos.x, pos.y - 12);
+
+                // Dòng 2 & 3: Sơn (%) và TBVS (%) bên dưới %
+                ctx.font = "bold 9.5px Arial, sans-serif";
+                ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 1);
+                ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 12);
             });
             ctx.restore();
         }
@@ -623,10 +673,16 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     tooltip: {
                         callbacks: {
                             label: (ctx) => {
+                                const idx = ctx.dataIndex;
                                 const val = Number(ctx.parsed) || 0;
                                 const total = pieValues.reduce((a, b) => a + b, 0);
                                 const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
-                                return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%)`;
+                                const valSon = Number(pieSonValues[idx] || 0);
+                                const valTbvs = Number(pieTbvsValues[idx] || 0);
+                                const tongHai = valSon + valTbvs;
+                                const pSon = nganhChon === "Sơn" ? "100.0" : nganhChon === "TBVS" ? "0.0" : tongHai > 0 ? ((valSon / tongHai) * 100).toFixed(1) : "0.0";
+                                const pTbvs = nganhChon === "TBVS" ? "100.0" : nganhChon === "Sơn" ? "0.0" : tongHai > 0 ? Math.max(0, 100 - Number(pSon)).toFixed(1) : "0.0";
+                                return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%) — Sơn: ${pSon}% | TBVS: ${pTbvs}%`;
                             }
                         }
                     },
