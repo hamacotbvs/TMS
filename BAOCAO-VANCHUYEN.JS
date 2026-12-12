@@ -583,38 +583,155 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
 
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
-        titlePie.textContent =
-            thangChon === "ALL"
-                ? "Cơ cấu Chi phí Vận chuyển (Cả năm)"
-                : `Cơ cấu Chi phí Vận chuyển (Tháng ${thangChon})`;
+        titlePie.textContent = "Cơ cấu Chi phí Vận chuyển qua 12 tháng";
     }
 
-    const pieValues = danhMuc.map((c) =>
-        thangChon === "ALL" ? c.thang.reduce((a, b) => a + b, 0) : c.thang[Number(thangChon) - 1]
-    );
+    const dataTongHienThi = tongTheoThang.map((v) => v / 1000000);
+    const dataNlBotHienThi = duLieuNam.nhienLieu.map((v, i) => (Number(v || 0) + Number(duLieuNam.phiCauDuong[i] || 0)) / 1000000);
+    const dataNhanSuHienThi = duLieuNam.luongTaiXe.map((v, i) => (Number(v || 0) + Number(duLieuNam.luongKm[i] || 0) + Number(duLieuNam.luongSanLuong[i] || 0)) / 1000000);
+    const dataXeHienThi = duLieuNam.thueXe.map((v, i) => (Number(v || 0) + Number(duLieuNam.dangKiemBaoHiem[i] || 0) + Number(duLieuNam.suaChuaXe[i] || 0)) / 1000000);
+
+    const customDatalabelsCoCauVC = {
+        id: "customDatalabelsCoCauVC",
+        afterDatasetsDraw(chart) {
+            const { ctx, scales: { x, y } } = chart;
+            ctx.save();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = "bold 10px Roboto, Arial, sans-serif";
+            for (let i = 0; i < 12; i++) {
+                const xPos = x.getPixelForValue(i);
+                const valTong = Number(dataTongHienThi[i] || 0);
+                if (valTong > 0) {
+                    const yTop = y.getPixelForValue(valTong);
+                    ctx.fillStyle = "#d4ac0d";
+                    ctx.fillText(Math.round(valTong).toLocaleString("vi-VN"), xPos, yTop - 12);
+                }
+            }
+            ctx.restore();
+        }
+    };
 
     const ctxPie = document.getElementById("chartBcVcPie")?.getContext("2d");
     if (ctxPie) {
         if (chartVcPieInstance) chartVcPieInstance.destroy();
         chartVcPieInstance = new Chart(ctxPie, {
-            type: "doughnut",
+            type: "bar",
             data: {
-                labels: danhMuc.map((c) => c.ten.replace(/^\d+\.\s*/, "")),
-                datasets: [{ data: pieValues, backgroundColor: ["#0082C8", "#f59e0b", "#10b981", "#6366f1", "#ef4444", "#64748b", "#06b6d4", "#8b5cf6"] }]
+                labels: labels12Thang,
+                datasets: [
+                    {
+                        type: "line",
+                        label: "Tổng chi phí",
+                        data: dataTongHienThi,
+                        borderColor: "#f1c40f",
+                        backgroundColor: "#f1c40f",
+                        borderWidth: 1.5,
+                        tension: 0,
+                        pointRadius: 0,
+                        pointHoverRadius: 0,
+                        fill: false,
+                        order: 1
+                    },
+                    {
+                        type: "bar",
+                        label: "Nhiên liệu / BOT",
+                        data: dataNlBotHienThi,
+                        backgroundColor: "#3498db",
+                        borderRadius: 4,
+                        borderSkipped: "bottom",
+                        barPercentage: 0.8,
+                        categoryPercentage: 0.8,
+                        order: 2
+                    },
+                    {
+                        type: "bar",
+                        label: "Nhân sự",
+                        data: dataNhanSuHienThi,
+                        backgroundColor: "#e74c3c",
+                        borderRadius: 4,
+                        borderSkipped: "bottom",
+                        barPercentage: 0.8,
+                        categoryPercentage: 0.8,
+                        order: 3
+                    },
+                    {
+                        type: "bar",
+                        label: "Xe",
+                        data: dataXeHienThi,
+                        backgroundColor: "#f59e0b",
+                        borderRadius: 4,
+                        borderSkipped: "bottom",
+                        barPercentage: 0.8,
+                        categoryPercentage: 0.8,
+                        order: 4
+                    }
+                ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.label}: ${dinhDangTienVND(ctx.parsed)}`
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: "#94a3b8", font: { size: 12 } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grace: "35%",
+                        grid: { color: "#f0f2f5" },
+                        ticks: {
+                            color: "#94a3b8",
+                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
                         }
                     }
+                },
+                plugins: {
+                    legend: {
+                        position: "top",
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: "rectRounded",
+                            boxWidth: 12,
+                            font: { size: 11 }
+                        }
+                    },
+                    tooltip: { enabled: true },
+                    datalabels: { display: false }
                 }
-            }
+            },
+            plugins: [customDatalabelsCoCauVC]
         });
+    }
+
+    const canvasPieEl = document.getElementById("chartBcVcPie");
+    if (canvasPieEl && canvasPieEl.parentElement) {
+        let notePieEl = document.getElementById("ghiChuPctChartBcVcPie");
+        if (!notePieEl) {
+            notePieEl = document.createElement("div");
+            notePieEl.id = "ghiChuPctChartBcVcPie";
+            canvasPieEl.parentElement.insertAdjacentElement("afterend", notePieEl);
+        }
+        let sumTongKy = 0, sumNlBotKy = 0, sumNhanSuKy = 0, sumXeKy = 0, textKyNote = "";
+        if (thangChon === "ALL") {
+            sumTongKy = tongTheoThang.reduce((a, b) => a + b, 0);
+            sumNlBotKy = dataNlBotHienThi.reduce((a, b) => a + b, 0) * 1000000;
+            sumNhanSuKy = dataNhanSuHienThi.reduce((a, b) => a + b, 0) * 1000000;
+            sumXeKy = dataXeHienThi.reduce((a, b) => a + b, 0) * 1000000;
+            textKyNote = "Cả năm";
+        } else {
+            const mIdx = Number(thangChon) - 1;
+            sumTongKy = tongTheoThang[mIdx] || 0;
+            sumNlBotKy = (dataNlBotHienThi[mIdx] || 0) * 1000000;
+            sumNhanSuKy = (dataNhanSuHienThi[mIdx] || 0) * 1000000;
+            sumXeKy = (dataXeHienThi[mIdx] || 0) * 1000000;
+            textKyNote = `Tháng ${thangChon}`;
+        }
+        const pctNlBotKy = sumTongKy > 0 ? ((sumNlBotKy / sumTongKy) * 100).toFixed(1) : "0.0";
+        const pctNhanSuKy = sumTongKy > 0 ? ((sumNhanSuKy / sumTongKy) * 100).toFixed(1) : "0.0";
+        const pctXeKy = sumTongKy > 0 ? ((sumXeKy / sumTongKy) * 100).toFixed(1) : "0.0";
+        notePieEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
+        notePieEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Nhiên liệu / BOT:</b> (${textKyNote}: <b style="color:#3498db;">${pctNlBotKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% Nhân sự:</b> (${textKyNote}: <b style="color:#e74c3c;">${pctNhanSuKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#f59e0b;border-radius:2px;"></span><b>% Xe:</b> (${textKyNote}: <b style="color:#f59e0b;">${pctXeKy}%</b>)</span>`;
     }
 }
 
