@@ -596,16 +596,38 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         afterDatasetsDraw(chart) {
             const { ctx, scales: { x, y } } = chart;
             ctx.save();
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.font = "bold 10px Roboto, Arial, sans-serif";
+            const bottomY = y.getPixelForValue(0);
             for (let i = 0; i < 12; i++) {
                 const xPos = x.getPixelForValue(i);
                 const valTong = Number(dataTongHienThi[i] || 0);
+                const valNlBot = Number(dataNlBotHienThi[i] || 0);
+                const valNhanSu = Number(dataNhanSuHienThi[i] || 0);
+                const valXe = Number(dataXeHienThi[i] || 0);
+                const yTop = Math.min(y.getPixelForValue(valTong), y.getPixelForValue(valNlBot), y.getPixelForValue(valNhanSu), y.getPixelForValue(valXe));
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.font = "bold 10px Roboto, Arial, sans-serif";
                 if (valTong > 0) {
-                    const yTop = y.getPixelForValue(valTong);
                     ctx.fillStyle = "#d4ac0d";
-                    ctx.fillText(Math.round(valTong).toLocaleString("vi-VN"), xPos, yTop - 12);
+                    ctx.fillText(Math.round(valTong).toLocaleString("vi-VN"), xPos, yTop - 36);
+                }
+                if (valNlBot > 0) {
+                    ctx.fillStyle = "#3498db";
+                    ctx.fillText(Math.round(valNlBot).toLocaleString("vi-VN"), xPos, yTop - 24);
+                }
+                if (valNhanSu > 0) {
+                    ctx.fillStyle = "#e74c3c";
+                    ctx.fillText(Math.round(valNhanSu).toLocaleString("vi-VN"), xPos, yTop - 12);
+                }
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 8.5px Arial, sans-serif";
+                if (valTong > 0) {
+                    const pctNlBot = Math.round((valNlBot / valTong) * 100);
+                    const yTopNlBot = y.getPixelForValue(valNlBot);
+                    const hNlBot = bottomY - yTopNlBot;
+                    if (valNlBot > 0 && hNlBot >= 14) {
+                        ctx.fillText(`${pctNlBot}%`, xPos, yTopNlBot + hNlBot / 2);
+                    }
                 }
             }
             ctx.restore();
@@ -635,14 +657,15 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     },
                     {
                         type: "bar",
-                        label: "Nhiên liệu / BOT",
-                        data: dataNlBotHienThi,
-                        backgroundColor: "#3498db",
+                        label: "Xe",
+                        data: dataXeHienThi,
+                        backgroundColor: "#f59e0b",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.8,
+                        barPercentage: 0.9,
                         categoryPercentage: 0.8,
-                        order: 2
+                        grouped: false,
+                        order: 4
                     },
                     {
                         type: "bar",
@@ -651,20 +674,22 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         backgroundColor: "#e74c3c",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.8,
+                        barPercentage: 0.75,
                         categoryPercentage: 0.8,
+                        grouped: false,
                         order: 3
                     },
                     {
                         type: "bar",
-                        label: "Xe",
-                        data: dataXeHienThi,
-                        backgroundColor: "#f59e0b",
+                        label: "Nhiên liệu / BOT",
+                        data: dataNlBotHienThi,
+                        backgroundColor: "#3498db",
                         borderRadius: 4,
                         borderSkipped: "bottom",
-                        barPercentage: 0.8,
+                        barPercentage: 0.6,
                         categoryPercentage: 0.8,
-                        order: 4
+                        grouped: false,
+                        order: 2
                     }
                 ]
             },
@@ -684,6 +709,10 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                             color: "#94a3b8",
                             callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
                         }
+                        ticks: {
+                            color: "#94a3b8",
+                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
+                        }
                     }
                 },
                 plugins: {
@@ -696,7 +725,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                             font: { size: 11 }
                         }
                     },
-                    tooltip: { enabled: true },
+                    tooltip: { enabled: false },
                     datalabels: { display: false }
                 }
             },
