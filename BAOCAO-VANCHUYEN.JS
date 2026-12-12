@@ -3,8 +3,7 @@ const db = window.db;
 let cacheDanhSachXe = null;
 const cacheBaoCaoVC = new Map();
 let chartVcTrendInstance = null;
-let chartVcPie3NhomInstance = null;
-let chartVcPie4NhomInstance = null;
+let chartVcPieInstance = null;
 let daKhoiTaoSuKienVC = false;
 let excelJsLoadingPromise = null;
 let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
@@ -251,240 +250,6 @@ function tongHopMaTranVC(duLieuNam) {
         doanhThu: duLieuNam.doanhThu,
         km: duLieuNam.km
     };
-}
-function chuanBiBaKhungBieuDoDocLap() {
-    const trendCanvas = document.getElementById("chartBcVcTrend");
-    const pie3Canvas = document.getElementById("chartBcVcPie");
-
-    const frameStyle =
-        "display: block; width: 100%; margin: 12px 0 0 0; background: transparent; border: none; border-radius: 0; padding: 0; box-sizing: border-box;";
-
-    // Khung 1: Biểu đồ cột độc lập
-    let khungCot = document.getElementById("khungBieuDoCotVC");
-    if (trendCanvas) {
-        khungCot =
-            khungCot ||
-            trendCanvas.closest(".card, .box, .panel, .chart-card") ||
-            trendCanvas.parentElement;
-        if (khungCot) {
-            khungCot.id = "khungBieuDoCotVC";
-            khungCot.className = "";
-            khungCot.style.cssText = frameStyle;
-            if (trendCanvas.parentElement && trendCanvas.parentElement !== khungCot) {
-                trendCanvas.parentElement.style.cssText = "position: relative; height: 290px; width: 100%;";
-            }
-        }
-    }
-
-    // Khung 2: Biểu đồ tròn Cơ cấu 3 nhóm độc lập
-    let khungTron3 =
-        document.getElementById("khungBieuDoTron3NhomVC") ||
-        document.getElementById("blockBieuDoCoCau3Nhom") ||
-        document.getElementById("cardChartBcVcPie3Nhom") ||
-        pie3Canvas?.closest(".card, .box, .panel, .chart-card") ||
-        pie3Canvas?.parentElement;
-
-    const parentRoot = khungTron3?.parentElement || khungCot?.parentElement;
-
-    // Gỡ bỏ wrapper lưới cũ nếu tồn tại
-    const oldGridWrap = document.getElementById("rowBieuDoTronVC");
-    if (oldGridWrap && oldGridWrap.parentElement) {
-        if (khungTron3 && khungTron3.parentElement === oldGridWrap) {
-            oldGridWrap.parentElement.insertBefore(khungTron3, oldGridWrap);
-        }
-        const oldCard5 = document.getElementById("cardChartBcVcPie5Nhom");
-        if (oldCard5 && oldCard5.id !== "khungBieuDoTron4NhomVC" && oldCard5.id !== "blockBieuDoCoCau4Nhom") {
-            oldCard5.remove();
-        }
-        if (oldGridWrap.children.length === 0) {
-            oldGridWrap.remove();
-        }
-    }
-
-    if (khungTron3) {
-        khungTron3.id = "khungBieuDoTron3NhomVC";
-        khungTron3.className = "";
-        khungTron3.style.cssText = frameStyle;
-        if (khungCot && khungTron3.parentElement === khungCot.parentElement) {
-            khungCot.parentElement.insertBefore(khungTron3, khungCot.nextSibling);
-        }
-
-        let title3El = document.getElementById("titleBieuDoCoCau3Nhom");
-        if (!title3El) {
-            title3El = document.createElement("div");
-            title3El.id = "titleBieuDoCoCau3Nhom";
-            title3El.style.cssText =
-                "font-size: 13px; font-weight: 700; color: #1e293b; text-align: center; margin-bottom: 4px;";
-            khungTron3.insertBefore(title3El, khungTron3.firstChild);
-        }
-
-        if (pie3Canvas && pie3Canvas.parentElement) {
-            pie3Canvas.parentElement.style.cssText = "position: relative; height: 270px; width: 100%;";
-        }
-    }
-
-    // Khung 3: Biểu đồ tròn Cơ cấu 4 nhóm độc lập
-    let khungTron4 =
-        document.getElementById("khungBieuDoTron4NhomVC") ||
-        document.getElementById("blockBieuDoCoCau4Nhom");
-
-    if (!khungTron4 && parentRoot) {
-        khungTron4 = document.createElement("div");
-        khungTron4.id = "khungBieuDoTron4NhomVC";
-        khungTron4.style.cssText = frameStyle;
-        khungTron4.innerHTML = `
-            <div id="titleBieuDoCoCau4Nhom" style="font-size: 13px; font-weight: 700; color: #1e293b; text-align: center; margin-bottom: 4px;"></div>
-            <div style="position: relative; height: 270px; width: 100%;">
-                <canvas id="chartBcVcPie4Nhom"></canvas>
-            </div>
-        `;
-        if (khungTron3 && khungTron3.parentElement === parentRoot) {
-            parentRoot.insertBefore(khungTron4, khungTron3.nextSibling);
-        } else {
-            parentRoot.appendChild(khungTron4);
-        }
-    } else if (khungTron4) {
-        khungTron4.id = "khungBieuDoTron4NhomVC";
-        khungTron4.className = "";
-        khungTron4.style.cssText = frameStyle;
-        if (khungTron3 && khungTron4.parentElement === khungTron3.parentElement) {
-            khungTron3.parentElement.insertBefore(khungTron4, khungTron3.nextSibling);
-        }
-    }
-
-    const canvas4 = document.getElementById("chartBcVcPie4Nhom");
-    return {
-        ctx3: pie3Canvas ? pie3Canvas.getContext("2d") : null,
-        ctx4: canvas4 ? canvas4.getContext("2d") : null,
-        title3El: document.getElementById("titleBieuDoCoCau3Nhom"),
-        title4El: document.getElementById("titleBieuDoCoCau4Nhom")
-    };
-}
-function renderBieuDoTronDocLap(canvasCtx, existingInstance, titleEl, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
-    if (titleEl && titleText) {
-        titleEl.textContent = titleText;
-    }
-    if (!canvasCtx) return existingInstance;
-    if (existingInstance) existingInstance.destroy();
-
-    const customDatalabelsPie = {
-        id: "customDatalabelsPie_" + Math.random().toString(36).slice(2, 7),
-        afterDatasetsDraw(chart) {
-            const { ctx } = chart;
-            const meta = chart.getDatasetMeta(0);
-            if (!meta || !meta.data) return;
-            const total = pieValues.reduce((a, b) => a + (Number(b) || 0), 0);
-            if (total <= 0) return;
-            ctx.save();
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            meta.data.forEach((arc, idx) => {
-                const val = Number(pieValues[idx] || 0);
-                if (val <= 0) return;
-                const pctNum = (val / total) * 100;
-                const valTr = Math.round(val / 1000000).toLocaleString("vi-VN") + "Tr";
-                const pct = pctNum.toFixed(1) + "%";
-                const valSon = Number(pieSonValues[idx] || 0);
-                const valTbvs = Number(pieTbvsValues[idx] || 0);
-                const tongNhomHaiNganh = valSon + valTbvs;
-
-                let pctSon = "0.0";
-                let pctTbvs = "0.0";
-                if (nganhChon === "Sơn") {
-                    pctSon = "100.0";
-                    pctTbvs = "0.0";
-                } else if (nganhChon === "TBVS") {
-                    pctSon = "0.0";
-                    pctTbvs = "100.0";
-                } else if (tongNhomHaiNganh > 0) {
-                    const pS = (valSon / tongNhomHaiNganh) * 100;
-                    pctSon = pS.toFixed(1);
-                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
-                }
-
-                const pos = arc.tooltipPosition();
-                const isDark = darkTextIndices.includes(idx);
-
-                if (pctNum >= 11) {
-                    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
-                    ctx.font = "bold 10.5px Arial, sans-serif";
-                    ctx.fillText(valTr, pos.x, pos.y - 17);
-                    ctx.fillText(pct, pos.x, pos.y - 5);
-                    ctx.font = "bold 9px Arial, sans-serif";
-                    ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
-                    ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 17);
-                } else if (pctNum >= 6) {
-                    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
-                    ctx.font = "bold 9.5px Arial, sans-serif";
-                    ctx.fillText(valTr, pos.x, pos.y - 6);
-                    ctx.fillText(pct, pos.x, pos.y + 6);
-                } else {
-                    const midAngle = (arc.startAngle + arc.endAngle) / 2;
-                    const outerR = arc.outerRadius || 95;
-                    const labelR = outerR + 18;
-                    const lx = (arc.x ?? chart.chartArea.left + (chart.chartArea.right - chart.chartArea.left) / 2) + Math.cos(midAngle) * labelR;
-                    const ly = (arc.y ?? chart.chartArea.top + (chart.chartArea.bottom - chart.chartArea.top) / 2) + Math.sin(midAngle) * labelR;
-                    ctx.fillStyle = "#1e293b";
-                    ctx.font = "bold 9.5px Arial, sans-serif";
-                    ctx.fillText(`${valTr} (${pct})`, lx, ly);
-                }
-            });
-            ctx.restore();
-        }
-    };
-
-    return new Chart(canvasCtx, {
-        type: "pie",
-        data: {
-            labels: pieLabels,
-            datasets: [
-                {
-                    data: pieValues,
-                    backgroundColor: pieColors,
-                    borderColor: "#ffffff",
-                    borderWidth: 2,
-                    radius: "80%"
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            layout: {
-                padding: 12
-            },
-            plugins: {
-                legend: {
-                    position: "bottom",
-                    labels: {
-                        usePointStyle: true,
-                        pointStyle: "rectRounded",
-                        boxWidth: 12,
-                        padding: 10,
-                        font: { size: 11 }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: (ctx) => {
-                            const idx = ctx.dataIndex;
-                            const val = Number(ctx.parsed) || 0;
-                            const total = pieValues.reduce((a, b) => a + b, 0);
-                            const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
-                            const valSon = Number(pieSonValues[idx] || 0);
-                            const valTbvs = Number(pieTbvsValues[idx] || 0);
-                            const tongHai = valSon + valTbvs;
-                            const pSon = nganhChon === "Sơn" ? "100.0" : nganhChon === "TBVS" ? "0.0" : tongHai > 0 ? ((valSon / tongHai) * 100).toFixed(1) : "0.0";
-                            const pTbvs = nganhChon === "TBVS" ? "100.0" : nganhChon === "Sơn" ? "0.0" : tongHai > 0 ? Math.max(0, 100 - Number(pSon)).toFixed(1) : "0.0";
-                            return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%) — Sơn: ${pSon}% | TBVS: ${pTbvs}%`;
-                        }
-                    }
-                },
-                datalabels: { display: false }
-            }
-        },
-        plugins: [customDatalabelsPie]
-    });
 }
 function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
@@ -772,126 +537,211 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
     }
+    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Cột lồng nhau theo độ rộng 0.85 / 0.65 / 0.45 từng tháng + đường Tổng chi phí
+    const titlePie = document.getElementById("titleChartBcVcPie");
+    if (titlePie) {
+        titlePie.textContent = "Cơ cấu Chi phí Vận chuyển qua 12 tháng";
+    }
+    const nhienLieuBot12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.nhienLieu?.[i] || 0) + (duLieuNam.phiCauDuong?.[i] || 0)) / 1000000
+    );
+    const nhanSu12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.luongTaiXe?.[i] || 0) + (duLieuNam.luongKm?.[i] || 0) + (duLieuNam.luongSanLuong?.[i] || 0)) / 1000000
+    );
+    const xe12 = Array.from({ length: 12 }, (_, i) =>
+        ((duLieuNam.thueXe?.[i] || 0) + (duLieuNam.dangKiemBaoHiem?.[i] || 0) + (duLieuNam.suaChuaXe?.[i] || 0)) / 1000000
+    );
+    const tongChiPhi12 = tongTheoThang.map((v) => (Number(v) || 0) / 1000000);
 
-    const layTongNhomTheoKy = (arr12) => {
-        if (!Array.isArray(arr12)) return 0;
-        if (thangChon === "ALL") {
-            return arr12.reduce((a, b) => a + (Number(b) || 0), 0);
+    // Tính hệ số 0.85 / 0.65 / 0.45 theo giá trị từng nhóm trong từng tháng
+    const heSoRongThang = Array.from({ length: 12 }, (_, i) => {
+        const items = [
+            { id: "blue", val: Number(nhienLieuBot12[i] || 0) },
+            { id: "red", val: Number(nhanSu12[i] || 0) },
+            { id: "yellow", val: Number(xe12[i] || 0) }
+        ];
+        items.sort((a, b) => b.val - a.val);
+        const widths = [0.85, 0.65, 0.45];
+        const mapW = {};
+        items.forEach((it, rank) => {
+            mapW[it.id] = widths[rank];
+        });
+        return mapW;
+    });
+
+    const nestedBarsAndLinePlugin = {
+        id: "nestedBarsAndLinePlugin",
+        afterDatasetsDraw(chart) {
+            const { ctx, scales: { x, y } } = chart;
+            ctx.save();
+            const bottomY = y.getPixelForValue(0);
+            const stepX = labels12Thang.length > 1
+                ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0))
+                : (x.right - x.left) / 12;
+            const maxBarSlotWidth = stepX * 0.8;
+
+            for (let i = 0; i < 12; i++) {
+                const xPos = x.getPixelForValue(i);
+                const vTong = Number(tongChiPhi12[i] || 0);
+                const vBlue = Number(nhienLieuBot12[i] || 0);
+                const vRed = Number(nhanSu12[i] || 0);
+                const vYellow = Number(xe12[i] || 0);
+
+                const groups = [
+                    { id: "blue", val: vBlue, color: "#3498db", widthRatio: heSoRongThang[i].blue },
+                    { id: "red", val: vRed, color: "#e74c3c", widthRatio: heSoRongThang[i].red },
+                    { id: "yellow", val: vYellow, color: "#f1c40f", widthRatio: heSoRongThang[i].yellow }
+                ];
+
+                // Vẽ cột từ rộng nhất (0.85) xuống hẹp nhất (0.45) để cột nhỏ nằm trên cột lớn
+                const drawOrder = [...groups].sort((a, b) => b.widthRatio - a.widthRatio);
+                drawOrder.forEach((g) => {
+                    if (g.val <= 0) return;
+                    const yTop = y.getPixelForValue(g.val);
+                    const h = bottomY - yTop;
+                    if (h <= 0) return;
+                    const w = maxBarSlotWidth * g.widthRatio;
+                    ctx.fillStyle = g.color;
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === "function") {
+                        ctx.roundRect(xPos - w / 2, yTop, w, h, [4, 4, 0, 0]);
+                    } else {
+                        ctx.rect(xPos - w / 2, yTop, w, h);
+                    }
+                    ctx.fill();
+                });
+
+                // Hiển thị dữ liệu theo nhóm phía trên giống biểu đồ chi tiết phân bổ 12 tháng
+                const yTopTong = y.getPixelForValue(vTong);
+                const yTopBlue = y.getPixelForValue(vBlue);
+                const yTopRed = y.getPixelForValue(vRed);
+                const yTopYellow = y.getPixelForValue(vYellow);
+                const yTop = Math.min(yTopTong, yTopBlue, yTopRed, yTopYellow);
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
+
+                if (vTong > 0) {
+                    ctx.fillStyle = "#d4ac0d";
+                    ctx.fillText(Math.round(vTong).toLocaleString("vi-VN"), xPos, yTop - 48);
+                }
+                if (vBlue > 0) {
+                    ctx.fillStyle = "#3498db";
+                    ctx.fillText(Math.round(vBlue).toLocaleString("vi-VN"), xPos, yTop - 36);
+                }
+                if (vRed > 0) {
+                    ctx.fillStyle = "#e74c3c";
+                    ctx.fillText(Math.round(vRed).toLocaleString("vi-VN"), xPos, yTop - 24);
+                }
+                if (vYellow > 0) {
+                    ctx.fillStyle = "#ca8a04";
+                    ctx.fillText(Math.round(vYellow).toLocaleString("vi-VN"), xPos, yTop - 12);
+                }
+            }
+            ctx.restore();
         }
-        return Number(arr12[Number(thangChon) - 1] || 0);
     };
-    const layBaNhomTuMaTran = (maTran) => {
-        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0];
-        const byKey = {};
-        maTran.danhMuc.forEach((c) => {
-            byKey[c.key] = layTongNhomTheoKy(c.thang);
+
+    const ctxPie = document.getElementById("chartBcVcPie")?.getContext("2d");
+    if (ctxPie) {
+        if (chartVcPieInstance) chartVcPieInstance.destroy();
+        chartVcPieInstance = new Chart(ctxPie, {
+            type: "line",
+            data: {
+                labels: labels12Thang,
+                datasets: [
+                    {
+                        type: "line",
+                        label: "Tổng chi phí",
+                        data: tongChiPhi12,
+                        borderColor: "#f1c40f",
+                        backgroundColor: "#f1c40f",
+                        borderWidth: 2,
+                        tension: 0,
+                        pointRadius: 2.5,
+                        pointHoverRadius: 4,
+                        fill: false,
+                        order: 1
+                    },
+                    {
+                        type: "bar",
+                        label: "Nhiên liệu / BOT",
+                        data: Array(12).fill(0),
+                        backgroundColor: "#3498db",
+                        borderRadius: 4,
+                        order: 2
+                    },
+                    {
+                        type: "bar",
+                        label: "Nhân sự",
+                        data: Array(12).fill(0),
+                        backgroundColor: "#e74c3c",
+                        borderRadius: 4,
+                        order: 3
+                    },
+                    {
+                        type: "bar",
+                        label: "Xe",
+                        data: Array(12).fill(0),
+                        backgroundColor: "#f1c40f",
+                        borderRadius: 4,
+                        order: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: "#94a3b8", font: { size: 12 } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grace: "35%",
+                        grid: { color: "#f0f2f5" },
+                        ticks: {
+                            color: "#94a3b8",
+                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: "top",
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: "rectRounded",
+                            boxWidth: 12,
+                            font: { size: 11 }
+                        }
+                    },
+                    tooltip: {
+                        enabled: true,
+                        callbacks: {
+                            label: (ctx) => {
+                                const idx = ctx.dataIndex;
+                                if (ctx.datasetIndex === 0) {
+                                    return `Tổng chi phí: ${dinhDangTienVND((tongChiPhi12[idx] || 0) * 1000000)}`;
+                                }
+                                if (ctx.datasetIndex === 1) {
+                                    return `Nhiên liệu / BOT: ${dinhDangTienVND((nhienLieuBot12[idx] || 0) * 1000000)}`;
+                                }
+                                if (ctx.datasetIndex === 2) {
+                                    return `Nhân sự: ${dinhDangTienVND((nhanSu12[idx] || 0) * 1000000)}`;
+                                }
+                                return `Xe: ${dinhDangTienVND((xe12[idx] || 0) * 1000000)}`;
+                            }
+                        }
+                    },
+                    datalabels: { display: false }
+                }
+            },
+            plugins: [nestedBarsAndLinePlugin]
         });
-        return [
-            (byKey.nhienLieu || 0) + (byKey.phiCauDuong || 0),
-            (byKey.luongTaiXe || 0) + (byKey.luongKm || 0) + (byKey.luongSanLuong || 0),
-            (byKey.thueXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0)
-        ];
-    };
-    const layBonNhomTuMaTran = (maTran) => {
-        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0];
-        const byKey = {};
-        maTran.danhMuc.forEach((c) => {
-            byKey[c.key] = layTongNhomTheoKy(c.thang);
-        });
-        return [
-            (byKey.thueXe || 0) + (byKey.luongTaiXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0),
-            (byKey.nhienLieu || 0) + (byKey.phiCauDuong || 0),
-            byKey.luongKm || 0,
-            byKey.luongSanLuong || 0
-        ];
-    };
-
-    const { ctx3, ctx4, title3El, title4El } = chuanBiBaKhungBieuDoDocLap();
-    const titlePieOld = document.getElementById("titleChartBcVcPie");
-    if (titlePieOld) titlePieOld.textContent = "";
-
-    const suffixKy = thangChon === "ALL" ? "Cả năm" : `Tháng ${thangChon}`;
-
-    // Khung 2: Biểu đồ tròn độc lập — Cơ cấu 3 nhóm
-    const tongNhienLieuBot =
-        layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
-    const tongNhanSu =
-        layTongNhomTheoKy(duLieuNam.luongTaiXe) +
-        layTongNhomTheoKy(duLieuNam.luongKm) +
-        layTongNhomTheoKy(duLieuNam.luongSanLuong);
-    const tongXe =
-        layTongNhomTheoKy(duLieuNam.thueXe) +
-        layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
-        layTongNhomTheoKy(duLieuNam.suaChuaXe);
-
-    const pie3Values = [tongNhienLieuBot, tongNhanSu, tongXe];
-    const pie3Labels = ["Nhiên liệu / BOT", "Nhân Sự", "Xe"];
-    const pie3Colors = ["#3498db", "#e74c3c", "#f1c40f"];
-
-    let pie3SonValues = [0, 0, 0];
-    let pie3TbvsValues = [0, 0, 0];
-    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pie3SonValues = layBaNhomTuMaTran(duLieuBaNganh.son);
-        pie3TbvsValues = layBaNhomTuMaTran(duLieuBaNganh.tbvs);
-    } else if (nganhChon === "Sơn") {
-        pie3SonValues = [...pie3Values];
-    } else if (nganhChon === "TBVS") {
-        pie3TbvsValues = [...pie3Values];
     }
-
-    chartVcPie3NhomInstance = renderBieuDoTronDocLap(
-        ctx3,
-        chartVcPie3NhomInstance,
-        title3El,
-        `Cơ cấu 3 nhóm (${suffixKy})`,
-        pie3Labels,
-        pie3Values,
-        pie3SonValues,
-        pie3TbvsValues,
-        pie3Colors,
-        nganhChon,
-        [2]
-    );
-
-    // Khung 3: Biểu đồ tròn độc lập — Cơ cấu 4 nhóm
-    const tongDinhPhi =
-        layTongNhomTheoKy(duLieuNam.thueXe) +
-        layTongNhomTheoKy(duLieuNam.luongTaiXe) +
-        layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
-        layTongNhomTheoKy(duLieuNam.suaChuaXe);
-    const tongNhienLieuVaBot =
-        layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
-    const tongLuongKm = layTongNhomTheoKy(duLieuNam.luongKm);
-    const tongLuongSanLuong = layTongNhomTheoKy(duLieuNam.luongSanLuong);
-
-    const pie4Values = [tongDinhPhi, tongNhienLieuVaBot, tongLuongKm, tongLuongSanLuong];
-    const pie4Labels = ["Định phí", "Nhiên liệu / BOT", "Lương km", "Lương sản lượng"];
-    const pie4Colors = ["#3498db", "#e74c3c", "#10b981", "#8b5cf6"];
-
-    let pie4SonValues = [0, 0, 0, 0];
-    let pie4TbvsValues = [0, 0, 0, 0];
-    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pie4SonValues = layBonNhomTuMaTran(duLieuBaNganh.son);
-        pie4TbvsValues = layBonNhomTuMaTran(duLieuBaNganh.tbvs);
-    } else if (nganhChon === "Sơn") {
-        pie4SonValues = [...pie4Values];
-    } else if (nganhChon === "TBVS") {
-        pie4TbvsValues = [...pie4Values];
-    }
-
-    chartVcPie4NhomInstance = renderBieuDoTronDocLap(
-        ctx4,
-        chartVcPie4NhomInstance,
-        title4El,
-        `Cơ cấu 4 nhóm (${suffixKy})`,
-        pie4Labels,
-        pie4Values,
-        pie4SonValues,
-        pie4TbvsValues,
-        pie4Colors,
-        nganhChon,
-        []
-    );
 }
 // =========================================================================
 // NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
