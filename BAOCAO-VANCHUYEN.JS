@@ -727,13 +727,13 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         });
     }
 
-    // 3. Biểu đồ thanh ngang xếp chồng: Cơ cấu Chi phí theo 4 nhóm (% Sơn / % TBVS)
+    // 3. Biểu đồ cột dọc xếp chồng theo % tỷ trọng (Khung cao = 100%)
     const titleBar4 = document.getElementById("titleChartBcVcBar4");
     if (titleBar4) {
         titleBar4.textContent =
             thangChon === "ALL"
-                ? "Cơ cấu Chi phí theo 4 nhóm (Cả năm)"
-                : `Cơ cấu Chi phí theo 4 nhóm (Tháng ${thangChon})`;
+                ? "Cơ cấu Chi phí theo 4 nhóm (% - Cả năm)"
+                : `Cơ cấu Chi phí theo 4 nhóm (% - Tháng ${thangChon})`;
     }
 
     const layBonNhomTuMaTran = (maTran) => {
@@ -783,9 +783,30 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         bar4SonValues = [0, 0, 0, 0];
     }
 
-    const bar4SonTr = bar4SonValues.map((v) => v / 1000000);
-    const bar4TbvsTr = bar4TbvsValues.map((v) => v / 1000000);
     const tongBonNhom = bar4TongAll.reduce((a, b) => a + b, 0);
+    const bar4PctTong = bar4Labels.map((_, i) =>
+        tongBonNhom > 0 ? (Number(bar4TongAll[i] || 0) / tongBonNhom) * 100 : 0
+    );
+    const bar4SonPctHeight = bar4Labels.map((_, i) => {
+        const tongPct = bar4PctTong[i];
+        const vSon = Number(bar4SonValues[i] || 0);
+        const vTbvs = Number(bar4TbvsValues[i] || 0);
+        const tongHai = vSon + vTbvs;
+        if (tongPct <= 0 || tongHai <= 0) return 0;
+        if (nganhChon === "Sơn") return tongPct;
+        if (nganhChon === "TBVS") return 0;
+        return tongPct * (vSon / tongHai);
+    });
+    const bar4TbvsPctHeight = bar4Labels.map((_, i) => {
+        const tongPct = bar4PctTong[i];
+        const vSon = Number(bar4SonValues[i] || 0);
+        const vTbvs = Number(bar4TbvsValues[i] || 0);
+        const tongHai = vSon + vTbvs;
+        if (tongPct <= 0 || tongHai <= 0) return 0;
+        if (nganhChon === "TBVS") return tongPct;
+        if (nganhChon === "Sơn") return 0;
+        return Math.max(0, tongPct - bar4SonPctHeight[i]);
+    });
 
     const customDatalabelsBar4VC = {
         id: "customDatalabelsBar4VC",
@@ -796,62 +817,48 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             if (!metaSon?.data || !metaTbvs?.data) return;
 
             ctx.save();
+            ctx.textAlign = "center";
             ctx.textBaseline = "middle";
 
             for (let i = 0; i < bar4Labels.length; i++) {
-                const valSon = Number(bar4SonValues[i] || 0);
-                const valTbvs = Number(bar4TbvsValues[i] || 0);
-                const valAll = Number(bar4TongAll[i] || 0);
-                const tongHai = valSon + valTbvs;
-
-                let pctSon = "0.0";
-                let pctTbvs = "0.0";
-                if (nganhChon === "Sơn") {
-                    pctSon = "100.0";
-                    pctTbvs = "0.0";
-                } else if (nganhChon === "TBVS") {
-                    pctSon = "0.0";
-                    pctTbvs = "100.0";
-                } else if (tongHai > 0) {
-                    pctSon = ((valSon / tongHai) * 100).toFixed(1);
-                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
-                }
+                const pctNhom = bar4PctTong[i];
+                if (pctNhom <= 0) continue;
 
                 const barSon = metaSon.data[i];
-                if (barSon && valSon > 0) {
-                    const widthSon = Math.abs(barSon.x - barSon.base);
-                    if (widthSon >= 42) {
-                        ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 10px Arial, sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillText(`${pctSon}%`, barSon.base + widthSon / 2, barSon.y);
-                    }
-                }
-
                 const barTbvs = metaTbvs.data[i];
-                if (barTbvs && valTbvs > 0) {
-                    const widthTbvs = Math.abs(barTbvs.x - barTbvs.base);
-                    if (widthTbvs >= 42) {
+                const yTop = Math.min(
+                    barSon ? barSon.y : Infinity,
+                    barTbvs ? barTbvs.y : Infinity
+                );
+                const xPos = barSon ? barSon.x : barTbvs ? barTbvs.x : 0;
+                const valTr = Math.round((bar4TongAll[i] || 0) / 1000000).toLocaleString("vi-VN") + "tr";
+
+                ctx.fillStyle = "#1e293b";
+                ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
+                ctx.fillText(`${pctNhom.toFixed(1)}% (${valTr})`, xPos, yTop - 12);
+
+                const tongHai = (bar4SonValues[i] || 0) + (bar4TbvsValues[i] || 0);
+                if (barSon && bar4SonPctHeight[i] > 0) {
+                    const hSon = Math.abs(barSon.base - barSon.y);
+                    if (hSon >= 16) {
+                        const shareSon = nganhChon === "Sơn"
+                            ? 100
+                            : tongHai > 0 ? ((bar4SonValues[i] || 0) / tongHai) * 100 : 0;
                         ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 10px Arial, sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillText(`${pctTbvs}%`, barTbvs.base + widthTbvs / 2, barTbvs.y);
+                        ctx.font = "bold 9.5px Arial, sans-serif";
+                        ctx.fillText(`Sơn ${shareSon.toFixed(0)}%`, xPos, barSon.y + hSon / 2);
                     }
                 }
-
-                const xEnd = Math.max(barSon ? barSon.x : 0, barTbvs ? barTbvs.x : 0);
-                const yMid = barSon ? barSon.y : barTbvs ? barTbvs.y : 0;
-                if (valAll > 0) {
-                    const valTr = Math.round(valAll / 1000000).toLocaleString("vi-VN") + "tr";
-                    const pctNhom = tongBonNhom > 0 ? ((valAll / tongBonNhom) * 100).toFixed(1) : "0.0";
-                    ctx.fillStyle = "#1e293b";
-                    ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillText(
-                        `${valTr} (${pctNhom}%)`,
-                        xEnd + 6,
-                        yMid
-                    );
+                if (barTbvs && bar4TbvsPctHeight[i] > 0) {
+                    const hTbvs = Math.abs(barTbvs.base - barTbvs.y);
+                    if (hTbvs >= 16) {
+                        const shareTbvs = nganhChon === "TBVS"
+                            ? 100
+                            : tongHai > 0 ? ((bar4TbvsValues[i] || 0) / tongHai) * 100 : 0;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = "bold 9.5px Arial, sans-serif";
+                        ctx.fillText(`TBVS ${shareTbvs.toFixed(0)}%`, xPos, barTbvs.y + hTbvs / 2);
+                    }
                 }
             }
             ctx.restore();
@@ -868,45 +875,47 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 datasets: [
                     {
                         label: "Ngành Sơn",
-                        data: bar4SonTr,
+                        data: bar4SonPctHeight,
                         backgroundColor: "#3498db",
                         borderRadius: 4,
-                        barPercentage: 0.65,
-                        categoryPercentage: 0.8
+                        barPercentage: 0.55,
+                        categoryPercentage: 0.75
                     },
                     {
                         label: "Ngành TBVS",
-                        data: bar4TbvsTr,
+                        data: bar4TbvsPctHeight,
                         backgroundColor: "#e74c3c",
                         borderRadius: 4,
-                        barPercentage: 0.65,
-                        categoryPercentage: 0.8
+                        barPercentage: 0.55,
+                        categoryPercentage: 0.75
                     }
                 ]
             },
             options: {
-                indexAxis: "y",
+                indexAxis: "x",
                 responsive: true,
                 maintainAspectRatio: false,
                 layout: {
-                    padding: { right: 110 }
+                    padding: { top: 24 }
                 },
                 scales: {
                     x: {
-                        stacked: true,
-                        beginAtZero: true,
-                        grid: { color: "#f0f2f5" },
-                        ticks: {
-                            color: "#94a3b8",
-                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
-                        }
-                    },
-                    y: {
                         stacked: true,
                         grid: { display: false },
                         ticks: {
                             color: "#1e293b",
                             font: { size: 12, weight: "bold" }
+                        }
+                    },
+                    y: {
+                        stacked: true,
+                        min: 0,
+                        max: 100,
+                        grid: { color: "#f0f2f5" },
+                        ticks: {
+                            stepSize: 20,
+                            color: "#94a3b8",
+                            callback: (val) => `${val}%`
                         }
                     }
                 },
@@ -926,8 +935,9 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                                 const idx = ctx.dataIndex;
                                 const valVnd = ctx.datasetIndex === 0 ? bar4SonValues[idx] : bar4TbvsValues[idx];
                                 const tongHai = (bar4SonValues[idx] || 0) + (bar4TbvsValues[idx] || 0);
-                                const pct = tongHai > 0 ? ((valVnd / tongHai) * 100).toFixed(1) : "0.0";
-                                return `${ctx.dataset.label}: ${dinhDangTienVND(valVnd)} (${pct}%)`;
+                                const pctTrongNhom = tongHai > 0 ? ((valVnd / tongHai) * 100).toFixed(1) : "0.0";
+                                const pctTong4Nhom = tongBonNhom > 0 ? ((valVnd / tongBonNhom) * 100).toFixed(1) : "0.0";
+                                return `${ctx.dataset.label}: ${dinhDangTienVND(valVnd)} (${pctTrongNhom}% nhóm / ${pctTong4Nhom}% tổng)`;
                             }
                         }
                     },
