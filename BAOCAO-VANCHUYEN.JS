@@ -677,7 +677,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             plugins: [customDatalabelsPieVC]
         });
     }
-    // 3. Biểu đồ thanh ngang xếp chồng: Cơ cấu Chi phí theo 4 nhóm (% Sơn / % TBVS)
+    // 3. Biểu đồ cột đứng liền kề: Cơ cấu Chi phí theo 4 nhóm (độ cao thanh = % nhóm chi phí)
     const titleBar4 = document.getElementById("titleChartBcVcBar4");
     if (titleBar4) {
         titleBar4.textContent =
@@ -726,18 +726,32 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     } else if (nganhChon === "TBVS") {
         bar4SonValues = [0, 0, 0, 0];
     }
-    const bar4SonTr = bar4SonValues.map((v) => v / 1000000);
-    const bar4TbvsTr = bar4TbvsValues.map((v) => v / 1000000);
     const tongBonNhom = bar4TongAll.reduce((a, b) => a + b, 0);
+    const bar4PctNhomNum = bar4TongAll.map((v) =>
+        tongBonNhom > 0 ? Number(((v / tongBonNhom) * 100).toFixed(1)) : 0
+    );
+    const bar4SonPctCao = bar4PctNhomNum.map((pctNhom, idx) => {
+        const valSon = Number(bar4SonValues[idx] || 0);
+        const valTbvs = Number(bar4TbvsValues[idx] || 0);
+        const tongHai = valSon + valTbvs;
+        if (tongHai <= 0 || valSon <= 0) return 0;
+        return Number(((valSon / tongHai) * pctNhom).toFixed(2));
+    });
+    const bar4TbvsPctCao = bar4PctNhomNum.map((pctNhom, idx) => {
+        const valSon = Number(bar4SonValues[idx] || 0);
+        const valTbvs = Number(bar4TbvsValues[idx] || 0);
+        const tongHai = valSon + valTbvs;
+        if (tongHai <= 0 || valTbvs <= 0) return 0;
+        return Number(((valTbvs / tongHai) * pctNhom).toFixed(2));
+    });
     const customDatalabelsBar4VC = {
         id: "customDatalabelsBar4VC",
         afterDatasetsDraw(chart) {
-            const { ctx, scales: { x } } = chart;
+            const { ctx, scales: { y } } = chart;
             const metaSon = chart.getDatasetMeta(0);
             const metaTbvs = chart.getDatasetMeta(1);
             if (!metaSon?.data || !metaTbvs?.data) return;
             ctx.save();
-            ctx.textBaseline = "middle";
             for (let i = 0; i < bar4Labels.length; i++) {
                 const valSon = Number(bar4SonValues[i] || 0);
                 const valTbvs = Number(bar4TbvsValues[i] || 0);
@@ -756,38 +770,43 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
                 }
                 const barSon = metaSon.data[i];
-                if (barSon && valSon > 0) {
-                    const widthSon = Math.abs(barSon.x - barSon.base);
-                    if (widthSon >= 42) {
-                        ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 10px Arial, sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillText(`${pctSon}%`, barSon.base + widthSon / 2, barSon.y);
-                    }
-                }
                 const barTbvs = metaTbvs.data[i];
-                if (barTbvs && valTbvs > 0) {
-                    const widthTbvs = Math.abs(barTbvs.x - barTbvs.base);
-                    if (widthTbvs >= 42) {
+                if (barSon && valSon > 0) {
+                    const heightSon = Math.abs(barSon.base - barSon.y);
+                    if (heightSon >= 16) {
                         ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 10px Arial, sans-serif";
+                        ctx.font = "bold 9.5px Arial, sans-serif";
                         ctx.textAlign = "center";
-                        ctx.fillText(`${pctTbvs}%`, barTbvs.base + widthTbvs / 2, barTbvs.y);
+                        ctx.textBaseline = "middle";
+                        ctx.fillText(`${pctSon}%`, barSon.x, barSon.y + heightSon / 2);
                     }
                 }
-                const xStart = barSon ? barSon.base : (barTbvs ? barTbvs.base : x.getPixelForValue(0));
-                const yTop = barSon ? (barSon.y - barSon.height / 2) : (barTbvs ? (barTbvs.y - barTbvs.height / 2) : 0);
-                if (valAll > 0) {
+                if (barTbvs && valTbvs > 0) {
+                    const heightTbvs = Math.abs(barTbvs.base - barTbvs.y);
+                    if (heightTbvs >= 16) {
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = "bold 9.5px Arial, sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText(`${pctTbvs}%`, barTbvs.x, barTbvs.y + heightTbvs / 2);
+                    }
+                }
+                const yTop = Math.min(
+                    barSon && valSon > 0 ? barSon.y : Infinity,
+                    barTbvs && valTbvs > 0 ? barTbvs.y : Infinity
+                );
+                const xCenter = barSon ? barSon.x : (barTbvs ? barTbvs.x : 0);
+                if (valAll > 0 && Number.isFinite(yTop)) {
                     const valTr = Math.round(valAll / 1000000).toLocaleString("vi-VN") + "tr";
-                    const pctNhom = tongBonNhom > 0 ? ((valAll / tongBonNhom) * 100).toFixed(1).replace(".", ",") : "0,0";
+                    const pctNhom = bar4PctNhomNum[i].toFixed(1).replace(".", ",");
                     ctx.fillStyle = "#1e293b";
-                    ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
-                    ctx.textAlign = "left";
+                    ctx.font = "bold 10px Roboto, Arial, sans-serif";
+                    ctx.textAlign = "center";
                     ctx.textBaseline = "bottom";
                     ctx.fillText(
                         `${valTr} (${pctNhom}%)`,
-                        xStart,
-                        yTop - 3
+                        xCenter,
+                        Math.min(yTop - 3, y.top + 10)
                     );
                 }
             }
@@ -804,45 +823,46 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 datasets: [
                     {
                         label: "Ngành Sơn",
-                        data: bar4SonTr,
+                        data: bar4SonPctCao,
                         backgroundColor: "#3498db",
-                        borderRadius: 4,
-                        barPercentage: 0.65,
-                        categoryPercentage: 0.8
+                        borderRadius: 0,
+                        barPercentage: 1.0,
+                        categoryPercentage: 1.0
                     },
                     {
                         label: "Ngành TBVS",
-                        data: bar4TbvsTr,
+                        data: bar4TbvsPctCao,
                         backgroundColor: "#e74c3c",
-                        borderRadius: 4,
-                        barPercentage: 0.65,
-                        categoryPercentage: 0.8
+                        borderRadius: 0,
+                        barPercentage: 1.0,
+                        categoryPercentage: 1.0
                     }
                 ]
             },
             options: {
-                indexAxis: "y",
+                indexAxis: "x",
                 responsive: true,
                 maintainAspectRatio: false,
                 layout: {
-                    padding: { right: 8, top: 14 }
+                    padding: { right: 8, top: 18 }
                 },
                 scales: {
                     x: {
                         stacked: true,
-                        beginAtZero: true,
-                        grid: { color: "#f0f2f5" },
+                        grid: { display: false },
                         ticks: {
-                            color: "#94a3b8",
-                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
+                            color: "#1e293b",
+                            font: { size: 11.5, weight: "bold" }
                         }
                     },
                     y: {
                         stacked: true,
-                        grid: { display: false },
+                        beginAtZero: true,
+                        grace: "20%",
+                        grid: { color: "#f0f2f5" },
                         ticks: {
-                            color: "#1e293b",
-                            font: { size: 12, weight: "bold" }
+                            color: "#94a3b8",
+                            callback: (val) => `${Number(val || 0).toFixed(0)}%`
                         }
                     }
                 },
@@ -862,8 +882,9 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                                 const idx = ctx.dataIndex;
                                 const valVnd = ctx.datasetIndex === 0 ? bar4SonValues[idx] : bar4TbvsValues[idx];
                                 const tongHai = (bar4SonValues[idx] || 0) + (bar4TbvsValues[idx] || 0);
-                                const pct = tongHai > 0 ? ((valVnd / tongHai) * 100).toFixed(1) : "0.0";
-                                return `${ctx.dataset.label}: ${dinhDangTienVND(valVnd)} (${pct}%)`;
+                                const pctTrongNhom = tongHai > 0 ? ((valVnd / tongHai) * 100).toFixed(1) : "0.0";
+                                const pctTong = tongBonNhom > 0 ? ((valVnd / tongBonNhom) * 100).toFixed(1) : "0.0";
+                                return `${ctx.dataset.label}: ${dinhDangTienVND(valVnd)} (${pctTrongNhom}% nhóm | ${pctTong}% tổng)`;
                             }
                         }
                     },
@@ -1377,3 +1398,4 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
 };
 window.xuatPdfBaoCaoVC = xuatPdfBaoCaoVC;
 window.xuatExcelBaoCaoVC = xuatExcelBaoCaoVC;
+```[cite: 2]
