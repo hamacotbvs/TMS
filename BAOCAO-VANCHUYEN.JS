@@ -745,16 +745,15 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             (byKey.thueXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0)
         ];
     };
-    const layNamNhomTuMaTran = (maTran) => {
-        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0, 0];
+    const layNhomChiTietTuMaTran = (maTran) => {
+        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0];
         const byKey = {};
         maTran.danhMuc.forEach((c) => {
             byKey[c.key] = layTongNhomTheoKy(c.thang);
         });
         return [
             (byKey.thueXe || 0) + (byKey.luongTaiXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0),
-            byKey.nhienLieu || 0,
-            byKey.phiCauDuong || 0,
+            (byKey.nhienLieu || 0) + (byKey.phiCauDuong || 0),
             byKey.luongKm || 0,
             byKey.luongSanLuong || 0
         ];
@@ -811,26 +810,26 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         );
     }
 
-    // 2. Biểu đồ tròn 5 nhóm (Định phí - Nhiên liệu - BOT - Lương km - Lương sản lượng)
-    const tongDinhPhiSuaXe =
+    // 2. Biểu đồ tròn gộp Nhiên liệu / BOT (Định phí - Nhiên liệu / BOT - Lương km - Lương sản lượng)
+    const tongDinhPhi =
         layTongNhomTheoKy(duLieuNam.thueXe) +
         layTongNhomTheoKy(duLieuNam.luongTaiXe) +
         layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
         layTongNhomTheoKy(duLieuNam.suaChuaXe);
-    const tongNhienLieu5 = layTongNhomTheoKy(duLieuNam.nhienLieu);
-    const tongBot5 = layTongNhomTheoKy(duLieuNam.phiCauDuong);
-    const tongLuongKm5 = layTongNhomTheoKy(duLieuNam.luongKm);
-    const tongLuongSanLuong5 = layTongNhomTheoKy(duLieuNam.luongSanLuong);
+    const tongNhienLieuVaBot =
+        layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
+    const tongLuongKm = layTongNhomTheoKy(duLieuNam.luongKm);
+    const tongLuongSanLuong = layTongNhomTheoKy(duLieuNam.luongSanLuong);
 
-    const pie5Values = [tongDinhPhiSuaXe, tongNhienLieu5, tongBot5, tongLuongKm5, tongLuongSanLuong5];
-    const pie5Labels = ["Định phí", "Nhiên liệu", "BOT", "Lương km", "Lương sản lượng"];
-    const pie5Colors = ["#3498db", "#e74c3c", "#f1c40f", "#10b981", "#8b5cf6"];
+    const pie5Values = [tongDinhPhi, tongNhienLieuVaBot, tongLuongKm, tongLuongSanLuong];
+    const pie5Labels = ["Định phí", "Nhiên liệu / BOT", "Lương km", "Lương sản lượng"];
+    const pie5Colors = ["#3498db", "#e74c3c", "#10b981", "#8b5cf6"];
 
-    let pie5SonValues = [0, 0, 0, 0, 0];
-    let pie5TbvsValues = [0, 0, 0, 0, 0];
+    let pie5SonValues = [0, 0, 0, 0];
+    let pie5TbvsValues = [0, 0, 0, 0];
     if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pie5SonValues = layNamNhomTuMaTran(duLieuBaNganh.son);
-        pie5TbvsValues = layNamNhomTuMaTran(duLieuBaNganh.tbvs);
+        pie5SonValues = layNhomChiTietTuMaTran(duLieuBaNganh.son);
+        pie5TbvsValues = layNhomChiTietTuMaTran(duLieuBaNganh.tbvs);
     } else if (nganhChon === "Sơn") {
         pie5SonValues = [...pie5Values];
     } else if (nganhChon === "TBVS") {
@@ -848,7 +847,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             pie5TbvsValues,
             pie5Colors,
             nganhChon,
-            [2]
+            []
         );
     }
 }
