@@ -554,6 +554,32 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             plugins: [customDatalabelsChiPhiTrend]
         });
     }
+        const canvasTrendEl = document.getElementById("chartBcVcTrend");
+        if (canvasTrendEl && canvasTrendEl.parentElement) {
+            let noteEl = document.getElementById("ghiChuPctChartBcVcTrend");
+            if (!noteEl) {
+                noteEl = document.createElement("div");
+                noteEl.id = "ghiChuPctChartBcVcTrend";
+                canvasTrendEl.parentElement.insertAdjacentElement("afterend", noteEl);
+            }
+            let sumTongKy = 0, sumSonKy = 0, sumTbvsKy = 0, textKyNote = "";
+            if (thangChon === "ALL") {
+                sumTongKy = arrTongAll.reduce((a, b) => a + b, 0);
+                sumSonKy = arrTongSon.reduce((a, b) => a + b, 0);
+                sumTbvsKy = arrTongTbvs.reduce((a, b) => a + b, 0);
+                textKyNote = "Cả năm";
+            } else {
+                const mIdx = Number(thangChon) - 1;
+                sumTongKy = arrTongAll[mIdx] || 0;
+                sumSonKy = arrTongSon[mIdx] || 0;
+                sumTbvsKy = arrTongTbvs[mIdx] || 0;
+                textKyNote = `Tháng ${thangChon}`;
+            }
+            const pctSonKy = sumTongKy > 0 ? ((sumSonKy / sumTongKy) * 100).toFixed(1) : "0.0";
+            const pctTbvsKy = sumTongKy > 0 ? ((sumTbvsKy / sumTongKy) * 100).toFixed(1) : "0.0";
+            noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
+            noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
+        }
 
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
