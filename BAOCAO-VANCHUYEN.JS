@@ -265,16 +265,19 @@ function layHoacTaoCanvasPie5Nhom() {
             rowWrap = document.createElement("div");
             rowWrap.id = "rowBieuDoTronVC";
             rowWrap.style.cssText =
-                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; margin-top: 14px;";
+                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin-top: 8px;";
             card3.parentElement.insertBefore(rowWrap, card3);
             card3.style.marginTop = "0";
             rowWrap.appendChild(card3);
+        } else {
+            rowWrap.style.cssText =
+                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin-top: 8px;";
         }
 
-        const cardStyle =
-            "margin: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; box-sizing: border-box;";
+        const boxStyle =
+            "margin: 0; background: transparent; border: none; border-radius: 0; padding: 2px; box-sizing: border-box;";
         card3.id = "cardChartBcVcPie3Nhom";
-        card3.style.cssText = cardStyle;
+        card3.style.cssText = boxStyle;
 
         let styleResponsive = document.getElementById("styleRowBieuDoTronVC");
         if (!styleResponsive) {
@@ -294,10 +297,9 @@ function layHoacTaoCanvasPie5Nhom() {
         if (!card5) {
             card5 = document.createElement("div");
             card5.id = "cardChartBcVcPie5Nhom";
-            card5.className = card3.className || "";
-            card5.style.cssText = cardStyle;
+            card5.style.cssText = boxStyle;
             card5.innerHTML = `
-                <div style="position: relative; height: 290px; width: 100%;">
+                <div style="position: relative; height: 270px; width: 100%;">
                     <canvas id="chartBcVcPie5Nhom"></canvas>
                 </div>
             `;
@@ -305,7 +307,8 @@ function layHoacTaoCanvasPie5Nhom() {
         } else {
             const oldTitle5 = document.getElementById("titleChartBcVcPie5Nhom");
             if (oldTitle5) oldTitle5.remove();
-            card5.style.cssText = cardStyle;
+            card5.className = "";
+            card5.style.cssText = boxStyle;
             if (card5.parentElement !== rowWrap) {
                 rowWrap.appendChild(card5);
             }
@@ -405,7 +408,7 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
             responsive: true,
             maintainAspectRatio: false,
             layout: {
-                padding: 18
+                padding: 12
             },
             plugins: {
                 legend: {
