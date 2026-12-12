@@ -283,7 +283,7 @@ function tongHopMaTranVC(duLieuNam) {
     };
 }
 
-function renderGiaoDienBaoCaoVC(duLieuNam) {
+function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
     const {
         danhMuc,
@@ -360,9 +360,70 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
     html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
     tbody.innerHTML = html;
 
-    // Render Biểu đồ Chart.js
-    const labels12Thang = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"];
-    const bangMau = ["#0082C8", "#f59e0b", "#10b981", "#6366f1", "#ef4444", "#64748b", "#06b6d4", "#8b5cf6"];
+    // Render Biểu đồ Chart.js (Kiểu cột lồng và đường theo 11 BAOCAO-SLDT)
+    const labels12Thang = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+    const nganhChon = duLieuNam.nganhChon || chuanHoaNganhVC(nganhHienTai);
+    let arrTongAll = Array(12).fill(0);
+    let arrTongSon = Array(12).fill(0);
+    let arrTongTbvs = Array(12).fill(0);
+    if (duLieuBaNganh) {
+        arrTongAll = duLieuBaNganh.all?.tongTheoThang || Array(12).fill(0);
+        arrTongSon = duLieuBaNganh.son?.tongTheoThang || Array(12).fill(0);
+        arrTongTbvs = duLieuBaNganh.tbvs?.tongTheoThang || Array(12).fill(0);
+    } else {
+        arrTongAll = tongTheoThang;
+    }
+    let dataSonHienThi = arrTongSon.map((v) => v / 1000000);
+    let dataTbvsHienThi = arrTongTbvs.map((v) => v / 1000000);
+    let dataAllHienThi = arrTongAll.map((v) => v / 1000000);
+    if (nganhChon === "Sơn") {
+        dataTbvsHienThi = Array(12).fill(0);
+        dataAllHienThi = [...dataSonHienThi];
+    } else if (nganhChon === "TBVS") {
+        dataSonHienThi = Array(12).fill(0);
+        dataAllHienThi = [...dataTbvsHienThi];
+    }
+
+    const customDatalabelsChiPhiTrend = {
+        id: "customDatalabelsChiPhiTrend",
+        afterDatasetsDraw(chart) {
+            const { ctx, scales: { x, y } } = chart;
+            ctx.save();
+            ctx.font = "bold 9px Arial, sans-serif";
+            ctx.textAlign = "center";
+            for (let i = 0; i < 12; i++) {
+                const xPos = x.getPixelForValue(i);
+                const maxVal = Math.max(dataSonHienThi[i] || 0, dataTbvsHienThi[i] || 0, dataAllHienThi[i] || 0);
+                const topY = y.getPixelForValue(maxVal);
+                if (nganhChon === "All") {
+                    const valAll = dataAllHienThi[i];
+                    const valSon = dataSonHienThi[i];
+                    const valTbvs = dataTbvsHienThi[i];
+                    if (valAll > 0 || valSon > 0 || valTbvs > 0) {
+                        ctx.fillStyle = "#d4ac0d";
+                        ctx.fillText(Math.round(valAll).toLocaleString("vi-VN"), xPos, topY - 26);
+                        ctx.fillStyle = "#3498db";
+                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 14);
+                        ctx.fillStyle = "#e74c3c";
+                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 2);
+                    }
+                } else if (nganhChon === "Sơn") {
+                    const valSon = dataSonHienThi[i];
+                    if (valSon > 0) {
+                        ctx.fillStyle = "#3498db";
+                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 6);
+                    }
+                } else if (nganhChon === "TBVS") {
+                    const valTbvs = dataTbvsHienThi[i];
+                    if (valTbvs > 0) {
+                        ctx.fillStyle = "#e74c3c";
+                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 6);
+                    }
+                }
+            }
+            ctx.restore();
+        }
+    };
 
     const ctxTrend = document.getElementById("chartBcVcTrend")?.getContext("2d");
     if (ctxTrend) {
@@ -371,31 +432,79 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
             type: "bar",
             data: {
                 labels: labels12Thang,
-                datasets: danhMuc.map((c, idx) => ({
-                    label: c.ten.replace(/^\d+\.\s*/, ""),
-                    data: c.thang.map((v) => Math.round((v / 1000000) * 100) / 100),
-                    backgroundColor: bangMau[idx % bangMau.length]
-                }))
+                datasets: [
+                    {
+                        type: "line",
+                        label: "Tổng",
+                        data: dataAllHienThi,
+                        borderColor: "#f1c40f",
+                        backgroundColor: "#f1c40f",
+                        borderWidth: 1.5,
+                        tension: 0,
+                        pointRadius: 0,
+                        pointHoverRadius: 0,
+                        fill: false,
+                        order: 1
+                    },
+                    {
+                        type: "bar",
+                        label: "Ngành TBVS",
+                        data: dataTbvsHienThi,
+                        backgroundColor: "#e74c3c",
+                        borderRadius: 4,
+                        borderSkipped: "bottom",
+                        barPercentage: 0.6,
+                        categoryPercentage: 0.8,
+                        grouped: false,
+                        order: 2
+                    },
+                    {
+                        type: "bar",
+                        label: "Ngành Sơn",
+                        data: dataSonHienThi,
+                        backgroundColor: "#3498db",
+                        borderRadius: 4,
+                        borderSkipped: "bottom",
+                        barPercentage: 0.8,
+                        categoryPercentage: 0.8,
+                        grouped: false,
+                        order: 3
+                    }
+                ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: { stacked: true },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: "#94a3b8", font: { size: 12 } }
+                    },
                     y: {
-                        stacked: true,
-                        title: { display: true, text: "Triệu đồng" }
+                        beginAtZero: true,
+                        grace: "25%",
+                        grid: { color: "#f0f2f5" },
+                        ticks: {
+                            color: "#94a3b8",
+                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
+                        }
                     }
                 },
                 plugins: {
-                    legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString("vi-VN")} tr.đ`
+                    legend: {
+                        position: "top",
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: "rectRounded",
+                            boxWidth: 12,
+                            font: { size: 11 }
                         }
-                    }
+                    },
+                    tooltip: { enabled: false },
+                    datalabels: { display: false }
                 }
-            }
+            },
+            plugins: [customDatalabelsChiPhiTrend]
         });
     }
 
@@ -418,7 +527,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam) {
             type: "doughnut",
             data: {
                 labels: danhMuc.map((c) => c.ten.replace(/^\d+\.\s*/, "")),
-                datasets: [{ data: pieValues, backgroundColor: bangMau }]
+                datasets: [{ data: pieValues, backgroundColor: ["#0082C8", "#f59e0b", "#10b981", "#6366f1", "#ef4444", "#64748b", "#06b6d4", "#8b5cf6"] }]
             },
             options: {
                 responsive: true,
@@ -1064,8 +1173,19 @@ export async function xuatExcelBaoCaoVC() {
 async function xuLyDoiNamHoacXeVC(batBuocTaiLai = false) {
     const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
     const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
-    const duLieu = await taiDuLieuBaoCaoVCTuServer(nam, xeChon, batBuocTaiLai);
-    renderGiaoDienBaoCaoVC(duLieu);
+    const nganhChon = chuanHoaNganhVC(nganhHienTai);
+    const [duLieuAll, duLieuSon, duLieuTbvs] = await Promise.all([
+        taiDuLieuBaoCaoVCTuServer(nam, xeChon, batBuocTaiLai, "All"),
+        taiDuLieuBaoCaoVCTuServer(nam, xeChon, batBuocTaiLai, "Sơn"),
+        taiDuLieuBaoCaoVCTuServer(nam, xeChon, batBuocTaiLai, "TBVS")
+    ]);
+    const duLieuBaNganh = {
+        all: tongHopMaTranVC(duLieuAll),
+        son: tongHopMaTranVC(duLieuSon),
+        tbvs: tongHopMaTranVC(duLieuTbvs)
+    };
+    const duLieuHienTai = nganhChon === "Sơn" ? duLieuSon : nganhChon === "TBVS" ? duLieuTbvs : duLieuAll;
+    renderGiaoDienBaoCaoVC(duLieuHienTai, duLieuBaNganh);
 }
 
 window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
@@ -1078,8 +1198,23 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
             const nam = Number(document.getElementById("bcVcNam")?.value || new Date().getFullYear());
             const xeChon = document.getElementById("bcVcXe")?.value || "ALL";
             const nganhChon = chuanHoaNganhVC(nganhHienTai);
-            const cacheKey = `${nam}_${xeChon}_${nganhChon}`;
-            if (cacheBaoCaoVC.has(cacheKey)) renderGiaoDienBaoCaoVC(cacheBaoCaoVC.get(cacheKey));
+            const cacheKeyAll = `${nam}_${xeChon}_All`;
+            const cacheKeySon = `${nam}_${xeChon}_Sơn`;
+            const cacheKeyTbvs = `${nam}_${xeChon}_TBVS`;
+            const dlAll = cacheBaoCaoVC.get(cacheKeyAll);
+            const dlSon = cacheBaoCaoVC.get(cacheKeySon);
+            const dlTbvs = cacheBaoCaoVC.get(cacheKeyTbvs);
+            if (dlAll && dlSon && dlTbvs) {
+                const duLieuBaNganh = {
+                    all: tongHopMaTranVC(dlAll),
+                    son: tongHopMaTranVC(dlSon),
+                    tbvs: tongHopMaTranVC(dlTbvs)
+                };
+                const duLieuHienTai = nganhChon === "Sơn" ? dlSon : nganhChon === "TBVS" ? dlTbvs : dlAll;
+                renderGiaoDienBaoCaoVC(duLieuHienTai, duLieuBaNganh);
+            } else {
+                xuLyDoiNamHoacXeVC(false);
+            }
         });
         document.getElementById("bcVcXe")?.addEventListener("change", () => xuLyDoiNamHoacXeVC(false));
 
