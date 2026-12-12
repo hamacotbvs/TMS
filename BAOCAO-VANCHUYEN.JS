@@ -389,7 +389,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         afterDatasetsDraw(chart) {
             const { ctx, scales: { x, y } } = chart;
             ctx.save();
-            ctx.font = "bold 9px Arial, sans-serif";
+            ctx.font = "bold 8.5px Arial, sans-serif";
             ctx.textAlign = "center";
             for (let i = 0; i < 12; i++) {
                 const xPos = x.getPixelForValue(i);
@@ -400,24 +400,28 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     const valSon = dataSonHienThi[i];
                     const valTbvs = dataTbvsHienThi[i];
                     if (valAll > 0 || valSon > 0 || valTbvs > 0) {
+                        const pctSon = valAll > 0 ? Math.round((valSon / valAll) * 100) : 0;
+                        const pctTbvs = valAll > 0 ? 100 - pctSon : 0;
                         ctx.fillStyle = "#d4ac0d";
                         ctx.fillText(Math.round(valAll).toLocaleString("vi-VN"), xPos, topY - 26);
                         ctx.fillStyle = "#3498db";
-                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 14);
+                        ctx.fillText(`${Math.round(valSon).toLocaleString("vi-VN")} (${pctSon}%)`, xPos, topY - 14);
                         ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 2);
+                        ctx.fillText(`${Math.round(valTbvs).toLocaleString("vi-VN")} (${pctTbvs}%)`, xPos, topY - 2);
                     }
                 } else if (nganhChon === "Sơn") {
                     const valSon = dataSonHienThi[i];
                     if (valSon > 0) {
+                        const pctSon = arrTongAll[i] > 0 ? Math.round((arrTongSon[i] / arrTongAll[i]) * 100) : 0;
                         ctx.fillStyle = "#3498db";
-                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 6);
+                        ctx.fillText(`${Math.round(valSon).toLocaleString("vi-VN")} (${pctSon}%)`, xPos, topY - 6);
                     }
                 } else if (nganhChon === "TBVS") {
                     const valTbvs = dataTbvsHienThi[i];
                     if (valTbvs > 0) {
+                        const pctTbvs = arrTongAll[i] > 0 ? Math.round((arrTongTbvs[i] / arrTongAll[i]) * 100) : 0;
                         ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 6);
+                        ctx.fillText(`${Math.round(valTbvs).toLocaleString("vi-VN")} (${pctTbvs}%)`, xPos, topY - 6);
                     }
                 }
             }
@@ -482,7 +486,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     },
                     y: {
                         beginAtZero: true,
-                        grace: "25%",
+                        grace: "30%",
                         grid: { color: "#f0f2f5" },
                         ticks: {
                             color: "#94a3b8",
