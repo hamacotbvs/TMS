@@ -537,108 +537,56 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
     }
-    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Cột lồng nhau theo độ rộng 0.85 / 0.65 / 0.45 từng tháng + đường Tổng chi phí
+    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính (Nhiên liệu / BOT - Nhân Sự - Xe)
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
-        titlePie.textContent = "Cơ cấu Chi phí Vận chuyển qua 12 tháng";
+        titlePie.textContent =
+            thangChon === "ALL"
+                ? "Cơ cấu Chi phí Vận chuyển (Cả năm)"
+                : `Cơ cấu Chi phí Vận chuyển (Tháng ${thangChon})`;
     }
-    const nhienLieuBot12 = Array.from({ length: 12 }, (_, i) =>
-        ((duLieuNam.nhienLieu?.[i] || 0) + (duLieuNam.phiCauDuong?.[i] || 0)) / 1000000
-    );
-    const nhanSu12 = Array.from({ length: 12 }, (_, i) =>
-        ((duLieuNam.luongTaiXe?.[i] || 0) + (duLieuNam.luongKm?.[i] || 0) + (duLieuNam.luongSanLuong?.[i] || 0)) / 1000000
-    );
-    const xe12 = Array.from({ length: 12 }, (_, i) =>
-        ((duLieuNam.thueXe?.[i] || 0) + (duLieuNam.dangKiemBaoHiem?.[i] || 0) + (duLieuNam.suaChuaXe?.[i] || 0)) / 1000000
-    );
-    const tongChiPhi12 = tongTheoThang.map((v) => (Number(v) || 0) / 1000000);
+    const layTongNhomTheoKy = (arr12) => {
+        if (!Array.isArray(arr12)) return 0;
+        if (thangChon === "ALL") {
+            return arr12.reduce((a, b) => a + (Number(b) || 0), 0);
+        }
+        return Number(arr12[Number(thangChon) - 1] || 0);
+    };
+    const tongNhienLieuBot =
+        layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
+    const tongNhanSu =
+        layTongNhomTheoKy(duLieuNam.luongTaiXe) +
+        layTongNhomTheoKy(duLieuNam.luongKm) +
+        layTongNhomTheoKy(duLieuNam.luongSanLuong);
+    const tongXe =
+        layTongNhomTheoKy(duLieuNam.thueXe) +
+        layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
+        layTongNhomTheoKy(duLieuNam.suaChuaXe);
 
-    // Tính hệ số 0.85 / 0.65 / 0.45 theo giá trị từng nhóm trong từng tháng
-    const heSoRongThang = Array.from({ length: 12 }, (_, i) => {
-        const items = [
-            { id: "blue", val: Number(nhienLieuBot12[i] || 0) },
-            { id: "red", val: Number(nhanSu12[i] || 0) },
-            { id: "yellow", val: Number(xe12[i] || 0) }
-        ];
-        items.sort((a, b) => b.val - a.val);
-        const widths = [0.85, 0.65, 0.45];
-        const mapW = {};
-        items.forEach((it, rank) => {
-            mapW[it.id] = widths[rank];
-        });
-        return mapW;
-    });
+    const pieValues = [tongNhienLieuBot, tongNhanSu, tongXe];
+    const pieLabels = ["Nhiên liệu / BOT", "Nhân Sự", "Xe"];
+    const pieColors = ["#3498db", "#e74c3c", "#f1c40f"];
 
-    const nestedBarsAndLinePlugin = {
-        id: "nestedBarsAndLinePlugin",
+    const customDatalabelsPieVC = {
+        id: "customDatalabelsPieVC",
         afterDatasetsDraw(chart) {
-            const { ctx, scales: { x, y } } = chart;
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            const total = pieValues.reduce((a, b) => a + (Number(b) || 0), 0);
+            if (total <= 0) return;
             ctx.save();
-            const bottomY = y.getPixelForValue(0);
-            const stepX = labels12Thang.length > 1
-                ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0))
-                : (x.right - x.left) / 12;
-            const maxBarSlotWidth = stepX * 0.8;
-
-            for (let i = 0; i < 12; i++) {
-                const xPos = x.getPixelForValue(i);
-                const vTong = Number(tongChiPhi12[i] || 0);
-                const vBlue = Number(nhienLieuBot12[i] || 0);
-                const vRed = Number(nhanSu12[i] || 0);
-                const vYellow = Number(xe12[i] || 0);
-
-                const groups = [
-                    { id: "blue", val: vBlue, color: "#3498db", widthRatio: heSoRongThang[i].blue },
-                    { id: "red", val: vRed, color: "#e74c3c", widthRatio: heSoRongThang[i].red },
-                    { id: "yellow", val: vYellow, color: "#f1c40f", widthRatio: heSoRongThang[i].yellow }
-                ];
-
-                // Vẽ cột từ rộng nhất (0.85) xuống hẹp nhất (0.45) để cột nhỏ nằm trên cột lớn
-                const drawOrder = [...groups].sort((a, b) => b.widthRatio - a.widthRatio);
-                drawOrder.forEach((g) => {
-                    if (g.val <= 0) return;
-                    const yTop = y.getPixelForValue(g.val);
-                    const h = bottomY - yTop;
-                    if (h <= 0) return;
-                    const w = maxBarSlotWidth * g.widthRatio;
-                    ctx.fillStyle = g.color;
-                    ctx.beginPath();
-                    if (typeof ctx.roundRect === "function") {
-                        ctx.roundRect(xPos - w / 2, yTop, w, h, [4, 4, 0, 0]);
-                    } else {
-                        ctx.rect(xPos - w / 2, yTop, w, h);
-                    }
-                    ctx.fill();
-                });
-
-                // Hiển thị dữ liệu theo nhóm phía trên giống biểu đồ chi tiết phân bổ 12 tháng
-                const yTopTong = y.getPixelForValue(vTong);
-                const yTopBlue = y.getPixelForValue(vBlue);
-                const yTopRed = y.getPixelForValue(vRed);
-                const yTopYellow = y.getPixelForValue(vYellow);
-                const yTop = Math.min(yTopTong, yTopBlue, yTopRed, yTopYellow);
-
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
-
-                if (vTong > 0) {
-                    ctx.fillStyle = "#d4ac0d";
-                    ctx.fillText(Math.round(vTong).toLocaleString("vi-VN"), xPos, yTop - 48);
-                }
-                if (vBlue > 0) {
-                    ctx.fillStyle = "#3498db";
-                    ctx.fillText(Math.round(vBlue).toLocaleString("vi-VN"), xPos, yTop - 36);
-                }
-                if (vRed > 0) {
-                    ctx.fillStyle = "#e74c3c";
-                    ctx.fillText(Math.round(vRed).toLocaleString("vi-VN"), xPos, yTop - 24);
-                }
-                if (vYellow > 0) {
-                    ctx.fillStyle = "#ca8a04";
-                    ctx.fillText(Math.round(vYellow).toLocaleString("vi-VN"), xPos, yTop - 12);
-                }
-            }
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            meta.data.forEach((arc, idx) => {
+                const val = Number(pieValues[idx] || 0);
+                if (val <= 0) return;
+                const pct = ((val / total) * 100).toFixed(1) + "%";
+                const pos = arc.tooltipPosition();
+                ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
+                ctx.font = "bold 11px Arial, sans-serif";
+                ctx.fillText(pct, pos.x, pos.y);
+            });
             ctx.restore();
         }
     };
@@ -647,70 +595,24 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     if (ctxPie) {
         if (chartVcPieInstance) chartVcPieInstance.destroy();
         chartVcPieInstance = new Chart(ctxPie, {
-            type: "line",
+            type: "pie",
             data: {
-                labels: labels12Thang,
+                labels: pieLabels,
                 datasets: [
                     {
-                        type: "line",
-                        label: "Tổng chi phí",
-                        data: tongChiPhi12,
-                        borderColor: "#f1c40f",
-                        backgroundColor: "#f1c40f",
-                        borderWidth: 2,
-                        tension: 0,
-                        pointRadius: 2.5,
-                        pointHoverRadius: 4,
-                        fill: false,
-                        order: 1
-                    },
-                    {
-                        type: "bar",
-                        label: "Nhiên liệu / BOT",
-                        data: Array(12).fill(0),
-                        backgroundColor: "#3498db",
-                        borderRadius: 4,
-                        order: 2
-                    },
-                    {
-                        type: "bar",
-                        label: "Nhân sự",
-                        data: Array(12).fill(0),
-                        backgroundColor: "#e74c3c",
-                        borderRadius: 4,
-                        order: 3
-                    },
-                    {
-                        type: "bar",
-                        label: "Xe",
-                        data: Array(12).fill(0),
-                        backgroundColor: "#f1c40f",
-                        borderRadius: 4,
-                        order: 4
+                        data: pieValues,
+                        backgroundColor: pieColors,
+                        borderColor: "#ffffff",
+                        borderWidth: 2
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { color: "#94a3b8", font: { size: 12 } }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        grace: "35%",
-                        grid: { color: "#f0f2f5" },
-                        ticks: {
-                            color: "#94a3b8",
-                            callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr"
-                        }
-                    }
-                },
                 plugins: {
                     legend: {
-                        position: "top",
+                        position: "bottom",
                         labels: {
                             usePointStyle: true,
                             pointStyle: "rectRounded",
@@ -719,27 +621,19 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         }
                     },
                     tooltip: {
-                        enabled: true,
                         callbacks: {
                             label: (ctx) => {
-                                const idx = ctx.dataIndex;
-                                if (ctx.datasetIndex === 0) {
-                                    return `Tổng chi phí: ${dinhDangTienVND((tongChiPhi12[idx] || 0) * 1000000)}`;
-                                }
-                                if (ctx.datasetIndex === 1) {
-                                    return `Nhiên liệu / BOT: ${dinhDangTienVND((nhienLieuBot12[idx] || 0) * 1000000)}`;
-                                }
-                                if (ctx.datasetIndex === 2) {
-                                    return `Nhân sự: ${dinhDangTienVND((nhanSu12[idx] || 0) * 1000000)}`;
-                                }
-                                return `Xe: ${dinhDangTienVND((xe12[idx] || 0) * 1000000)}`;
+                                const val = Number(ctx.parsed) || 0;
+                                const total = pieValues.reduce((a, b) => a + b, 0);
+                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
+                                return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%)`;
                             }
                         }
                     },
                     datalabels: { display: false }
                 }
             },
-            plugins: [nestedBarsAndLinePlugin]
+            plugins: [customDatalabelsPieVC]
         });
     }
 }
