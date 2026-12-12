@@ -389,39 +389,80 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         afterDatasetsDraw(chart) {
             const { ctx, scales: { x, y } } = chart;
             ctx.save();
+            const bottomY = y.getPixelForValue(0);
             ctx.font = "bold 8.5px Arial, sans-serif";
             ctx.textAlign = "center";
             for (let i = 0; i < 12; i++) {
                 const xPos = x.getPixelForValue(i);
                 const maxVal = Math.max(dataSonHienThi[i] || 0, dataTbvsHienThi[i] || 0, dataAllHienThi[i] || 0);
                 const topY = y.getPixelForValue(maxVal);
+                ctx.textBaseline = "alphabetic";
                 if (nganhChon === "All") {
                     const valAll = dataAllHienThi[i];
                     const valSon = dataSonHienThi[i];
                     const valTbvs = dataTbvsHienThi[i];
                     if (valAll > 0 || valSon > 0 || valTbvs > 0) {
-                        const pctSon = valAll > 0 ? Math.round((valSon / valAll) * 100) : 0;
-                        const pctTbvs = valAll > 0 ? 100 - pctSon : 0;
                         ctx.fillStyle = "#d4ac0d";
                         ctx.fillText(Math.round(valAll).toLocaleString("vi-VN"), xPos, topY - 26);
                         ctx.fillStyle = "#3498db";
-                        ctx.fillText(`${Math.round(valSon).toLocaleString("vi-VN")} (${pctSon}%)`, xPos, topY - 14);
+                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 14);
                         ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(`${Math.round(valTbvs).toLocaleString("vi-VN")} (${pctTbvs}%)`, xPos, topY - 2);
+                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 2);
                     }
                 } else if (nganhChon === "Sơn") {
                     const valSon = dataSonHienThi[i];
                     if (valSon > 0) {
-                        const pctSon = arrTongAll[i] > 0 ? Math.round((arrTongSon[i] / arrTongAll[i]) * 100) : 0;
                         ctx.fillStyle = "#3498db";
-                        ctx.fillText(`${Math.round(valSon).toLocaleString("vi-VN")} (${pctSon}%)`, xPos, topY - 6);
+                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, topY - 6);
                     }
                 } else if (nganhChon === "TBVS") {
                     const valTbvs = dataTbvsHienThi[i];
                     if (valTbvs > 0) {
-                        const pctTbvs = arrTongAll[i] > 0 ? Math.round((arrTongTbvs[i] / arrTongAll[i]) * 100) : 0;
                         ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(`${Math.round(valTbvs).toLocaleString("vi-VN")} (${pctTbvs}%)`, xPos, topY - 6);
+                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, topY - 6);
+                    }
+                }
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 8.5px Arial, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                if (nganhChon === "All") {
+                    const valAll = dataAllHienThi[i];
+                    const valSon = dataSonHienThi[i];
+                    const valTbvs = dataTbvsHienThi[i];
+                    const pctSon = valAll > 0 ? Math.round((valSon / valAll) * 100) : 0;
+                    const pctTbvs = valAll > 0 ? 100 - pctSon : 0;
+                    const yTopTbvs = y.getPixelForValue(valTbvs);
+                    const heightTbvs = bottomY - yTopTbvs;
+                    if (valTbvs > 0 && heightTbvs >= 14) {
+                        ctx.fillText(`${pctTbvs}%`, xPos, yTopTbvs + heightTbvs / 2);
+                    }
+                    const yTopSon = y.getPixelForValue(valSon);
+                    if (valSon >= valTbvs) {
+                        const visibleHeightSon = yTopTbvs - yTopSon;
+                        if (valSon > 0 && visibleHeightSon >= 14) {
+                            ctx.fillText(`${pctSon}%`, xPos, yTopSon + visibleHeightSon / 2);
+                        }
+                    } else {
+                        if (bottomY - yTopSon >= 14) {
+                            ctx.fillText(`${pctSon}%`, xPos, yTopSon + 8);
+                        }
+                    }
+                } else if (nganhChon === "Sơn") {
+                    const valSon = dataSonHienThi[i];
+                    const pctSon = arrTongAll[i] > 0 ? Math.round((arrTongSon[i] / arrTongAll[i]) * 100) : 0;
+                    const yTopSon = y.getPixelForValue(valSon);
+                    const heightSon = bottomY - yTopSon;
+                    if (valSon > 0 && heightSon >= 14) {
+                        ctx.fillText(`${pctSon}%`, xPos, yTopSon + heightSon / 2);
+                    }
+                } else if (nganhChon === "TBVS") {
+                    const valTbvs = dataTbvsHienThi[i];
+                    const pctTbvs = arrTongAll[i] > 0 ? Math.round((arrTongTbvs[i] / arrTongAll[i]) * 100) : 0;
+                    const yTopTbvs = y.getPixelForValue(valTbvs);
+                    const heightTbvs = bottomY - yTopTbvs;
+                    if (valTbvs > 0 && heightTbvs >= 14) {
+                        ctx.fillText(`${pctTbvs}%`, xPos, yTopTbvs + heightTbvs / 2);
                     }
                 }
             }
@@ -1248,3 +1289,4 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
 
 window.xuatPdfBaoCaoVC = xuatPdfBaoCaoVC;
 window.xuatExcelBaoCaoVC = xuatExcelBaoCaoVC;
+
