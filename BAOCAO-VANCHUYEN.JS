@@ -400,7 +400,8 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
                     data: pieValues,
                     backgroundColor: pieColors,
                     borderColor: "#ffffff",
-                    borderWidth: 2
+                    borderWidth: 2,
+                    radius: "80%"
                 }
             ]
         },
@@ -417,6 +418,7 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
                         usePointStyle: true,
                         pointStyle: "rectRounded",
                         boxWidth: 12,
+                        padding: 10,
                         font: { size: 11 }
                     }
                 },
