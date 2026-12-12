@@ -4,6 +4,7 @@ let cacheDanhSachXe = null;
 const cacheBaoCaoVC = new Map();
 let chartVcTrendInstance = null;
 let chartVcPieInstance = null;
+let chartVcPie5NhomInstance = null;
 let daKhoiTaoSuKienVC = false;
 let excelJsLoadingPromise = null;
 let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
@@ -250,6 +251,140 @@ function tongHopMaTranVC(duLieuNam) {
         doanhThu: duLieuNam.doanhThu,
         km: duLieuNam.km
     };
+}
+function layHoacTaoCanvasPie5Nhom() {
+    let canvas = document.getElementById("chartBcVcPie5Nhom");
+    if (canvas) return canvas.getContext("2d");
+
+    const pieCanvas = document.getElementById("chartBcVcPie");
+    const anchorCard = pieCanvas?.closest(".card, .box, .panel, .chart-card") || pieCanvas?.parentElement;
+    if (!anchorCard || !anchorCard.parentElement) return null;
+
+    const card = document.createElement("div");
+    card.id = "cardChartBcVcPie5Nhom";
+    card.className = anchorCard.className || "";
+    card.style.cssText =
+        "margin-top: 14px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;";
+    card.innerHTML = `
+        <div id="titleChartBcVcPie5Nhom" style="font-weight: 700; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; text-align: center;">
+            Cơ cấu Chi phí Vận chuyển theo 5 nhóm
+        </div>
+        <div style="position: relative; height: 290px; width: 100%;">
+            <canvas id="chartBcVcPie5Nhom"></canvas>
+        </div>
+    `;
+    anchorCard.insertAdjacentElement("afterend", card);
+    return document.getElementById("chartBcVcPie5Nhom")?.getContext("2d") || null;
+}
+function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
+    if (!canvasCtx) return existingInstance;
+    if (existingInstance) existingInstance.destroy();
+
+    const customDatalabelsPie = {
+        id: "customDatalabelsPie_" + Math.random().toString(36).slice(2, 7),
+        afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            const total = pieValues.reduce((a, b) => a + (Number(b) || 0), 0);
+            if (total <= 0) return;
+            ctx.save();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            meta.data.forEach((arc, idx) => {
+                const val = Number(pieValues[idx] || 0);
+                if (val <= 0) return;
+                const pctNum = (val / total) * 100;
+                const valTr = Math.round(val / 1000000).toLocaleString("vi-VN") + "Tr";
+                const pct = pctNum.toFixed(1) + "%";
+                const valSon = Number(pieSonValues[idx] || 0);
+                const valTbvs = Number(pieTbvsValues[idx] || 0);
+                const tongNhomHaiNganh = valSon + valTbvs;
+
+                let pctSon = "0.0";
+                let pctTbvs = "0.0";
+                if (nganhChon === "Sơn") {
+                    pctSon = "100.0";
+                    pctTbvs = "0.0";
+                } else if (nganhChon === "TBVS") {
+                    pctSon = "0.0";
+                    pctTbvs = "100.0";
+                } else if (tongNhomHaiNganh > 0) {
+                    const pS = (valSon / tongNhomHaiNganh) * 100;
+                    pctSon = pS.toFixed(1);
+                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
+                }
+
+                const pos = arc.tooltipPosition();
+                ctx.fillStyle = darkTextIndices.includes(idx) ? "#1e293b" : "#ffffff";
+
+                if (pctNum >= 8) {
+                    ctx.font = "bold 10.5px Arial, sans-serif";
+                    ctx.fillText(valTr, pos.x, pos.y - 17);
+                    ctx.fillText(pct, pos.x, pos.y - 5);
+                    ctx.font = "bold 9px Arial, sans-serif";
+                    ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
+                    ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 17);
+                } else {
+                    ctx.font = "bold 9.5px Arial, sans-serif";
+                    ctx.fillText(valTr, pos.x, pos.y - 6);
+                    ctx.fillText(pct, pos.x, pos.y + 6);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
+    const titleEl = document.getElementById("titleChartBcVcPie5Nhom");
+    if (titleEl && titleText) titleEl.textContent = titleText;
+
+    return new Chart(canvasCtx, {
+        type: "pie",
+        data: {
+            labels: pieLabels,
+            datasets: [
+                {
+                    data: pieValues,
+                    backgroundColor: pieColors,
+                    borderColor: "#ffffff",
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: {
+                        usePointStyle: true,
+                        pointStyle: "rectRounded",
+                        boxWidth: 12,
+                        font: { size: 11 }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => {
+                            const idx = ctx.dataIndex;
+                            const val = Number(ctx.parsed) || 0;
+                            const total = pieValues.reduce((a, b) => a + b, 0);
+                            const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
+                            const valSon = Number(pieSonValues[idx] || 0);
+                            const valTbvs = Number(pieTbvsValues[idx] || 0);
+                            const tongHai = valSon + valTbvs;
+                            const pSon = nganhChon === "Sơn" ? "100.0" : nganhChon === "TBVS" ? "0.0" : tongHai > 0 ? ((valSon / tongHai) * 100).toFixed(1) : "0.0";
+                            const pTbvs = nganhChon === "TBVS" ? "100.0" : nganhChon === "Sơn" ? "0.0" : tongHai > 0 ? Math.max(0, 100 - Number(pSon)).toFixed(1) : "0.0";
+                            return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%) — Sơn: ${pSon}% | TBVS: ${pTbvs}%`;
+                        }
+                    }
+                },
+                datalabels: { display: false }
+            }
+        },
+        plugins: [customDatalabelsPie]
+    });
 }
 function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
@@ -537,14 +672,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
     }
-    // Biểu đồ Cơ cấu Chi phí Vận chuyển: Biểu đồ tròn 3 nhóm phí chính + ...Tr trên % và Sơn (%) / TBVS (%) bên dưới %
-    const titlePie = document.getElementById("titleChartBcVcPie");
-    if (titlePie) {
-        titlePie.textContent =
-            thangChon === "ALL"
-                ? "Cơ cấu Chi phí Vận chuyển (Cả năm)"
-                : `Cơ cấu Chi phí Vận chuyển (Tháng ${thangChon})`;
-    }
+
     const layTongNhomTheoKy = (arr12) => {
         if (!Array.isArray(arr12)) return 0;
         if (thangChon === "ALL") {
@@ -564,6 +692,27 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             (byKey.thueXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0)
         ];
     };
+    const layNamNhomTuMaTran = (maTran) => {
+        if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0, 0];
+        const byKey = {};
+        maTran.danhMuc.forEach((c) => {
+            byKey[c.key] = layTongNhomTheoKy(c.thang);
+        });
+        return [
+            (byKey.thueXe || 0) + (byKey.luongTaiXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0),
+            byKey.nhienLieu || 0,
+            byKey.phiCauDuong || 0,
+            byKey.luongKm || 0,
+            byKey.luongSanLuong || 0
+        ];
+    };
+
+    // 1. Biểu đồ tròn 3 nhóm chính (Nhiên liệu / BOT - Nhân Sự - Xe)
+    const titlePie = document.getElementById("titleChartBcVcPie");
+    const suffixKy = thangChon === "ALL" ? "(Cả năm)" : `(Tháng ${thangChon})`;
+    if (titlePie) {
+        titlePie.textContent = `Cơ cấu Chi phí Vận chuyển ${suffixKy}`;
+    }
 
     const tongNhienLieuBot =
         layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
@@ -576,126 +725,77 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
         layTongNhomTheoKy(duLieuNam.suaChuaXe);
 
-    const pieValues = [tongNhienLieuBot, tongNhanSu, tongXe];
-    const pieLabels = ["Nhiên liệu / BOT", "Nhân Sự", "Xe"];
-    const pieColors = ["#3498db", "#e74c3c", "#f1c40f"];
+    const pie3Values = [tongNhienLieuBot, tongNhanSu, tongXe];
+    const pie3Labels = ["Nhiên liệu / BOT", "Nhân Sự", "Xe"];
+    const pie3Colors = ["#3498db", "#e74c3c", "#f1c40f"];
 
-    // Tính giá trị 3 nhóm cho Sơn và TBVS để hiển thị % bên dưới mỗi miếng bánh
-    let pieSonValues = [0, 0, 0];
-    let pieTbvsValues = [0, 0, 0];
+    let pie3SonValues = [0, 0, 0];
+    let pie3TbvsValues = [0, 0, 0];
     if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pieSonValues = layBaNhomTuMaTran(duLieuBaNganh.son);
-        pieTbvsValues = layBaNhomTuMaTran(duLieuBaNganh.tbvs);
+        pie3SonValues = layBaNhomTuMaTran(duLieuBaNganh.son);
+        pie3TbvsValues = layBaNhomTuMaTran(duLieuBaNganh.tbvs);
     } else if (nganhChon === "Sơn") {
-        pieSonValues = [...pieValues];
+        pie3SonValues = [...pie3Values];
     } else if (nganhChon === "TBVS") {
-        pieTbvsValues = [...pieValues];
+        pie3TbvsValues = [...pie3Values];
     }
-
-    const customDatalabelsPieVC = {
-        id: "customDatalabelsPieVC",
-        afterDatasetsDraw(chart) {
-            const { ctx } = chart;
-            const meta = chart.getDatasetMeta(0);
-            if (!meta || !meta.data) return;
-            const total = pieValues.reduce((a, b) => a + (Number(b) || 0), 0);
-            if (total <= 0) return;
-            ctx.save();
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            meta.data.forEach((arc, idx) => {
-                const val = Number(pieValues[idx] || 0);
-                if (val <= 0) return;
-                const valTr = Math.round(val / 1000000).toLocaleString("vi-VN") + "Tr";
-                const pct = ((val / total) * 100).toFixed(1) + "%";
-                const valSon = Number(pieSonValues[idx] || 0);
-                const valTbvs = Number(pieTbvsValues[idx] || 0);
-                const tongNhomHaiNganh = valSon + valTbvs;
-
-                let pctSon = "0.0";
-                let pctTbvs = "0.0";
-                if (nganhChon === "Sơn") {
-                    pctSon = "100.0";
-                    pctTbvs = "0.0";
-                } else if (nganhChon === "TBVS") {
-                    pctSon = "0.0";
-                    pctTbvs = "100.0";
-                } else if (tongNhomHaiNganh > 0) {
-                    const pS = (valSon / tongNhomHaiNganh) * 100;
-                    pctSon = pS.toFixed(1);
-                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
-                }
-
-                const pos = arc.tooltipPosition();
-                ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
-
-                // Dòng 1: ...Tr nằm trên %
-                ctx.font = "bold 11px Arial, sans-serif";
-                ctx.fillText(valTr, pos.x, pos.y - 18);
-
-                // Dòng 2: % tổng của nhóm phí
-                ctx.font = "bold 11px Arial, sans-serif";
-                ctx.fillText(pct, pos.x, pos.y - 6);
-
-                // Dòng 3 & 4: Sơn (%) và TBVS (%) bên dưới %
-                ctx.font = "bold 9.5px Arial, sans-serif";
-                ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
-                ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 18);
-            });
-            ctx.restore();
-        }
-    };
 
     const ctxPie = document.getElementById("chartBcVcPie")?.getContext("2d");
     if (ctxPie) {
-        if (chartVcPieInstance) chartVcPieInstance.destroy();
-        chartVcPieInstance = new Chart(ctxPie, {
-            type: "pie",
-            data: {
-                labels: pieLabels,
-                datasets: [
-                    {
-                        data: pieValues,
-                        backgroundColor: pieColors,
-                        borderColor: "#ffffff",
-                        borderWidth: 2
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: "bottom",
-                        labels: {
-                            usePointStyle: true,
-                            pointStyle: "rectRounded",
-                            boxWidth: 12,
-                            font: { size: 11 }
-                        }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => {
-                                const idx = ctx.dataIndex;
-                                const val = Number(ctx.parsed) || 0;
-                                const total = pieValues.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
-                                const valSon = Number(pieSonValues[idx] || 0);
-                                const valTbvs = Number(pieTbvsValues[idx] || 0);
-                                const tongHai = valSon + valTbvs;
-                                const pSon = nganhChon === "Sơn" ? "100.0" : nganhChon === "TBVS" ? "0.0" : tongHai > 0 ? ((valSon / tongHai) * 100).toFixed(1) : "0.0";
-                                const pTbvs = nganhChon === "TBVS" ? "100.0" : nganhChon === "Sơn" ? "0.0" : tongHai > 0 ? Math.max(0, 100 - Number(pSon)).toFixed(1) : "0.0";
-                                return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%) — Sơn: ${pSon}% | TBVS: ${pTbvs}%`;
-                            }
-                        }
-                    },
-                    datalabels: { display: false }
-                }
-            },
-            plugins: [customDatalabelsPieVC]
-        });
+        chartVcPieInstance = renderBieuDoTronCoNganh(
+            ctxPie,
+            chartVcPieInstance,
+            null,
+            pie3Labels,
+            pie3Values,
+            pie3SonValues,
+            pie3TbvsValues,
+            pie3Colors,
+            nganhChon,
+            [2]
+        );
+    }
+
+    // 2. Biểu đồ tròn 5 nhóm (Định phí / Sửa xe - Nhiên liệu - BOT - Lương km - Lương sản lượng)
+    const tongDinhPhiSuaXe =
+        layTongNhomTheoKy(duLieuNam.thueXe) +
+        layTongNhomTheoKy(duLieuNam.luongTaiXe) +
+        layTongNhomTheoKy(duLieuNam.dangKiemBaoHiem) +
+        layTongNhomTheoKy(duLieuNam.suaChuaXe);
+    const tongNhienLieu5 = layTongNhomTheoKy(duLieuNam.nhienLieu);
+    const tongBot5 = layTongNhomTheoKy(duLieuNam.phiCauDuong);
+    const tongLuongKm5 = layTongNhomTheoKy(duLieuNam.luongKm);
+    const tongLuongSanLuong5 = layTongNhomTheoKy(duLieuNam.luongSanLuong);
+
+    const pie5Values = [tongDinhPhiSuaXe, tongNhienLieu5, tongBot5, tongLuongKm5, tongLuongSanLuong5];
+    const pie5Labels = ["Định phí / Sửa xe", "Nhiên liệu", "BOT", "Lương km", "Lương sản lượng"];
+    const pie5Colors = ["#3498db", "#e74c3c", "#f1c40f", "#10b981", "#8b5cf6"];
+
+    let pie5SonValues = [0, 0, 0, 0, 0];
+    let pie5TbvsValues = [0, 0, 0, 0, 0];
+    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
+        pie5SonValues = layNamNhomTuMaTran(duLieuBaNganh.son);
+        pie5TbvsValues = layNamNhomTuMaTran(duLieuBaNganh.tbvs);
+    } else if (nganhChon === "Sơn") {
+        pie5SonValues = [...pie5Values];
+    } else if (nganhChon === "TBVS") {
+        pie5TbvsValues = [...pie5Values];
+    }
+
+    const ctxPie5 = layHoacTaoCanvasPie5Nhom();
+    if (ctxPie5) {
+        chartVcPie5NhomInstance = renderBieuDoTronCoNganh(
+            ctxPie5,
+            chartVcPie5NhomInstance,
+            `Cơ cấu Chi phí Vận chuyển theo 5 nhóm ${suffixKy}`,
+            pie5Labels,
+            pie5Values,
+            pie5SonValues,
+            pie5TbvsValues,
+            pie5Colors,
+            nganhChon,
+            [2]
+        );
     }
 }
 // =========================================================================
