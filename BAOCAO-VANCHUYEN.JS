@@ -1317,3 +1317,4 @@ window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
 
 window.xuatPdfBaoCaoVC = xuatPdfBaoCaoVC;
 window.xuatExcelBaoCaoVC = xuatExcelBaoCaoVC;
+
