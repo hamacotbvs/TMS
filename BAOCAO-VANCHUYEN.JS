@@ -254,7 +254,7 @@ function tongHopMaTranVC(duLieuNam) {
         { key: "nhienLieu", ten: "5. Nhiên liệu", loai: "BIEN_PHI", thang: duLieuNam.nhienLieu },
         { key: "phiCauDuong", ten: "6. Phí cầu đường", loai: "BIEN_PHI", thang: duLieuNam.phiCauDuong },
         { key: "luongKm", ten: "7. Lương km", loai: "BIEN_PHI", thang: duLieuNam.luongKm },
-        { key: "luongSanLuong", ten: "8. Lương sản lượng", loai: "BIEN_PHI", thang: duLieuNam.luongSanLuong }
+        { key: "luongSanLuong", ten: "8. Lương SL", loai: "BIEN_PHI", thang: duLieuNam.luongSanLuong }
     ];
 
     const tongTheoThang = Array(12).fill(0);
@@ -749,11 +749,11 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 (byKey.suaChuaXe || 0), // 1-4: Định phí
             (byKey.nhienLieu || 0) + (byKey.phiCauDuong || 0), // 5-6: Dầu / BOT
             byKey.luongKm || 0, // 7: Lương km
-            byKey.luongSanLuong || 0 // 8: Lương sản lượng
+            byKey.luongSanLuong || 0 // 8: Lương SL
         ];
     };
 
-    const bar4Labels = ["Định phí", "Dầu / BOT", "Lương km", "Lương sản lượng"];
+    const bar4Labels = ["Định phí", "Dầu / BOT", "Lương km", "Lương SL"];
 
     const bar4TongAll = [
         layTongNhomTheoKy(duLieuNam.thueXe) +
@@ -842,13 +842,13 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 const xEnd = Math.max(barSon ? barSon.x : 0, barTbvs ? barTbvs.x : 0);
                 const yMid = barSon ? barSon.y : barTbvs ? barTbvs.y : 0;
                 if (valAll > 0) {
-                    const valTr = Math.round(valAll / 1000000).toLocaleString("vi-VN") + "Tr";
+                    const valTr = Math.round(valAll / 1000000).toLocaleString("vi-VN") + "tr";
                     const pctNhom = tongBonNhom > 0 ? ((valAll / tongBonNhom) * 100).toFixed(1) : "0.0";
                     ctx.fillStyle = "#1e293b";
                     ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
                     ctx.textAlign = "left";
                     ctx.fillText(
-                        `${valTr} (${pctNhom}%) — S: ${pctSon}% | T: ${pctTbvs}%`,
+                        `${valTr} (${pctNhom}%)`,
                         xEnd + 6,
                         yMid
                     );
@@ -889,7 +889,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 responsive: true,
                 maintainAspectRatio: false,
                 layout: {
-                    padding: { right: 175 }
+                    padding: { right: 110 }
                 },
                 scales: {
                     x: {
