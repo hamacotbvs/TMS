@@ -3,8 +3,8 @@ const db = window.db;
 let cacheDanhSachXe = null;
 const cacheBaoCaoVC = new Map();
 let chartVcTrendInstance = null;
-let chartVcPieInstance = null;
-let chartVcPie5NhomInstance = null;
+let chartVcPie3NhomInstance = null;
+let chartVcPie4NhomInstance = null;
 let daKhoiTaoSuKienVC = false;
 let excelJsLoadingPromise = null;
 let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
@@ -252,73 +252,95 @@ function tongHopMaTranVC(duLieuNam) {
         km: duLieuNam.km
     };
 }
-function layHoacTaoCanvasPie5Nhom() {
-    const pieCanvas3 = document.getElementById("chartBcVcPie");
-    let card3 =
+function chuanBiHaiBieuDoTronDocLap() {
+    const anchorCanvas = document.getElementById("chartBcVcPie");
+    let container3 =
+        document.getElementById("blockBieuDoCoCau3Nhom") ||
         document.getElementById("cardChartBcVcPie3Nhom") ||
-        pieCanvas3?.closest(".card, .box, .panel, .chart-card") ||
-        pieCanvas3?.parentElement;
+        anchorCanvas?.closest(".card, .box, .panel, .chart-card") ||
+        anchorCanvas?.parentElement;
 
-    if (card3 && card3.parentElement) {
-        let rowWrap = document.getElementById("rowBieuDoTronVC");
-        if (!rowWrap) {
-            rowWrap = document.createElement("div");
-            rowWrap.id = "rowBieuDoTronVC";
-            rowWrap.style.cssText =
-                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin-top: 8px;";
-            card3.parentElement.insertBefore(rowWrap, card3);
-            card3.style.marginTop = "0";
-            rowWrap.appendChild(card3);
-        } else {
-            rowWrap.style.cssText =
-                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin-top: 8px;";
+    if (!container3 || !container3.parentElement) {
+        return {
+            ctx3: anchorCanvas ? anchorCanvas.getContext("2d") : null,
+            ctx4: document.getElementById("chartBcVcPie4Nhom")?.getContext("2d") || null,
+            title3El: document.getElementById("titleBieuDoCoCau3Nhom"),
+            title4El: document.getElementById("titleBieuDoCoCau4Nhom")
+        };
+    }
+
+    const parent = container3.parentElement;
+
+    // Ẩn/xóa wrapper lưới cũ nếu có để tách hoàn toàn độc lập
+    const oldGridWrap = document.getElementById("rowBieuDoTronVC");
+    if (oldGridWrap && oldGridWrap.parentElement) {
+        if (container3.parentElement === oldGridWrap) {
+            oldGridWrap.parentElement.insertBefore(container3, oldGridWrap);
         }
-
-        const boxStyle =
-            "margin: 0; background: transparent; border: none; border-radius: 0; padding: 2px; box-sizing: border-box;";
-        card3.id = "cardChartBcVcPie3Nhom";
-        card3.style.cssText = boxStyle;
-
-        let styleResponsive = document.getElementById("styleRowBieuDoTronVC");
-        if (!styleResponsive) {
-            styleResponsive = document.createElement("style");
-            styleResponsive.id = "styleRowBieuDoTronVC";
-            styleResponsive.textContent = `
-                @media (max-width: 991px) {
-                    #rowBieuDoTronVC {
-                        grid-template-columns: 1fr !important;
-                    }
-                }
-            `;
-            document.head.appendChild(styleResponsive);
+        const oldCard5 = document.getElementById("cardChartBcVcPie5Nhom");
+        if (oldCard5 && oldCard5.id !== "blockBieuDoCoCau4Nhom") {
+            oldCard5.remove();
         }
-
-        let card5 = document.getElementById("cardChartBcVcPie5Nhom");
-        if (!card5) {
-            card5 = document.createElement("div");
-            card5.id = "cardChartBcVcPie5Nhom";
-            card5.style.cssText = boxStyle;
-            card5.innerHTML = `
-                <div style="position: relative; height: 270px; width: 100%;">
-                    <canvas id="chartBcVcPie5Nhom"></canvas>
-                </div>
-            `;
-            rowWrap.appendChild(card5);
-        } else {
-            const oldTitle5 = document.getElementById("titleChartBcVcPie5Nhom");
-            if (oldTitle5) oldTitle5.remove();
-            card5.className = "";
-            card5.style.cssText = boxStyle;
-            if (card5.parentElement !== rowWrap) {
-                rowWrap.appendChild(card5);
-            }
+        if (oldGridWrap.children.length === 0) {
+            oldGridWrap.remove();
         }
     }
 
-    const canvas5 = document.getElementById("chartBcVcPie5Nhom");
-    return canvas5 ? canvas5.getContext("2d") : null;
+    // Khối 1: Cơ cấu 3 nhóm (độc lập)
+    container3.id = "blockBieuDoCoCau3Nhom";
+    container3.className = "";
+    container3.style.cssText =
+        "display: block; width: 100%; margin: 12px 0 0 0; background: transparent; border: none; border-radius: 0; padding: 0; box-sizing: border-box;";
+
+    let title3El = document.getElementById("titleBieuDoCoCau3Nhom");
+    if (!title3El) {
+        title3El = document.createElement("div");
+        title3El.id = "titleBieuDoCoCau3Nhom";
+        title3El.style.cssText =
+            "font-size: 13px; font-weight: 700; color: #1e293b; text-align: center; margin-bottom: 4px;";
+        container3.insertBefore(title3El, container3.firstChild);
+    }
+
+    if (anchorCanvas && anchorCanvas.parentElement) {
+        anchorCanvas.parentElement.style.cssText = "position: relative; height: 270px; width: 100%;";
+    }
+
+    // Khối 2: Cơ cấu 4 nhóm (độc lập riêng biệt)
+    let container4 = document.getElementById("blockBieuDoCoCau4Nhom");
+    if (!container4) {
+        container4 = document.createElement("div");
+        container4.id = "blockBieuDoCoCau4Nhom";
+        container4.style.cssText =
+            "display: block; width: 100%; margin: 16px 0 0 0; background: transparent; border: none; border-radius: 0; padding: 0; box-sizing: border-box;";
+        container4.innerHTML = `
+            <div id="titleBieuDoCoCau4Nhom" style="font-size: 13px; font-weight: 700; color: #1e293b; text-align: center; margin-bottom: 4px;"></div>
+            <div style="position: relative; height: 270px; width: 100%;">
+                <canvas id="chartBcVcPie4Nhom"></canvas>
+            </div>
+        `;
+        parent.insertBefore(container4, container3.nextSibling);
+    } else {
+        container4.style.cssText =
+            "display: block; width: 100%; margin: 16px 0 0 0; background: transparent; border: none; border-radius: 0; padding: 0; box-sizing: border-box;";
+        if (container4.parentElement !== parent) {
+            parent.insertBefore(container4, container3.nextSibling);
+        }
+    }
+
+    const title4El = document.getElementById("titleBieuDoCoCau4Nhom");
+    const canvas4 = document.getElementById("chartBcVcPie4Nhom");
+
+    return {
+        ctx3: anchorCanvas ? anchorCanvas.getContext("2d") : null,
+        ctx4: canvas4 ? canvas4.getContext("2d") : null,
+        title3El,
+        title4El
+    };
 }
-function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
+function renderBieuDoTronDocLap(canvasCtx, existingInstance, titleEl, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
+    if (titleEl && titleText) {
+        titleEl.textContent = titleText;
+    }
     if (!canvasCtx) return existingInstance;
     if (existingInstance) existingInstance.destroy();
 
@@ -387,9 +409,6 @@ function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabe
             ctx.restore();
         }
     };
-
-    const titleEl = document.getElementById("titleChartBcVcPie5Nhom");
-    if (titleEl && titleText) titleEl.textContent = titleText;
 
     return new Chart(canvasCtx, {
         type: "pie",
@@ -750,7 +769,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             (byKey.thueXe || 0) + (byKey.dangKiemBaoHiem || 0) + (byKey.suaChuaXe || 0)
         ];
     };
-    const layNhomChiTietTuMaTran = (maTran) => {
+    const layBonNhomTuMaTran = (maTran) => {
         if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0];
         const byKey = {};
         maTran.danhMuc.forEach((c) => {
@@ -764,15 +783,13 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         ];
     };
 
-    const ctxPie5 = layHoacTaoCanvasPie5Nhom();
+    const { ctx3, ctx4, title3El, title4El } = chuanBiHaiBieuDoTronDocLap();
+    const titlePieOld = document.getElementById("titleChartBcVcPie");
+    if (titlePieOld) titlePieOld.textContent = "";
 
-    // 1. Biểu đồ tròn 3 nhóm chính (Nhiên liệu / BOT - Nhân Sự - Xe)
-    const titlePie = document.getElementById("titleChartBcVcPie");
-    const suffixKy = thangChon === "ALL" ? "(Cả năm)" : `(Tháng ${thangChon})`;
-    if (titlePie) {
-        titlePie.textContent = `Cơ cấu Chi phí Vận chuyển ${suffixKy}`;
-    }
+    const suffixKy = thangChon === "ALL" ? "Cả năm" : `Tháng ${thangChon}`;
 
+    // 1. Biểu đồ tròn độc lập: Cơ cấu 3 nhóm
     const tongNhienLieuBot =
         layTongNhomTheoKy(duLieuNam.nhienLieu) + layTongNhomTheoKy(duLieuNam.phiCauDuong);
     const tongNhanSu =
@@ -799,23 +816,21 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         pie3TbvsValues = [...pie3Values];
     }
 
-    const ctxPie = document.getElementById("chartBcVcPie")?.getContext("2d");
-    if (ctxPie) {
-        chartVcPieInstance = renderBieuDoTronCoNganh(
-            ctxPie,
-            chartVcPieInstance,
-            null,
-            pie3Labels,
-            pie3Values,
-            pie3SonValues,
-            pie3TbvsValues,
-            pie3Colors,
-            nganhChon,
-            [2]
-        );
-    }
+    chartVcPie3NhomInstance = renderBieuDoTronDocLap(
+        ctx3,
+        chartVcPie3NhomInstance,
+        title3El,
+        `Cơ cấu 3 nhóm (${suffixKy})`,
+        pie3Labels,
+        pie3Values,
+        pie3SonValues,
+        pie3TbvsValues,
+        pie3Colors,
+        nganhChon,
+        [2]
+    );
 
-    // 2. Biểu đồ tròn gộp Nhiên liệu / BOT (Định phí - Nhiên liệu / BOT - Lương km - Lương sản lượng)
+    // 2. Biểu đồ tròn độc lập: Cơ cấu 4 nhóm
     const tongDinhPhi =
         layTongNhomTheoKy(duLieuNam.thueXe) +
         layTongNhomTheoKy(duLieuNam.luongTaiXe) +
@@ -826,35 +841,34 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const tongLuongKm = layTongNhomTheoKy(duLieuNam.luongKm);
     const tongLuongSanLuong = layTongNhomTheoKy(duLieuNam.luongSanLuong);
 
-    const pie5Values = [tongDinhPhi, tongNhienLieuVaBot, tongLuongKm, tongLuongSanLuong];
-    const pie5Labels = ["Định phí", "Nhiên liệu / BOT", "Lương km", "Lương sản lượng"];
-    const pie5Colors = ["#3498db", "#e74c3c", "#10b981", "#8b5cf6"];
+    const pie4Values = [tongDinhPhi, tongNhienLieuVaBot, tongLuongKm, tongLuongSanLuong];
+    const pie4Labels = ["Định phí", "Nhiên liệu / BOT", "Lương km", "Lương sản lượng"];
+    const pie4Colors = ["#3498db", "#e74c3c", "#10b981", "#8b5cf6"];
 
-    let pie5SonValues = [0, 0, 0, 0];
-    let pie5TbvsValues = [0, 0, 0, 0];
+    let pie4SonValues = [0, 0, 0, 0];
+    let pie4TbvsValues = [0, 0, 0, 0];
     if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pie5SonValues = layNhomChiTietTuMaTran(duLieuBaNganh.son);
-        pie5TbvsValues = layNhomChiTietTuMaTran(duLieuBaNganh.tbvs);
+        pie4SonValues = layBonNhomTuMaTran(duLieuBaNganh.son);
+        pie4TbvsValues = layBonNhomTuMaTran(duLieuBaNganh.tbvs);
     } else if (nganhChon === "Sơn") {
-        pie5SonValues = [...pie5Values];
+        pie4SonValues = [...pie4Values];
     } else if (nganhChon === "TBVS") {
-        pie5TbvsValues = [...pie5Values];
+        pie4TbvsValues = [...pie4Values];
     }
 
-    if (ctxPie5) {
-        chartVcPie5NhomInstance = renderBieuDoTronCoNganh(
-            ctxPie5,
-            chartVcPie5NhomInstance,
-            null,
-            pie5Labels,
-            pie5Values,
-            pie5SonValues,
-            pie5TbvsValues,
-            pie5Colors,
-            nganhChon,
-            []
-        );
-    }
+    chartVcPie4NhomInstance = renderBieuDoTronDocLap(
+        ctx4,
+        chartVcPie4NhomInstance,
+        title4El,
+        `Cơ cấu 4 nhóm (${suffixKy})`,
+        pie4Labels,
+        pie4Values,
+        pie4SonValues,
+        pie4TbvsValues,
+        pie4Colors,
+        nganhChon,
+        []
+    );
 }
 // =========================================================================
 // NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
