@@ -279,6 +279,19 @@ function tongHopMaTranVC(duLieuNam) {
     };
 }
 
+function veBoGocRect(ctx, x, y, w, h, radius) {
+    if (w <= 0 || h <= 0) return;
+    const r = Math.min(radius, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+}
+
 function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
     const {
@@ -799,19 +812,21 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 if (!chartArea) return;
                 boxRegions.length = 0;
 
-                const leftLabelW = 92;
+                const leftLabelW = 94;
                 const xStart = chartArea.left + leftLabelW;
-                const xEnd = chartArea.right - 10;
+                const xEnd = chartArea.right - 8;
                 const totalW = Math.max(120, xEnd - xStart);
 
-                const yStart = chartArea.top + 12;
-                const yEnd = chartArea.bottom - 12;
+                const yStart = chartArea.top + 8;
+                const yEnd = chartArea.bottom - 8;
                 const totalH = Math.max(140, yEnd - yStart);
+                const rowGap = 4;
 
                 const nhomPctList = bar4TongAll.map((v) =>
                     mauSoTongPhi > 0 ? Math.max(0, Number(v) || 0) / mauSoTongPhi : 0
                 );
                 const sumPctNhom = nhomPctList.reduce((a, b) => a + b, 0);
+                const usableH = Math.max(80, totalH - rowGap * (bar4Labels.length - 1));
 
                 ctx.save();
                 let curY = yStart;
@@ -821,7 +836,10 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         sumPctNhom > 0
                             ? nhomPctList[i] / sumPctNhom
                             : 1 / bar4Labels.length;
-                    const rowH = i === bar4Labels.length - 1 ? yEnd - curY : totalH * ratioH;
+                    const rowH =
+                        i === bar4Labels.length - 1
+                            ? Math.max(4, yEnd - curY)
+                            : Math.max(4, usableH * ratioH);
 
                     const valSon = Math.max(0, Number(bar4SonValues[i] || 0));
                     const valTbvs = Math.max(0, Number(bar4TbvsValues[i] || 0));
@@ -836,8 +854,9 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     const pctTbvsStr = ((1 - fracSon) * 100).toFixed(1) + "%";
                     const pctNhomStr = (nhomPctList[i] * 100).toFixed(1) + "%";
 
-                    const wSon = totalW * fracSon;
-                    const wTbvs = totalW - wSon;
+                    const segGap = fracSon > 0 && fracSon < 1 ? 3 : 0;
+                    const wSon = fracSon > 0 ? Math.max(2, (totalW - segGap) * fracSon) : 0;
+                    const wTbvs = fracSon < 1 ? Math.max(2, totalW - segGap - wSon) : 0;
 
                     ctx.fillStyle = "#1e293b";
                     ctx.font = "bold 11.5px Roboto, Arial, sans-serif";
@@ -845,42 +864,30 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     ctx.textBaseline = "middle";
                     ctx.fillText(bar4Labels[i], xStart - 10, curY + rowH / 2 - 6);
 
-                    ctx.fillStyle = "#64748b";
+                    ctx.fillStyle = "#94a3b8";
                     ctx.font = "10px Roboto, Arial, sans-serif";
                     ctx.fillText(`(${pctNhomStr})`, xStart - 10, curY + rowH / 2 + 7);
 
                     if (wSon > 0) {
-                        ctx.fillStyle = "#dbeafe";
-                        ctx.fillRect(xStart, curY, wSon, rowH);
+                        ctx.fillStyle = "#3498db";
+                        veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
                     }
 
                     if (wTbvs > 0) {
-                        ctx.fillStyle = "#fee2e2";
-                        ctx.fillRect(xStart + wSon, curY, wTbvs, rowH);
-                    }
-
-                    ctx.strokeStyle = "#334155";
-                    ctx.lineWidth = 1.2;
-                    ctx.strokeRect(xStart, curY, totalW, rowH);
-
-                    if (wSon > 0 && wTbvs > 0) {
-                        ctx.beginPath();
-                        ctx.moveTo(xStart + wSon, curY);
-                        ctx.lineTo(xStart + wSon, curY + rowH);
-                        ctx.stroke();
+                        ctx.fillStyle = "#e74c3c";
+                        veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
                     }
 
                     ctx.textAlign = "center";
                     ctx.textBaseline = "middle";
+                    ctx.fillStyle = "#ffffff";
                     if (wSon >= 36 && rowH >= 14) {
-                        ctx.fillStyle = "#1d4ed8";
-                        ctx.font = `bold ${rowH < 22 ? 9.5 : 11}px Arial, sans-serif`;
+                        ctx.font = `bold ${rowH < 22 ? 9 : 10.5}px Arial, sans-serif`;
                         ctx.fillText(`${pctSonStr} Sơn`, xStart + wSon / 2, curY + rowH / 2);
                     }
                     if (wTbvs >= 36 && rowH >= 14) {
-                        ctx.fillStyle = "#b91c1c";
-                        ctx.font = `bold ${rowH < 22 ? 9.5 : 11}px Arial, sans-serif`;
-                        ctx.fillText(`${pctTbvsStr} TBVS`, xStart + wSon + wTbvs / 2, curY + rowH / 2);
+                        ctx.font = `bold ${rowH < 22 ? 9 : 10.5}px Arial, sans-serif`;
+                        ctx.fillText(`${pctTbvsStr} TBVS`, xStart + wSon + segGap + wTbvs / 2, curY + rowH / 2);
                     }
 
                     boxRegions.push({
@@ -894,7 +901,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         pctTbvsStr
                     });
 
-                    curY += rowH;
+                    curY += rowH + rowGap;
                 }
 
                 ctx.restore();
