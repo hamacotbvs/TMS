@@ -253,28 +253,60 @@ function tongHopMaTranVC(duLieuNam) {
     };
 }
 function layHoacTaoCanvasPie5Nhom() {
-    let canvas = document.getElementById("chartBcVcPie5Nhom");
-    if (canvas) return canvas.getContext("2d");
+    let canvas5 = document.getElementById("chartBcVcPie5Nhom");
+    const pieCanvas3 = document.getElementById("chartBcVcPie");
+    const card3 = pieCanvas3?.closest(".card, .box, .panel, .chart-card") || pieCanvas3?.parentElement;
 
-    const pieCanvas = document.getElementById("chartBcVcPie");
-    const anchorCard = pieCanvas?.closest(".card, .box, .panel, .chart-card") || pieCanvas?.parentElement;
-    if (!anchorCard || !anchorCard.parentElement) return null;
+    if (card3 && card3.parentElement) {
+        let rowWrap = document.getElementById("rowBieuDoTronVC");
+        if (!rowWrap) {
+            rowWrap = document.createElement("div");
+            rowWrap.id = "rowBieuDoTronVC";
+            rowWrap.style.cssText =
+                "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; margin-top: 14px;";
+            card3.parentElement.insertBefore(rowWrap, card3);
+            card3.style.marginTop = "0";
+            rowWrap.appendChild(card3);
+        }
 
-    const card = document.createElement("div");
-    card.id = "cardChartBcVcPie5Nhom";
-    card.className = anchorCard.className || "";
-    card.style.cssText =
-        "margin-top: 14px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;";
-    card.innerHTML = `
-        <div id="titleChartBcVcPie5Nhom" style="font-weight: 700; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; text-align: center;">
-            Cơ cấu Chi phí Vận chuyển theo 5 nhóm
-        </div>
-        <div style="position: relative; height: 290px; width: 100%;">
-            <canvas id="chartBcVcPie5Nhom"></canvas>
-        </div>
-    `;
-    anchorCard.insertAdjacentElement("afterend", card);
-    return document.getElementById("chartBcVcPie5Nhom")?.getContext("2d") || null;
+        let styleResponsive = document.getElementById("styleRowBieuDoTronVC");
+        if (!styleResponsive) {
+            styleResponsive = document.createElement("style");
+            styleResponsive.id = "styleRowBieuDoTronVC";
+            styleResponsive.textContent = `
+                @media (max-width: 991px) {
+                    #rowBieuDoTronVC {
+                        grid-template-columns: 1fr !important;
+                    }
+                }
+            `;
+            document.head.appendChild(styleResponsive);
+        }
+
+        let card5 = document.getElementById("cardChartBcVcPie5Nhom");
+        if (!card5) {
+            card5 = document.createElement("div");
+            card5.id = "cardChartBcVcPie5Nhom";
+            card5.className = card3.className || "";
+            card5.style.cssText =
+                "margin-top: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;";
+            card5.innerHTML = `
+                <div id="titleChartBcVcPie5Nhom" style="font-weight: 700; font-size: 13.5px; color: #1e293b; margin-bottom: 8px; text-align: center;">
+                    Cơ cấu Chi phí Vận chuyển theo 5 nhóm
+                </div>
+                <div style="position: relative; height: 290px; width: 100%;">
+                    <canvas id="chartBcVcPie5Nhom"></canvas>
+                </div>
+            `;
+            rowWrap.appendChild(card5);
+        } else if (card5.parentElement !== rowWrap) {
+            card5.style.marginTop = "0";
+            rowWrap.appendChild(card5);
+        }
+    }
+
+    canvas5 = document.getElementById("chartBcVcPie5Nhom");
+    return canvas5 ? canvas5.getContext("2d") : null;
 }
 function renderBieuDoTronCoNganh(canvasCtx, existingInstance, titleText, pieLabels, pieValues, pieSonValues, pieTbvsValues, pieColors, nganhChon, darkTextIndices = []) {
     if (!canvasCtx) return existingInstance;
@@ -707,6 +739,8 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         ];
     };
 
+    const ctxPie5 = layHoacTaoCanvasPie5Nhom();
+
     // 1. Biểu đồ tròn 3 nhóm chính (Nhiên liệu / BOT - Nhân Sự - Xe)
     const titlePie = document.getElementById("titleChartBcVcPie");
     const suffixKy = thangChon === "ALL" ? "(Cả năm)" : `(Tháng ${thangChon})`;
@@ -782,7 +816,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         pie5TbvsValues = [...pie5Values];
     }
 
-    const ctxPie5 = layHoacTaoCanvasPie5Nhom();
     if (ctxPie5) {
         chartVcPie5NhomInstance = renderBieuDoTronCoNganh(
             ctxPie5,
