@@ -775,6 +775,8 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     const segGap = fracSon > 0 && fracSon < 1 ? 3 : 0;
                     const wSon = fracSon > 0 ? Math.max(2, (totalW - segGap) * fracSon) : 0;
                     const wTbvs = fracSon < 1 ? Math.max(2, totalW - segGap - wSon) : 0;
+                    const anLabelSon = wSon > 0 && !(wSon >= 42 && rowH >= 14);
+                    const anLabelTbvs = wTbvs > 0 && !(wTbvs >= 42 && rowH >= 14);
                     ctx.fillStyle = "#1e293b";
                     ctx.font = "bold 11px Roboto, Arial, sans-serif";
                     ctx.textAlign = "right";
@@ -787,7 +789,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     if (wSon > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
                         veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
-                        if (wSon >= 42 && rowH >= 14) {
+                        if (!anLabelSon) {
                             ctx.fillStyle = "#ffffff";
                             ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
                             ctx.textAlign = "center";
@@ -798,7 +800,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     if (wTbvs > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
                         veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
-                        if (wTbvs >= 42 && rowH >= 14) {
+                        if (!anLabelTbvs) {
                             ctx.fillStyle = "#ffffff";
                             ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
                             ctx.textAlign = "center";
@@ -811,9 +813,49 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         x: xStart,
                         y: curY,
                         w: totalW,
-                        h: rowH
+                        h: rowH,
+                        coLabelAn: anLabelSon || anLabelTbvs,
+                        pctSonStr,
+                        pctTbvsStr
                     });
                     curY += rowH + rowGap;
+                }
+                // Chỉ hiện pluginKhung4Nhom khi rê chuột vào thanh nhỏ đã bị ẩn label bên trong thanh
+                if (hoverHitBar4 && hoverHitBar4.coLabelAn) {
+                    const hit = hoverHitBar4;
+                    const showSon = hit.pctSonStr !== "0.0%";
+                    const showTbvs = hit.pctTbvsStr !== "0.0%";
+                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
+                    const padX = 8, gapPill = 6;
+                    const pillH = 22;
+                    const pillSonW = showSon ? ctx.measureText(hit.pctSonStr).width + padX * 2 : 0;
+                    const pillTbvsW = showTbvs ? ctx.measureText(hit.pctTbvsStr).width + padX * 2 : 0;
+                    const totalGroupW =
+                        (showSon ? pillSonW : 0) +
+                        (showSon && showTbvs ? gapPill : 0) +
+                        (showTbvs ? pillTbvsW : 0);
+                    let gx = hit.mx + 12;
+                    let gy = hit.my - pillH / 2;
+                    if (gx + totalGroupW > chart.width - 4) gx = hit.mx - totalGroupW - 12;
+                    if (gx < 4) gx = 4;
+                    if (gy < 4) gy = 4;
+                    if (gy + pillH > chart.height - 4) gy = chart.height - pillH - 4;
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    let curX = gx;
+                    if (showSon) {
+                        ctx.fillStyle = "#3498db";
+                        veBoGocRect(ctx, curX, gy, pillSonW, pillH, 4);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(hit.pctSonStr, curX + pillSonW / 2, gy + pillH / 2);
+                        curX += pillSonW + gapPill;
+                    }
+                    if (showTbvs) {
+                        ctx.fillStyle = "#e74c3c";
+                        veBoGocRect(ctx, curX, gy, pillTbvsW, pillH, 4);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(hit.pctTbvsStr, curX + pillTbvsW / 2, gy + pillH / 2);
+                    }
                 }
                 ctx.restore();
             }
@@ -825,19 +867,19 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             const hit = boxRegions.find(
                 (r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
             );
-            const nextIdx = hit ? hit.idx : null;
-            if (hoverHitBar4?.idx !== nextIdx) {
-                hoverHitBar4 = hit ? { idx: hit.idx } : null;
-                canvasBar4.style.cursor = hit ? "pointer" : "default";
-                chartVcBar4Instance?.draw();
-            }
-        };
-        canvasBar4.onmouseleave = () => {
-            if (hoverHitBar4 !== null) {
+            if (hit) {
+                hoverHitBar4 = { ...hit, mx, my };
+                canvasBar4.style.cursor = "pointer";
+            } else {
                 hoverHitBar4 = null;
                 canvasBar4.style.cursor = "default";
-                chartVcBar4Instance?.draw();
             }
+            chartVcBar4Instance?.draw();
+        };
+        canvasBar4.onmouseleave = () => {
+            hoverHitBar4 = null;
+            canvasBar4.style.cursor = "default";
+            chartVcBar4Instance?.draw();
         };
         chartVcBar4Instance = new Chart(ctxBar4, {
             type: "bar",
