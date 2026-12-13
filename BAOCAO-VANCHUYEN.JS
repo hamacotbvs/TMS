@@ -1553,7 +1553,7 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
         btn.id = "btnAiPhanTichVC";
         btn.type = "button";
         btn.title = "Hiện bảng phân tích sâu dưới bảng dữ liệu";
-        btn.innerHTML = `<i class="fa-solid fa-robot"></i> <span>AI VC</span>`;
+        btn.innerHTML = `<i class="fa-solid fa-robot"></i>`;
         btn.style.cssText = `
             display: none;
             position: fixed;
