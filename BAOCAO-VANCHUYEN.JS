@@ -762,7 +762,17 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const noiDungAi = document.getElementById("noiDungAiVC");
     const btnCopyAi = document.getElementById("btnCopyAiVC");
     if (panelAi && panelAi.style.display === "block" && noiDungAi) {
-        noiDungAi.innerHTML = taoBanPhanTichNhanhVC();
+        const { nam: namAi, xeChon: xeAi, nganhChon: ngAi } = layThongTinBoLocVaMaTranVC();
+        damBaoDuLieuPhanTichVC(namAi, xeAi, ngAi).then(() => {
+            if (noiDungAi) noiDungAi.innerHTML = taoBanPhanTichNhanhVC();
+            if (btnCopyAi) {
+                const hasData = Boolean(layThongTinBoLocVaMaTranVC().maTran);
+                btnCopyAi.disabled = !hasData;
+                btnCopyAi.style.opacity = hasData ? "1" : "0.5";
+            }
+        }).catch(() => {
+            if (noiDungAi) noiDungAi.innerHTML = taoBanPhanTichNhanhVC();
+        });
         if (btnCopyAi) {
             const hasData = Boolean(layThongTinBoLocVaMaTranVC().maTran);
             btnCopyAi.disabled = !hasData;
@@ -1195,6 +1205,7 @@ function layThongTinBoLocVaMaTranVC() {
 }
 
 function tinhChiSoTheoKyVC(maTran, thangChon) {
+    if (!maTran) return null;
     const tongTheoThang = maTran.tongTheoThang;
     const bienPhiTheoThang = maTran.bienPhiTheoThang;
     const dinhPhiTheoThang = maTran.dinhPhiTheoThang;
@@ -1222,140 +1233,85 @@ function tinhChiSoTheoKyVC(maTran, thangChon) {
     const donGiaDpKm = tongKm > 0 ? tongDP / tongKm : 0;
     const doanhThuKm = tongKm > 0 ? tongDT / tongKm : 0;
     const pctDT = tongDT > 0 ? (tongCP / tongDT) * 100 : 0;
-    return {
-        tongCP,
-        tongBP,
-        tongDP,
-        tongDT,
-        tongKm,
-        pctBP,
-        pctDP,
-        donGiaTongKm,
-        donGiaBpKm,
-        donGiaDpKm,
-        doanhThuKm,
-        pctDT
-    };
+    return { tongCP, tongBP, tongDP, tongDT, tongKm, pctBP, pctDP, donGiaTongKm, donGiaBpKm, donGiaDpKm, doanhThuKm, pctDT };
 }
 
-function phanTichBienDongThangVC(tongTheoThang, nguongPct = 25) {
-    const thangCoDuLieu = tongTheoThang
-        .map((val, idx) => ({ thang: idx + 1, val: Number(val) || 0 }))
-        .filter((x) => x.val > 0);
-    if (thangCoDuLieu.length === 0) {
-        return {
-            maxItem: null,
-            minItem: null,
-            avgVal: 0,
-            batThuong: []
-        };
-    }
-    let maxItem = thangCoDuLieu[0];
-    let minItem = thangCoDuLieu[0];
-    for (const item of thangCoDuLieu) {
-        if (item.val > maxItem.val) maxItem = item;
-        if (item.val < minItem.val) minItem = item;
-    }
-    const avgVal = thangCoDuLieu.reduce((s, x) => s + x.val, 0) / thangCoDuLieu.length;
-    const batThuong = [];
-    for (let i = 1; i < 12; i++) {
-        const prev = Number(tongTheoThang[i - 1]) || 0;
-        const curr = Number(tongTheoThang[i]) || 0;
-        if (prev > 0 && curr > 0) {
-            const pctChange = ((curr - prev) / prev) * 100;
-            if (Math.abs(pctChange) >= nguongPct) {
-                batThuong.push({
-                    thang: i + 1,
-                    thangTruoc: i,
-                    curr,
-                    prev,
-                    pctChange
-                });
+async function damBaoDuLieuPhanTichVC(nam, xeChon, nganhChon) {
+    const danhSachCanTai = [];
+    const kiemTraThem = (x, ng) => {
+        const key = `${nam}_${x}_${ng}`;
+        if (!cacheBaoCaoVC.has(key)) danhSachCanTai.push({ x, ng });
+    };
+    kiemTraThem(xeChon, nganhChon);
+    kiemTraThem(xeChon, "Sơn");
+    kiemTraThem(xeChon, "TBVS");
+    if (xeChon === "ALL" && nganhChon === "All") {
+        const dsXe = await taiDanhSachXeVC(false);
+        if (dsXe) {
+            for (const xeKey of dsXe.keys()) {
+                kiemTraThem(xeKey, "All");
             }
         }
     }
-    return { maxItem, minItem, avgVal, batThuong };
+    if (danhSachCanTai.length > 0) {
+        const batchSize = 3;
+        for (let i = 0; i < danhSachCanTai.length; i += batchSize) {
+            const batch = danhSachCanTai.slice(i, i + batchSize);
+            await Promise.all(batch.map((it) => taiDuLieuBaoCaoVCTuServer(nam, it.x, false, it.ng)));
+        }
+    }
 }
 
 function taoPhanTichSauDataVC() {
-    const { nam, thangChon, nganhChon, tenXe, maTran, maTranSon, maTranTbvs } = layThongTinBoLocVaMaTranVC();
+    const { nam, thangChon, nganhChon, xeChon, tenXe, maTran, maTranSon, maTranTbvs } = layThongTinBoLocVaMaTranVC();
     if (!maTran) return null;
     const ky = tinhChiSoTheoKyVC(maTran, thangChon);
-    const bienDong = phanTichBienDongThangVC(maTran.tongTheoThang, 25);
-    const topHangMuc = [...maTran.danhMuc]
-        .map((c) => {
-            const tong = thangChon === "ALL"
-                ? c.thang.reduce((a, b) => a + b, 0)
-                : (Number(c.thang[Number(thangChon) - 1]) || 0);
-            return { ten: c.ten, loai: c.loai, tong };
-        })
-        .sort((a, b) => b.tong - a.tong);
     const sonKy = maTranSon ? tinhChiSoTheoKyVC(maTranSon, thangChon) : null;
     const tbvsKy = maTranTbvs ? tinhChiSoTheoKyVC(maTranTbvs, thangChon) : null;
     const tongHaiNganh = (sonKy?.tongCP || 0) + (tbvsKy?.tongCP || 0);
     const pctSon = tongHaiNganh > 0 ? ((sonKy.tongCP / tongHaiNganh) * 100).toFixed(1) : "0.0";
     const pctTbvs = tongHaiNganh > 0 ? ((tbvsKy.tongCP / tongHaiNganh) * 100).toFixed(1) : "0.0";
     const chenhLechSonTbvs = (sonKy?.tongCP || 0) - (tbvsKy?.tongCP || 0);
-    return {
-        nam,
-        thangChon,
-        nganhChon,
-        tenXe,
-        ky,
-        bienDong,
-        topHangMuc,
-        sonKy,
-        tbvsKy,
-        pctSon,
-        pctTbvs,
-        chenhLechSonTbvs,
-        tongTheoThang: maTran.tongTheoThang,
-        danhMuc: maTran.danhMuc
-    };
+    let chiTietTungXe = null;
+    if (xeChon === "ALL" && nganhChon === "All" && cacheDanhSachXe) {
+        chiTietTungXe = [];
+        for (const [xKey, xLabel] of cacheDanhSachXe.entries()) {
+            const dlX = cacheBaoCaoVC.get(`${nam}_${xKey}_All`);
+            if (dlX) {
+                const mtX = tongHopMaTranVC(dlX);
+                const kyX = tinhChiSoTheoKyVC(mtX, thangChon);
+                if (kyX) chiTietTungXe.push({ xeKey: xKey, xeLabel: xLabel, ...kyX });
+            }
+        }
+        chiTietTungXe.sort((a, b) => b.tongCP - a.tongCP);
+    }
+    return { nam, thangChon, nganhChon, xeChon, tenXe, ky, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, chiTietTungXe };
 }
 
 function taoVanBanTomTatCopyVC() {
     const info = taoPhanTichSauDataVC();
     if (!info) return "";
-    const { nam, thangChon, nganhChon, tenXe, ky, bienDong, topHangMuc, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, tongTheoThang, danhMuc } = info;
+    const { nam, thangChon, nganhChon, xeChon, tenXe, ky, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, chiTietTungXe } = info;
     const kyLabel = thangChon === "ALL" ? `Cả năm ${nam}` : `Tháng ${thangChon}/${nam}`;
-    const chiPhi12Thang = tongTheoThang
-        .map((v, idx) => `T${idx + 1}: ${dinhDangSoBang(v)}tr`)
-        .join(", ");
-    const batThuongText = bienDong.batThuong.length > 0
-        ? bienDong.batThuong
-            .map((b) => `T${b.thang} so với T${b.thangTruoc}: ${b.pctChange > 0 ? "+" : ""}${b.pctChange.toFixed(1)}% (${dinhDangTienVND(b.prev)} -> ${dinhDangTienVND(b.curr)})`)
-            .join(" | ")
-        : "Không có tháng nào biến động >= ±25% so với tháng liền trước";
     const soSanhNganhText = (sonKy && tbvsKy)
         ? `Sơn: ${dinhDangTienVND(sonKy.tongCP)} (${pctSon}%, đơn giá ${dinhDangDonGia(sonKy.donGiaTongKm)}) vs TBVS: ${dinhDangTienVND(tbvsKy.tongCP)} (${pctTbvs}%, đơn giá ${dinhDangDonGia(tbvsKy.donGiaTongKm)}) | Chênh lệch (Sơn - TBVS): ${chenhLechSonTbvs >= 0 ? "+" : ""}${dinhDangTienVND(chenhLechSonTbvs)}`
-        : "Chưa có đủ cache cả 2 ngành Sơn và TBVS";
-    const hangMucText = danhMuc
-        .map((c) => {
-            const sumRow = thangChon === "ALL"
-                ? c.thang.reduce((a, b) => a + b, 0)
-                : (Number(c.thang[Number(thangChon) - 1]) || 0);
-            const tyTrong = ky.tongCP > 0 ? ((sumRow / ky.tongCP) * 100).toFixed(1) : "0.0";
-            return `- ${c.ten} (${c.loai}): ${dinhDangTienVND(sumRow)} (${tyTrong}%)`;
-        })
-        .join("\n");
-    const top3Text = topHangMuc
-        .slice(0, 3)
-        .map((item, idx) => `${idx + 1}. ${item.ten}: ${dinhDangTienVND(item.tong)} (${ky.tongCP > 0 ? ((item.tong / ky.tongCP) * 100).toFixed(1) : "0.0"}%)`)
-        .join("; ");
-    return [
+        : "Chưa có đủ dữ liệu so sánh cả 2 ngành Sơn và TBVS";
+    const lines = [
         `DỮ LIỆU & PHÂN TÍCH SÂU BÁO CÁO CHI PHÍ VẬN CHUYỂN (BAOCAO-VANCHUYEN)`,
         `- Kỳ phân tích: ${kyLabel} | Ngành: ${nganhChon} | Xe: ${tenXe}`,
         `- Tổng chi phí: ${dinhDangTienVND(ky.tongCP)} | Biến phí: ${dinhDangTienVND(ky.tongBP)} (${ky.pctBP.toFixed(1)}%) | Định phí: ${dinhDangTienVND(ky.tongDP)} (${ky.pctDP.toFixed(1)}%)`,
-        `- Hiệu quả km & doanh thu: Tổng ${Math.round(ky.tongKm).toLocaleString("vi-VN")} km | Tổng CP/km: ${dinhDangDonGia(ky.donGiaTongKm)} (Biến phí/km: ${dinhDangDonGia(ky.donGiaBpKm)}, Định phí/km: ${dinhDangDonGia(ky.donGiaDpKm)}) | Doanh thu: ${dinhDangTienVND(ky.tongDT)} (DT/km: ${dinhDangDonGia(ky.doanhThuKm)}) | CP/DT: ${ky.pctDT.toFixed(1)}%`,
-        `- Biến động năm: Cao nhất T${bienDong.maxItem?.thang || "-"} (${bienDong.maxItem ? dinhDangTienVND(bienDong.maxItem.val) : "0 đ"}), Thấp nhất T${bienDong.minItem?.thang || "-"} (${bienDong.minItem ? dinhDangTienVND(bienDong.minItem.val) : "0 đ"}), TB tháng có phát sinh: ${dinhDangTienVND(bienDong.avgVal)}`,
-        `- Biến động tháng bất thường (>= ±25%): ${batThuongText}`,
-        `- So sánh ngành Sơn vs TBVS: ${soSanhNganhText}`,
-        `- Top 3 hạng mục lớn nhất: ${top3Text}`,
-        `- Diễn biến 12 tháng (triệu đ): ${chiPhi12Thang}`,
-        `- Chi tiết hạng mục theo kỳ:\n${hangMucText}`,
-        `\nDựa trên các chỉ số trên, hãy phân tích nguyên nhân gốc rễ cho các biến động bất thường, đánh giá đòn bẩy định phí/biến phí theo km và chênh lệch Sơn - TBVS, sau đó đề xuất hành động tối ưu chi phí vận chuyển cụ thể.`
-    ].join("\n");
+        `- Hiệu quả đòn bẩy km & doanh thu: Tổng ${Math.round(ky.tongKm).toLocaleString("vi-VN")} km | Tổng CP/km: ${dinhDangDonGia(ky.donGiaTongKm)} (Biến phí/km: ${dinhDangDonGia(ky.donGiaBpKm)}, Định phí/km: ${dinhDangDonGia(ky.donGiaDpKm)}) | Doanh thu: ${dinhDangTienVND(ky.tongDT)} (DT/km: ${dinhDangDonGia(ky.doanhThuKm)}) | CP/DT: ${ky.pctDT.toFixed(1)}%`,
+        `- So sánh ngành Sơn vs TBVS (${kyLabel}): ${soSanhNganhText}`
+    ];
+    if (xeChon === "ALL" && nganhChon === "All" && chiTietTungXe && chiTietTungXe.length > 0) {
+        lines.push(`\n- Phân tích chi tiết riêng từng xe (${kyLabel}):`);
+        chiTietTungXe.forEach((x, idx) => {
+            const tyTrongXe = ky.tongCP > 0 ? ((x.tongCP / ky.tongCP) * 100).toFixed(1) : "0.0";
+            lines.push(`  ${idx + 1}. Xe ${x.xeLabel}: ${dinhDangTienVND(x.tongCP)} (${tyTrongXe}% tổng CP) | Km: ${Math.round(x.tongKm).toLocaleString("vi-VN")} km | Đơn giá: ${dinhDangDonGia(x.donGiaTongKm)} (BP/km: ${dinhDangDonGia(x.donGiaBpKm)}, ĐP/km: ${dinhDangDonGia(x.donGiaDpKm)}) | Doanh thu: ${dinhDangTienVND(x.tongDT)} (CP chiếm ${x.pctDT.toFixed(1)}% DT)`);
+        });
+    }
+    lines.push(`\nDựa trên các chỉ số trên, hãy đánh giá cơ cấu chi phí, hiệu quả khai thác phương tiện, đòn bẩy định phí/biến phí và đề xuất giải pháp tối ưu chi phí vận chuyển.`);
+    return lines.join("\n");
 }
 
 function taoBanPhanTichNhanhVC() {
@@ -1363,40 +1319,8 @@ function taoBanPhanTichNhanhVC() {
     if (!info) {
         return `<div style="color:#64748b;font-size:12px;">Chưa có dữ liệu trong bộ nhớ tạm. Vui lòng bấm nút <b>Tải</b> ở báo cáo vận chuyển trước rồi bấm lại nút <b>AI VC</b>.</div>`;
     }
-    const { nam, thangChon, nganhChon, tenXe, ky, bienDong, topHangMuc, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs } = info;
+    const { nam, thangChon, nganhChon, xeChon, tenXe, ky, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, chiTietTungXe } = info;
     const kyLabel = thangChon === "ALL" ? `Cả năm ${nam}` : `Tháng ${thangChon}/${nam}`;
-
-    let bienDongHtml = "";
-    if (bienDong.maxItem && bienDong.minItem) {
-        const listBatThuongHtml = bienDong.batThuong.length > 0
-            ? `<ul style="margin:6px 0 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">` +
-              bienDong.batThuong.map((b) => {
-                  const isTang = b.pctChange > 0;
-                  const colorBadge = isTang ? "#b91c1c" : "#0369a1";
-                  const bgBadge = isTang ? "#fef2f2" : "#f0f9ff";
-                  return `
-                      <li>
-                          <span style="background:${bgBadge};color:${colorBadge};padding:1px 6px;border-radius:4px;font-weight:700;">
-                              Tháng ${b.thang} (${isTang ? "+" : ""}${b.pctChange.toFixed(1)}% vs T${b.thangTruoc})
-                          </span>:
-                          ${dinhDangTienVND(b.prev)} &rarr; <b>${dinhDangTienVND(b.curr)}</b>
-                      </li>
-                  `;
-              }).join("") +
-              `</ul>`
-            : `<div style="margin-top:6px;color:#15803d;font-size:11.5px;">✓ Không ghi nhận tháng nào tăng/giảm từ ±25% trở lên so với tháng liền trước.</div>`;
-        bienDongHtml = `
-            <div style="font-size:12px;color:#334155;line-height:1.45;">
-                Cao nhất: <b>T${bienDong.maxItem.thang}</b> (${dinhDangTienVND(bienDong.maxItem.val)}) ·
-                Thấp nhất: <b>T${bienDong.minItem.thang}</b> (${dinhDangTienVND(bienDong.minItem.val)}) ·
-                TB tháng: <b>${dinhDangTienVND(bienDong.avgVal)}</b>
-            </div>
-            ${listBatThuongHtml}
-        `;
-    } else {
-        bienDongHtml = `<div style="color:#64748b;font-size:12px;">Chưa có đủ dữ liệu 12 tháng để đánh giá biến động.</div>`;
-    }
-
     const kmMetricsHtml = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">
@@ -1421,7 +1345,6 @@ function taoBanPhanTichNhanhVC() {
             </div>
         </div>
     `;
-
     let soSanhNganhHtml = "";
     if (sonKy && tbvsKy) {
         const nganhLonHon = chenhLechSonTbvs > 0 ? "Ngành Sơn" : chenhLechSonTbvs < 0 ? "Ngành TBVS" : "Hai ngành tương đương";
@@ -1466,55 +1389,69 @@ function taoBanPhanTichNhanhVC() {
     } else {
         soSanhNganhHtml = `<div style="color:#64748b;font-size:12px;">Bấm <b>Tải</b> để nạp đầy đủ dữ liệu so sánh giữa ngành Sơn và TBVS.</div>`;
     }
-
-    const top3RowsHtml = topHangMuc.slice(0, 3).map((item, idx) => {
-        const pct = ky.tongCP > 0 ? ((item.tong / ky.tongCP) * 100).toFixed(1) : "0.0";
-        const loaiLabel = item.loai === "BIEN_PHI" ? "Biến phí" : "Định phí";
-        return `
-            <tr>
-                <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">#${idx + 1} ${item.ten}</td>
-                <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;color:#475569;">${loaiLabel}</td>
-                <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${dinhDangTienVND(item.tong)}</td>
-                <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${pct}%</td>
-            </tr>
+    let chiTietXeHtml = "";
+    if (xeChon === "ALL" && nganhChon === "All" && chiTietTungXe && chiTietTungXe.length > 0) {
+        const rowsXe = chiTietTungXe.map((x, idx) => {
+            const tyTrongXe = ky.tongCP > 0 ? ((x.tongCP / ky.tongCP) * 100).toFixed(1) : "0.0";
+            return `
+                <tr>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">#${idx + 1} Xe ${x.xeLabel}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${dinhDangTienVND(x.tongCP)}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${tyTrongXe}%</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${Math.round(x.tongKm).toLocaleString("vi-VN")}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${dinhDangDonGia(x.donGiaTongKm)}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${dinhDangDonGia(x.donGiaBpKm)}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${dinhDangDonGia(x.donGiaDpKm)}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${dinhDangTienVND(x.tongDT)}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${x.pctDT.toFixed(1)}%</td>
+                </tr>
+            `;
+        }).join("");
+        chiTietXeHtml = `
+            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;margin-top:12px;">
+                <div style="font-weight:700;color:#0f172a;margin-bottom:8px;">3. Phân tích chi tiết riêng từng xe (${kyLabel})</div>
+                <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                        <thead>
+                            <tr style="background:#f1f5f9;color:#334155;text-align:left;">
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">Phương tiện</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Tổng CP</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Tỷ trọng</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Km</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Tổng CP/km</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Biến phí/km</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Định phí/km</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Doanh thu</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">CP/DT</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsXe}</tbody>
+                    </table>
+                </div>
+            </div>
         `;
-    }).join("");
-
+    }
     return `
         <div style="margin-bottom:10px;color:#475569;font-size:12px;">
             Kỳ: <b>${kyLabel}</b> · Ngành đang xem: <b>${nganhChon}</b> · Xe: <b>${tenXe}</b> · Tổng chi phí kỳ: <b>${dinhDangTienVND(ky.tongCP)}</b>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px;">
+        <div style="display:flex;flex-direction:column;gap:12px;">
             <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;">
-                <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">1. Biến động tháng & bất thường (&ge; &plusmn;25%)</div>
-                ${bienDongHtml}
-            </div>
-            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;">
-                <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">2. So sánh chi phí Sơn vs TBVS (${kyLabel})</div>
+                <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">1. So sánh chi phí Sơn vs TBVS (${kyLabel})</div>
                 ${soSanhNganhHtml}
             </div>
-        </div>
-        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;margin-bottom:12px;">
-            <div style="font-weight:700;color:#0f172a;margin-bottom:8px;">3. Hiệu quả đòn bẩy theo km & doanh thu (${kyLabel})</div>
-            ${kmMetricsHtml}
-        </div>
-        <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:8px;">
-            <table style="width:100%;border-collapse:collapse;font-size:12px;">
-                <thead>
-                    <tr style="background:#f1f5f9;color:#334155;text-align:left;">
-                        <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">4. Top 3 hạng mục lớn nhất (${kyLabel})</th>
-                        <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">Phân loại</th>
-                        <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Giá trị</th>
-                        <th style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">Tỷ trọng</th>
-                    </tr>
-                </thead>
-                <tbody>${top3RowsHtml}</tbody>
-            </table>
+            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;">
+                <div style="font-weight:700;color:#0f172a;margin-bottom:8px;">2. Hiệu quả đòn bẩy theo km & doanh thu (${kyLabel})</div>
+                ${kmMetricsHtml}
+            </div>
+            ${chiTietXeHtml}
         </div>
     `;
 }
 
 async function saoChepVanBanTomTatVC(btnCopy) {
+    const { nam, xeChon, nganhChon } = layThongTinBoLocVaMaTranVC();
+    await damBaoDuLieuPhanTichVC(nam, xeChon, nganhChon);
     const text = taoVanBanTomTatCopyVC();
     if (!text) return;
     let thanhCong = false;
@@ -1618,7 +1555,7 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
     const btnDong = document.getElementById("btnDongAiVC");
     if (btn && !btn.dataset.boundAiVc) {
         btn.dataset.boundAiVc = "1";
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
             if (!dangOBaoCaoVanChuyen()) {
                 capNhatHienThiNutAiVC();
                 return;
@@ -1628,14 +1565,22 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
                 panel.style.display = "none";
                 return;
             }
-            document.getElementById("noiDungAiVC").innerHTML = taoBanPhanTichNhanhVC();
+            const noiDungEl = document.getElementById("noiDungAiVC");
+            if (noiDungEl) noiDungEl.innerHTML = `<div style="color:#64748b;font-size:12px;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tính toán dữ liệu phân tích...</div>`;
+            panel.style.display = "block";
+            panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            const { nam, xeChon, nganhChon } = layThongTinBoLocVaMaTranVC();
+            try {
+                await damBaoDuLieuPhanTichVC(nam, xeChon, nganhChon);
+            } catch (err) {
+                console.error("Lỗi chuẩn bị dữ liệu phân tích:", err);
+            }
+            if (noiDungEl) noiDungEl.innerHTML = taoBanPhanTichNhanhVC();
             if (btnCopy) {
                 const hasData = Boolean(layThongTinBoLocVaMaTranVC().maTran);
                 btnCopy.disabled = !hasData;
                 btnCopy.style.opacity = hasData ? "1" : "0.5";
             }
-            panel.style.display = "block";
-            panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
     }
     if (btnCopy && !btnCopy.dataset.boundCopyVc) {
