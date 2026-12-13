@@ -866,17 +866,25 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
                         veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
                     }
-
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-                    ctx.fillStyle = "#ffffff";
-                    if (wSon >= 36 && rowH >= 14) {
-                        ctx.font = `bold ${rowH < 22 ? 9 : 10.5}px Arial, sans-serif`;
-                        ctx.fillText(`${pctSonStr} Sơn`, xStart + wSon / 2, curY + rowH / 2);
+                    let labelBar = "";
+                    if (fracSon > 0 && fracSon < 1) {
+                        labelBar = `${pctSonStr} Sơn - ${pctTbvsStr} TBVS`;
+                    } else if (fracSon >= 1) {
+                        labelBar = `${pctSonStr} Sơn`;
+                    } else if (fracSon <= 0) {
+                        labelBar = `${pctTbvsStr} TBVS`;
                     }
-                    if (wTbvs >= 36 && rowH >= 14) {
-                        ctx.font = `bold ${rowH < 22 ? 9 : 10.5}px Arial, sans-serif`;
-                        ctx.fillText(`${pctTbvsStr} TBVS`, xStart + wSon + segGap + wTbvs / 2, curY + rowH / 2);
+                    if (labelBar && rowH >= 14) {
+                        ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        const cx = xStart + totalW / 2;
+                        const cy = curY + rowH / 2;
+                        ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+                        const tw = ctx.measureText(labelBar).width;
+                        veBoGocRect(ctx, cx - tw / 2 - 6, cy - 8, tw + 12, 16, 4);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(labelBar, cx, cy);
                     }
 
                     boxRegions.push({
@@ -893,35 +901,48 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     curY += rowH + rowGap;
                 }
 
-                // Vẽ label đơn giản khi rê chuột: màu xanh % Sơn - màu đỏ % TBVS
+                // Vẽ label dạng `..% Sơn - ...% TBVS` khi rê chuột với % Sơn màu xanh và % TBVS màu đỏ
                 if (hoverHitBar4) {
                     const hit = hoverHitBar4;
-                    const textSon = `Sơn: ${hit.pctSonStr}`;
-                    const textTbvs = `TBVS: ${hit.pctTbvsStr}`;
-
+                    const partSon = `${hit.pctSonStr} Sơn`;
+                    const partTbvs = `${hit.pctTbvsStr} TBVS`;
                     ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    const wSonTxt = ctx.measureText(textSon).width;
-                    const wTbvsTxt = ctx.measureText(textTbvs).width;
+                    const wSon = ctx.measureText(partSon).width;
+                    const wTbvs = ctx.measureText(partTbvs).width;
+                    const wSep = ctx.measureText(" - ").width;
+                    const padX = 10, padY = 6;
                     const lineH = 16;
-                    const padX = 8, padY = 6;
-                    const boxW = Math.max(wSonTxt, wTbvsTxt) + padX * 2;
-                    const boxH = lineH * 2 + padY * 2 - 2;
-
+                    const boxW = (hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%")
+                        ? wSon + wSep + wTbvs + padX * 2
+                        : (hit.pctSonStr !== "0.0%" ? wSon : wTbvs) + padX * 2;
+                    const boxH = lineH + padY * 2 - 2;
                     let bx = hit.mx + 12;
                     let by = hit.my - boxH / 2;
                     if (bx + boxW > chart.width - 4) bx = hit.mx - boxW - 12;
                     if (by < 4) by = 4;
                     if (by + boxH > chart.height - 4) by = chart.height - boxH - 4;
-
                     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
                     veBoGocRect(ctx, bx, by, boxW, boxH, 6);
-
                     ctx.textAlign = "left";
-                    ctx.textBaseline = "top";
-                    ctx.fillStyle = "#60a5fa";
-                    ctx.fillText(textSon, bx + padX, by + padY);
-                    ctx.fillStyle = "#f87171";
-                    ctx.fillText(textTbvs, bx + padX, by + padY + lineH);
+                    ctx.textBaseline = "middle";
+                    const textY = by + boxH / 2;
+                    let curX = bx + padX;
+                    if (hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%") {
+                        ctx.fillStyle = "#60a5fa";
+                        ctx.fillText(partSon, curX, textY);
+                        curX += wSon;
+                        ctx.fillStyle = "#e2e8f0";
+                        ctx.fillText(" - ", curX, textY);
+                        curX += wSep;
+                        ctx.fillStyle = "#f87171";
+                        ctx.fillText(partTbvs, curX, textY);
+                    } else if (hit.pctSonStr !== "0.0%") {
+                        ctx.fillStyle = "#60a5fa";
+                        ctx.fillText(partSon, curX, textY);
+                    } else {
+                        ctx.fillStyle = "#f87171";
+                        ctx.fillText(partTbvs, curX, textY);
+                    }
                 }
 
                 ctx.restore();
