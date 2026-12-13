@@ -479,7 +479,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     // 2. Biểu đồ tròn Cơ cấu Chi phí Vận chuyển (3 nhóm)
     const titlePie = document.getElementById("titleChartBcVcPie");
     if (titlePie) {
-        titlePie.textContent = thangChon === "ALL" ? "Cơ cấu Chi phí Vận chuyển (Cả năm)" : `Cơ cấu Chi phí Vận chuyển (Tháng ${thangChon})`;
+        titlePie.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm (Cả năm)" : `Cơ cấu 3 nhóm (Tháng ${thangChon})`;
     }
     const layTongNhomTheoKy = (arr12) => {
         if (!Array.isArray(arr12)) return 0;
@@ -578,7 +578,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     // 3. Biểu đồ khung 4 nhóm
     const titleBar4 = document.getElementById("titleChartBcVcBar4");
     if (titleBar4) {
-        titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu Chi phí theo 4 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu Chi phí theo 4 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
+        titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu 4 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu 4 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
     }
     const layBonNhomTuMaTran = (maTran) => {
         if (!maTran || !Array.isArray(maTran.danhMuc)) return [0, 0, 0, 0];
