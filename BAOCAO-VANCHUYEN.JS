@@ -860,25 +860,32 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     if (wSon > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
                         veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
-                        if (wSon >= 42 && rowH >= 14) {
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText(pctSonStr, xStart + wSon / 2, curY + rowH / 2);
-                        }
                     }
 
                     if (wTbvs > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
                         veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
-                        if (wTbvs >= 42 && rowH >= 14) {
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText(pctTbvsStr, xStart + wSon + segGap + wTbvs / 2, curY + rowH / 2);
-                        }
+                    }
+
+                    let labelBar = "";
+                    if (fracSon > 0 && fracSon < 1) {
+                        labelBar = `${pctSonStr} Sơn - ${pctTbvsStr} TBVS`;
+                    } else if (fracSon >= 1) {
+                        labelBar = `${pctSonStr} Sơn`;
+                    } else if (fracSon <= 0) {
+                        labelBar = `${pctTbvsStr} TBVS`;
+                    }
+                    if (labelBar && rowH >= 14) {
+                        ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        const cx = xStart + totalW / 2;
+                        const cy = curY + rowH / 2;
+                        ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+                        const tw = ctx.measureText(labelBar).width;
+                        veBoGocRect(ctx, cx - tw / 2 - 6, cy - 8, tw + 12, 16, 4);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(labelBar, cx, cy);
                     }
 
                     boxRegions.push({
@@ -895,48 +902,76 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     curY += rowH + rowGap;
                 }
 
-                // Vẽ label dạng `..% Sơn - ...% TBVS` khi rê chuột với % Sơn màu xanh và % TBVS màu đỏ
+                // Vẽ label bật lên giống kiểu thanh biểu đồ khi rê chuột
                 if (hoverHitBar4) {
                     const hit = hoverHitBar4;
-                    const partSon = `${hit.pctSonStr} Sơn`;
-                    const partTbvs = `${hit.pctTbvsStr} TBVS`;
+                    const hasSon = Number(hit.pctSonStr.replace("%", "")) > 0;
+                    const hasTbvs = Number(hit.pctTbvsStr.replace("%", "")) > 0;
+                    const lblSon = `${hit.pctSonStr} Sơn`;
+                    const lblTbvs = `${hit.pctTbvsStr} TBVS`;
+                    const sep = " - ";
+
                     ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    const wSonText = ctx.measureText(partSon).width;
-                    const wTbvsText = ctx.measureText(partTbvs).width;
-                    const wSep = ctx.measureText(" - ").width;
+                    const wSonText = ctx.measureText(lblSon).width;
+                    const wTbvsText = ctx.measureText(lblTbvs).width;
+                    const wSep = ctx.measureText(sep).width;
                     const padX = 10, padY = 6;
                     const lineH = 16;
-                    const hasBoth = hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%";
-                    const boxW = hasBoth
-                        ? wSonText + wSep + wTbvsText + padX * 2
-                        : (hit.pctSonStr !== "0.0%" ? wSonText : wTbvsText) + padX * 2;
-                    const boxH = lineH + padY * 2 - 2;
+
+                    let contentW = 0;
+                    if (hasSon && hasTbvs) {
+                        contentW = wSonText + wSep + wTbvsText;
+                    } else if (hasSon) {
+                        contentW = wSonText;
+                    } else {
+                        contentW = wTbvsText;
+                    }
+
+                    const boxW = contentW + padX * 2;
+                    const boxH = lineH + padY * 2;
                     let bx = hit.mx + 12;
                     let by = hit.my - boxH / 2;
                     if (bx + boxW > chart.width - 4) bx = hit.mx - boxW - 12;
                     if (by < 4) by = 4;
                     if (by + boxH > chart.height - 4) by = chart.height - boxH - 4;
+
                     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
                     veBoGocRect(ctx, bx, by, boxW, boxH, 6);
+
                     ctx.textAlign = "left";
                     ctx.textBaseline = "middle";
                     const textY = by + boxH / 2;
                     let curX = bx + padX;
-                    if (hasBoth) {
+
+                    if (hasSon && hasTbvs) {
                         ctx.fillStyle = "#60a5fa";
-                        ctx.fillText(partSon, curX, textY);
-                        curX += wSonText;
+                        ctx.fillText(hit.pctSonStr, curX, textY);
+                        curX += ctx.measureText(hit.pctSonStr).width;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(" Sơn", curX, textY);
+                        curX += ctx.measureText(" Sơn").width;
+
                         ctx.fillStyle = "#e2e8f0";
-                        ctx.fillText(" - ", curX, textY);
+                        ctx.fillText(sep, curX, textY);
                         curX += wSep;
+
                         ctx.fillStyle = "#f87171";
-                        ctx.fillText(partTbvs, curX, textY);
-                    } else if (hit.pctSonStr !== "0.0%") {
+                        ctx.fillText(hit.pctTbvsStr, curX, textY);
+                        curX += ctx.measureText(hit.pctTbvsStr).width;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(" TBVS", curX, textY);
+                    } else if (hasSon) {
                         ctx.fillStyle = "#60a5fa";
-                        ctx.fillText(partSon, curX, textY);
+                        ctx.fillText(hit.pctSonStr, curX, textY);
+                        curX += ctx.measureText(hit.pctSonStr).width;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(" Sơn", curX, textY);
                     } else {
                         ctx.fillStyle = "#f87171";
-                        ctx.fillText(partTbvs, curX, textY);
+                        ctx.fillText(hit.pctTbvsStr, curX, textY);
+                        curX += ctx.measureText(hit.pctTbvsStr).width;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(" TBVS", curX, textY);
                     }
                 }
 
@@ -983,18 +1018,15 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             plugins: [pluginKhung4Nhom]
         });
 
-        // Chú thích đơn giản: chấm xanh Sơn, chấm đỏ TBVS
-        const canvasBar4El = document.getElementById("chartBcVcBar4");
-        if (canvasBar4El && canvasBar4El.parentElement) {
-            let noteBar4El = document.getElementById("ghiChuChartBcVcBar4");
-            if (!noteBar4El) {
-                noteBar4El = document.createElement("div");
-                noteBar4El.id = "ghiChuChartBcVcBar4";
-                canvasBar4El.parentElement.insertAdjacentElement("afterend", noteBar4El);
-            }
-            noteBar4El.style.cssText =
-                "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; justify-content: center; align-items: center; gap: 16px;";
-            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:50%;"></span>Sơn</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:50%;"></span>TBVS</span>`;
+        let noteBar4El = document.getElementById("ghiChuChartBcVcBar4");
+        if (!noteBar4El && canvasBar4.parentElement) {
+            noteBar4El = document.createElement("div");
+            noteBar4El.id = "ghiChuChartBcVcBar4";
+            canvasBar4.parentElement.insertAdjacentElement("afterend", noteBar4El);
+        }
+        if (noteBar4El) {
+            noteBar4El.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
+            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>Sơn</b></span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>TBVS</b></span>`;
         }
     }
 }
