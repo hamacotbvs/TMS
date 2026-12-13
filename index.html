@@ -300,6 +300,7 @@
                 </div>
             </div>
         </div>
+
         <!--BÁO CÁO (3 TAB CON: SẢN LƯỢNG & DOANH THU | CHI PHÍ VẬN CHUYỂN | CHI PHÍ KHO)-->
         <div id="bao-cao" class="trang-content">
             <!-- THANH TAB KIỂU MENU TRÊN (ĐỒNG BỘ VỚI MENU VẬN CHUYỂN) -->
@@ -314,6 +315,7 @@
                     CHI PHÍ KHO
                 </button>
             </div>
+
             <!-- TAB CON 1: BÁO CÁO SẢN LƯỢNG & DOANH THU (GIỮ NGUYÊN CODE CŨ) -->
             <div id="panelBaoCaoSLDT" class="KHUNG-TAO-KHOANG-CACH-VIEN-DT">
                 <div class="nut-treo-ngay-thang-nam">
@@ -367,6 +369,7 @@
                     </div>
                 </div>
             </div>
+
             <!-- TAB CON 2: BÁO CÁO CHI PHÍ VẬN CHUYỂN -->
             <div id="panelBaoCaoVC" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <div class="bc-toolbar">
@@ -466,6 +469,7 @@
                     </table>
                 </div>
             </div>
+
             <!-- TAB CON 3: BÁO CÁO CHI PHÍ KHO -->
             <div id="panelBaoCaoKho" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <div class="bc-toolbar">
@@ -557,6 +561,7 @@
                 </div>
             </div>
         </div>
+
         <!--THÊM MỚI (4 TAB CON: CHI PHÍ, NHIÊN LIỆU, ePASS & BẾN)-->
         <div id="them-moi" class="trang-content">
             <button id="NUT-LAM-MOI-APP" class="nut-reset-treo" title="Tải lại ứng dụng"><svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l.67-.19"/></svg></button>
@@ -799,6 +804,7 @@
                 </div>
             </div>
         </div>
+
         <!--VẬN CHUYỂN (6 TAB CON RIÊNG: VẬN CHUYỂN | NHIÊN LIỆU | ePASS | BẾN | PHÍ TỈNH | PHÂN BỔ)-->
         <div id="van-chuyen" class="trang-content">
             <!-- THANH TAB KIỂU MENU TRÊN -->
@@ -1013,6 +1019,7 @@
             </div>
         </div>
     </div>
+
     <nav class="MENU-DUOI">
         <div class="MENU-item active" data-tab="home"> <i class="fa-solid fa-house"></i> <span>HOME</span> </div>
         <div class="MENU-item" data-tab="bao-cao"> <i class="fa-solid fa-chart-pie"></i> <span>Báo cáo</span> </div>
@@ -1020,6 +1027,7 @@
         <div class="MENU-item" data-tab="kho"> <i class="fa-solid fa-boxes-stacked"></i> <span>Kho</span> </div>
         <div class="MENU-item" data-tab="van-chuyen"> <i class="fa-solid fa-car-side"></i> <span>Vận chuyển</span> </div>
     </nav>
+
     <script>
         function capNhatTrangThaiTab(btns, activeBtn) {
             btns.forEach((btn) => {
@@ -1048,6 +1056,9 @@
                 window.khoiChayBaoCaoVanChuyen(false);
             } else if (tabName === 'kho' && typeof window.khoiChayBaoCaoKho === 'function') {
                 window.khoiChayBaoCaoKho(false);
+            }
+            if (typeof window.capNhatHienThiNutAiVC === 'function') {
+                window.capNhatHienThiNutAiVC();
             }
         };
         window.chuyenTabNhapLieu = function(tabName) {
@@ -1168,6 +1179,9 @@
             if (typeof window.xemLaiDanhSachBcp === 'function') {
                 window.xemLaiDanhSachBcp();
             }
+            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            }
             if (document.getElementById('panelPhanBo')?.style.display === 'block' && typeof window.taiLaiDuLieuPhanBo === 'function') {
                 window.taiLaiDuLieuPhanBo(false);
             }
@@ -1193,6 +1207,7 @@
             }
         };
     </script>
+
     <!-- Khởi tạo Firebase -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
