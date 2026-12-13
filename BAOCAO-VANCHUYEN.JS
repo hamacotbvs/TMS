@@ -468,10 +468,12 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             sumTbvsKy = arrTongTbvs[mIdx] || 0;
             textKyNote = `Tháng ${thangChon}`;
         }
-        const pctSonKy = sumTongKy > 0 ? ((sumSonKy / sumTongKy) * 100).toFixed(1) : "0.0";
-        const pctTbvsKy = sumTongKy > 0 ? Math.max(0, 100 - Number(pctSonKy)).toFixed(1) : "0.0";
+        const pctSonNum = sumTongKy > 0 ? (sumSonKy / sumTongKy) * 100 : 0;
+        const pctTbvsNum = sumTongKy > 0 ? Math.max(0, 100 - pctSonNum) : 0;
+        const pctSonKy = pctSonNum.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        const pctTbvsKy = pctTbvsNum.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
         noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
-        noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>% Sơn:</b> Tỷ trọng chi phí Ngành Sơn (${textKyNote}: <b style="color:#3498db;">${pctSonKy}%</b>)</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>% TBVS:</b> Tỷ trọng chi phí Ngành TBVS (${textKyNote}: <b style="color:#e74c3c;">${pctTbvsKy}%</b>)</span>`;
+        noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${textKyNote}: ${pctSonKy}%)</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${textKyNote}: ${pctTbvsKy}%)</span>`;
     }
 
     // 2. Biểu đồ tròn Cơ cấu Chi phí Vận chuyển (3 nhóm)
