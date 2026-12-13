@@ -717,22 +717,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                             font: { size: 11 }
                         }
                     },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => {
-                                const idx = ctx.dataIndex;
-                                const val = Number(ctx.parsed) || 0;
-                                const total = pieValues.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
-                                const valSon = Number(pieSonValues[idx] || 0);
-                                const valTbvs = Number(pieTbvsValues[idx] || 0);
-                                const tongHai = valSon + valTbvs;
-                                const pSon = nganhChon === "Sơn" ? "100.0" : nganhChon === "TBVS" ? "0.0" : tongHai > 0 ? ((valSon / tongHai) * 100).toFixed(1) : "0.0";
-                                const pTbvs = nganhChon === "TBVS" ? "100.0" : nganhChon === "Sơn" ? "0.0" : tongHai > 0 ? Math.max(0, 100 - Number(pSon)).toFixed(1) : "0.0";
-                                return `${ctx.label}: ${dinhDangTienVND(val)} (${pct}%) — Sơn: ${pSon}% | TBVS: ${pTbvs}%`;
-                            }
-                        }
-                    },
+                    tooltip: { enabled: false },
                     datalabels: { display: false }
                 }
             },
@@ -804,6 +789,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         if (chartVcBar4Instance) chartVcBar4Instance.destroy();
 
         const boxRegions = [];
+        let hoverHitBar4 = null;
 
         const pluginKhung4Nhom = {
             id: "pluginKhung4Nhom",
@@ -872,12 +858,12 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     );
 
                     if (wSon > 0) {
-                        ctx.fillStyle = "#3498db";
+                        ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
                         veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
                     }
 
                     if (wTbvs > 0) {
-                        ctx.fillStyle = "#e74c3c";
+                        ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
                         veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
                     }
 
@@ -907,8 +893,62 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     curY += rowH + rowGap;
                 }
 
+                // Vẽ label đơn giản khi rê chuột: màu xanh % Sơn - màu đỏ % TBVS
+                if (hoverHitBar4) {
+                    const hit = hoverHitBar4;
+                    const textSon = `Sơn: ${hit.pctSonStr}`;
+                    const textTbvs = `TBVS: ${hit.pctTbvsStr}`;
+
+                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
+                    const wSonTxt = ctx.measureText(textSon).width;
+                    const wTbvsTxt = ctx.measureText(textTbvs).width;
+                    const lineH = 16;
+                    const padX = 8, padY = 6;
+                    const boxW = Math.max(wSonTxt, wTbvsTxt) + padX * 2;
+                    const boxH = lineH * 2 + padY * 2 - 2;
+
+                    let bx = hit.mx + 12;
+                    let by = hit.my - boxH / 2;
+                    if (bx + boxW > chart.width - 4) bx = hit.mx - boxW - 12;
+                    if (by < 4) by = 4;
+                    if (by + boxH > chart.height - 4) by = chart.height - boxH - 4;
+
+                    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+                    veBoGocRect(ctx, bx, by, boxW, boxH, 6);
+
+                    ctx.textAlign = "left";
+                    ctx.textBaseline = "top";
+                    ctx.fillStyle = "#60a5fa";
+                    ctx.fillText(textSon, bx + padX, by + padY);
+                    ctx.fillStyle = "#f87171";
+                    ctx.fillText(textTbvs, bx + padX, by + padY + lineH);
+                }
+
                 ctx.restore();
             }
+        };
+
+        canvasBar4.onmousemove = (ev) => {
+            const rect = canvasBar4.getBoundingClientRect();
+            const mx = ev.clientX - rect.left;
+            const my = ev.clientY - rect.top;
+            const hit = boxRegions.find(
+                (r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
+            );
+            if (hit) {
+                hoverHitBar4 = { ...hit, mx, my };
+                canvasBar4.style.cursor = "pointer";
+            } else {
+                hoverHitBar4 = null;
+                canvasBar4.style.cursor = "default";
+            }
+            chartVcBar4Instance?.draw();
+        };
+
+        canvasBar4.onmouseleave = () => {
+            hoverHitBar4 = null;
+            canvasBar4.style.cursor = "default";
+            chartVcBar4Instance?.draw();
         };
 
         chartVcBar4Instance = new Chart(ctxBar4, {
@@ -917,45 +957,11 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
                     legend: { display: false },
                     datalabels: { display: false },
-                    tooltip: {
-                        enabled: true,
-                        callbacks: {
-                            title: (items) => {
-                                const ev = items[0]?.chart?.$lastMouseEvent;
-                                if (!ev) return "";
-                                const rect = canvasBar4.getBoundingClientRect();
-                                const mx = ev.clientX - rect.left;
-                                const my = ev.clientY - rect.top;
-                                const hit = boxRegions.find(
-                                    (r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
-                                );
-                                return hit ? `${bar4Labels[hit.idx]} (${hit.pctNhomStr} tổng phí)` : "";
-                            },
-                            label: (item) => {
-                                const ev = item.chart?.$lastMouseEvent;
-                                if (!ev) return "";
-                                const rect = canvasBar4.getBoundingClientRect();
-                                const mx = ev.clientX - rect.left;
-                                const my = ev.clientY - rect.top;
-                                const hit = boxRegions.find(
-                                    (r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
-                                );
-                                if (!hit) return "";
-                                const i = hit.idx;
-                                return [
-                                    `Tổng nhóm: ${dinhDangTienVND(bar4TongAll[i])}`,
-                                    `Sơn: ${dinhDangTienVND(bar4SonValues[i])} (${hit.pctSonStr})`,
-                                    `TBVS: ${dinhDangTienVND(bar4TbvsValues[i])} (${hit.pctTbvsStr})`
-                                ];
-                            }
-                        }
-                    }
-                },
-                onHover: (event, _elements, chart) => {
-                    chart.$lastMouseEvent = event.native || event;
+                    tooltip: { enabled: false }
                 }
             },
             plugins: [pluginKhung4Nhom]
