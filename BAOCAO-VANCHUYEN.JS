@@ -982,6 +982,21 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             },
             plugins: [pluginKhung4Nhom]
         });
+
+        // Thêm chú thích dưới biểu đồ thanh xanh (Sơn) - đỏ (TBVS)
+        const canvasBar4El = document.getElementById("chartBcVcBar4");
+        if (canvasBar4El && canvasBar4El.parentElement) {
+            let noteBar4El = document.getElementById("ghiChuChartBcVcBar4");
+            if (!noteBar4El) {
+                noteBar4El = document.createElement("div");
+                noteBar4El.id = "ghiChuChartBcVcBar4";
+                canvasBar4El.parentElement.insertAdjacentElement("afterend", noteBar4El);
+            }
+            const textKyBar4 = thangChon === "ALL" ? "Cả năm" : `Tháng ${thangChon}`;
+            noteBar4El.style.cssText =
+                "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
+            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span><b>Xanh:</b> Tỷ trọng Ngành Sơn (${textKyBar4})</span><span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span><b>Đỏ:</b> Tỷ trọng Ngành TBVS (${textKyBar4})</span>`;
+        }
     }
 }
 
