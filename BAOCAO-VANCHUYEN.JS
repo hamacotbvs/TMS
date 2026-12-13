@@ -811,49 +811,9 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                         x: xStart,
                         y: curY,
                         w: totalW,
-                        h: rowH,
-                        pctNhomStr,
-                        pctSonStr,
-                        pctTbvsStr
+                        h: rowH
                     });
                     curY += rowH + rowGap;
-                }
-                // Vẽ label khi rê chuột: bên trái thanh chữ nhật bo nhẹ màu xanh hiện % Sơn, bên phải thanh chữ nhật bo nhẹ màu đỏ hiện % TBVS
-                if (hoverHitBar4) {
-                    const hit = hoverHitBar4;
-                    const showSon = hit.pctSonStr !== "0.0%";
-                    const showTbvs = hit.pctTbvsStr !== "0.0%";
-                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    const padX = 8, gapPill = 6;
-                    const pillH = 22;
-                    const pillSonW = showSon ? ctx.measureText(hit.pctSonStr).width + padX * 2 : 0;
-                    const pillTbvsW = showTbvs ? ctx.measureText(hit.pctTbvsStr).width + padX * 2 : 0;
-                    const totalGroupW =
-                        (showSon ? pillSonW : 0) +
-                        (showSon && showTbvs ? gapPill : 0) +
-                        (showTbvs ? pillTbvsW : 0);
-                    let gx = hit.mx + 12;
-                    let gy = hit.my - pillH / 2;
-                    if (gx + totalGroupW > chart.width - 4) gx = hit.mx - totalGroupW - 12;
-                    if (gx < 4) gx = 4;
-                    if (gy < 4) gy = 4;
-                    if (gy + pillH > chart.height - 4) gy = chart.height - pillH - 4;
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-                    let curX = gx;
-                    if (showSon) {
-                        ctx.fillStyle = "#3498db";
-                        veBoGocRect(ctx, curX, gy, pillSonW, pillH, 4);
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillText(hit.pctSonStr, curX + pillSonW / 2, gy + pillH / 2);
-                        curX += pillSonW + gapPill;
-                    }
-                    if (showTbvs) {
-                        ctx.fillStyle = "#e74c3c";
-                        veBoGocRect(ctx, curX, gy, pillTbvsW, pillH, 4);
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillText(hit.pctTbvsStr, curX + pillTbvsW / 2, gy + pillH / 2);
-                    }
                 }
                 ctx.restore();
             }
@@ -865,19 +825,19 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             const hit = boxRegions.find(
                 (r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h
             );
-            if (hit) {
-                hoverHitBar4 = { ...hit, mx, my };
-                canvasBar4.style.cursor = "pointer";
-            } else {
-                hoverHitBar4 = null;
-                canvasBar4.style.cursor = "default";
+            const nextIdx = hit ? hit.idx : null;
+            if (hoverHitBar4?.idx !== nextIdx) {
+                hoverHitBar4 = hit ? { idx: hit.idx } : null;
+                canvasBar4.style.cursor = hit ? "pointer" : "default";
+                chartVcBar4Instance?.draw();
             }
-            chartVcBar4Instance?.draw();
         };
         canvasBar4.onmouseleave = () => {
-            hoverHitBar4 = null;
-            canvasBar4.style.cursor = "default";
-            chartVcBar4Instance?.draw();
+            if (hoverHitBar4 !== null) {
+                hoverHitBar4 = null;
+                canvasBar4.style.cursor = "default";
+                chartVcBar4Instance?.draw();
+            }
         };
         chartVcBar4Instance = new Chart(ctxBar4, {
             type: "bar",
