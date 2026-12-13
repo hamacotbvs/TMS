@@ -860,31 +860,25 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     if (wSon > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
                         veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
+                        if (wSon >= 42 && rowH >= 14) {
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText(pctSonStr, xStart + wSon / 2, curY + rowH / 2);
+                        }
                     }
 
                     if (wTbvs > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
                         veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
-                    }
-                    let labelBar = "";
-                    if (fracSon > 0 && fracSon < 1) {
-                        labelBar = `${pctSonStr} Sơn - ${pctTbvsStr} TBVS`;
-                    } else if (fracSon >= 1) {
-                        labelBar = `${pctSonStr} Sơn`;
-                    } else if (fracSon <= 0) {
-                        labelBar = `${pctTbvsStr} TBVS`;
-                    }
-                    if (labelBar && rowH >= 14) {
-                        ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
-                        ctx.textAlign = "center";
-                        ctx.textBaseline = "middle";
-                        const cx = xStart + totalW / 2;
-                        const cy = curY + rowH / 2;
-                        ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-                        const tw = ctx.measureText(labelBar).width;
-                        veBoGocRect(ctx, cx - tw / 2 - 6, cy - 8, tw + 12, 16, 4);
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillText(labelBar, cx, cy);
+                        if (wTbvs >= 42 && rowH >= 14) {
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText(pctTbvsStr, xStart + wSon + segGap + wTbvs / 2, curY + rowH / 2);
+                        }
                     }
 
                     boxRegions.push({
@@ -907,14 +901,15 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     const partSon = `${hit.pctSonStr} Sơn`;
                     const partTbvs = `${hit.pctTbvsStr} TBVS`;
                     ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    const wSon = ctx.measureText(partSon).width;
-                    const wTbvs = ctx.measureText(partTbvs).width;
+                    const wSonText = ctx.measureText(partSon).width;
+                    const wTbvsText = ctx.measureText(partTbvs).width;
                     const wSep = ctx.measureText(" - ").width;
                     const padX = 10, padY = 6;
                     const lineH = 16;
-                    const boxW = (hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%")
-                        ? wSon + wSep + wTbvs + padX * 2
-                        : (hit.pctSonStr !== "0.0%" ? wSon : wTbvs) + padX * 2;
+                    const hasBoth = hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%";
+                    const boxW = hasBoth
+                        ? wSonText + wSep + wTbvsText + padX * 2
+                        : (hit.pctSonStr !== "0.0%" ? wSonText : wTbvsText) + padX * 2;
                     const boxH = lineH + padY * 2 - 2;
                     let bx = hit.mx + 12;
                     let by = hit.my - boxH / 2;
@@ -927,10 +922,10 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     ctx.textBaseline = "middle";
                     const textY = by + boxH / 2;
                     let curX = bx + padX;
-                    if (hit.pctSonStr !== "0.0%" && hit.pctTbvsStr !== "0.0%") {
+                    if (hasBoth) {
                         ctx.fillStyle = "#60a5fa";
                         ctx.fillText(partSon, curX, textY);
-                        curX += wSon;
+                        curX += wSonText;
                         ctx.fillStyle = "#e2e8f0";
                         ctx.fillText(" - ", curX, textY);
                         curX += wSep;
