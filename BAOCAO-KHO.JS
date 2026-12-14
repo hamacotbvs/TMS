@@ -307,8 +307,8 @@ function renderGiaoDienBaoCaoKho(duLieuNam) {
     const kpiTyLeDTMain = document.getElementById("bcKhoKpiTyLeDTMain") || document.getElementById("bcKhoKpiDonGia");
     const kpiTyLeDTSub = document.getElementById("bcKhoKpiTyLeDT") || document.getElementById("bcKhoKpiSanLuong");
 
-    capNhatTieuDeCardKpi(kpiBienPhi, "Tổng Biến phí");
-    capNhatTieuDeCardKpi(kpiDinhPhi, "Tổng Định phí");
+    capNhatTieuDeCardKpi(kpiBienPhi, "Biến phí");
+    capNhatTieuDeCardKpi(kpiDinhPhi, "Định phí");
     capNhatTieuDeCardKpi(kpiTyLeDTMain, "Tỷ lệ CP Kho / Doanh thu");
 
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
