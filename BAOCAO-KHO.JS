@@ -715,7 +715,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     }
 
     // =========================================================================
-    // 3. BIỂU ĐỒ THANH / KHUNG 4 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
+    // 3. BIỂU ĐỒ THANH / KHUNG 3 NHÓM KHO (ĐỊNH PHÍ, BẢO TRÌ/TIỆN ÍCH, LƯƠNG SL)
     // =========================================================================
     let canvasBar4 = document.getElementById("chartBcKhoBar4");
     if (!canvasBar4) {
@@ -740,38 +740,37 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
 
     const titleBar4 = document.getElementById("titleChartBcKhoBar4");
     if (titleBar4) {
-        titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu 4 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu 4 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
+        titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu 3 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
     }
 
-    const layBonNhomKho = (maTran) => {
+    const layBaNhomCoCauKho = (maTran) => {
         const k = layByKeyTheoKy(maTran);
         return [
             (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.luongQlKho || 0) + (k.luongXepDo || 0),
             (k.baoTriKho || 0) + (k.tienIchKho || 0),
-            k.luongSanLuong || 0,
-            0
+            k.luongSanLuong || 0
         ];
     };
 
-    const bar4Labels = ["Định phí", "Bảo trì / Tiện ích", "Lương SL", "Khác"];
-    const bar4TongAll = layBonNhomKho(maTranTongHop);
-    let bar4SonValues = [0, 0, 0, 0];
-    let bar4TbvsValues = [0, 0, 0, 0];
+    const bar4Labels = ["Định phí", "Bảo trì/Tiện ích", "Lương SL"];
+    const bar4TongAll = layBaNhomCoCauKho(maTranTongHop);
+    let bar4SonValues = [0, 0, 0];
+    let bar4TbvsValues = [0, 0, 0];
 
     if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        bar4SonValues = layBonNhomKho(duLieuBaNganh.son);
-        bar4TbvsValues = layBonNhomKho(duLieuBaNganh.tbvs);
+        bar4SonValues = layBaNhomCoCauKho(duLieuBaNganh.son);
+        bar4TbvsValues = layBaNhomCoCauKho(duLieuBaNganh.tbvs);
     } else if (maTranTongHop.son && maTranTongHop.tbvs) {
-        bar4SonValues = layBonNhomKho(maTranTongHop.son);
-        bar4TbvsValues = layBonNhomKho(maTranTongHop.tbvs);
+        bar4SonValues = layBaNhomCoCauKho(maTranTongHop.son);
+        bar4TbvsValues = layBaNhomCoCauKho(maTranTongHop.tbvs);
     } else if (nganhChon === "Sơn") {
         bar4SonValues = [...bar4TongAll];
     } else if (nganhChon === "TBVS") {
         bar4TbvsValues = [...bar4TongAll];
     }
 
-    if (nganhChon === "Sơn") bar4TbvsValues = [0, 0, 0, 0];
-    else if (nganhChon === "TBVS") bar4SonValues = [0, 0, 0, 0];
+    if (nganhChon === "Sơn") bar4TbvsValues = [0, 0, 0];
+    else if (nganhChon === "TBVS") bar4SonValues = [0, 0, 0];
 
     const mauSoTongPhi = tongCP > 0 ? tongCP : bar4TongAll.reduce((a, b) => a + b, 0);
     const ctxBar4 = canvasBar4?.getContext("2d");
