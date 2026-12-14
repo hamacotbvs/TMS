@@ -1,1291 +1,1234 @@
-import { collection, getDocs, query, where, getAggregateFromServer, sum } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-const db = window.db;
-const cacheBaoCaoKho = new Map();
-let chartKhoTrendInstance = null;
-let chartKhoPieInstance = null;
-let chartKhoBar4Instance = null;
-let daKhoiTaoSuKienKho = false;
-let excelJsLoadingPromise = null;
-let nganhKhoHienTai = chuanHoaNganhKho(window.nganhHienTai || "All");
-
-// Chuẩn hóa giá trị ngành đồng bộ giữa bộ lọc ("All", "Sơn", "TBVS") và Firestore
-function chuanHoaNganhKho(val) {
-    const raw = String(val || "All").trim();
-    const lower = raw.toLowerCase();
-    if (lower === "all" || lower === "tất cả" || lower === "tất cả ngành") return "All";
-    if (lower === "sơn" || lower === "ngành sơn" || lower === "son") return "Sơn";
-    if (lower === "tbvs" || lower === "ngành tbvs" || lower === "thiết bị vệ sinh") return "TBVS";
-    return raw;
-}
-
-const DANH_MUC_KHO = [
-    {
-        key: "thueMatBang",
-        ten: "1. Thuê mặt bằng",
-        loai: "DINH_PHI",
-        hangMucList: ["Thuê mặt bằng"]
-    },
-    {
-        key: "phanBoSuaKho",
-        ten: "2. Phân bổ phí sửa kho",
-        loai: "DINH_PHI",
-        hangMucList: ["Phân bổ phí sửa kho"]
-    },
-    {
-        key: "phanBoPccc",
-        ten: "3. Phân bổ phí PCCC",
-        loai: "DINH_PHI",
-        hangMucList: [
-            "Phân bổ phí PCCC",
-            "Phân bổ phí PCCC (bảo trì)",
-            "Bảo hiểm cháy nổ"
-        ]
-    },
-    {
-        key: "baoTriKho",
-        ten: "4. Bảo trì kho",
-        loai: "BIEN_PHI",
-        hangMucList: ["Bảo trì kho"]
-    },
-    {
-        key: "tienIchKho",
-        ten: "5. Tiện ích kho",
-        loai: "BIEN_PHI",
-        hangMucList: ["Tiện ích kho"]
-    },
-    {
-        key: "luongQlKho",
-        ten: "6. Lương vị trí, phụ cấp, BHXH vận hành",
-        loai: "DINH_PHI",
-        hangMucList: [
-            "Lương vị trí, phụ cấp QL, TK, BV",
-            "Trích BH, CĐ: QL, TK, BV",
-            "Lương ngoài giờ"
-        ]
-    },
-    {
-        key: "luongXepDo",
-        ten: "7. Lương vị trí, phụ cấp, BHXH xếp dỡ",
-        loai: "DINH_PHI",
-        hangMucList: [
-            "Lương vị trí, phụ cấp GN, BX",
-            "Trích BH, CĐ: GN, BX"
-        ]
-    },
-    {
-        key: "luongSanLuong",
-        ten: "8. Lương sản lượng thủ kho, xếp dỡ",
-        loai: "BIEN_PHI",
-        hangMucList: [
-            "Lương sản lượng thủ kho",
-            "Lương sản lượng bốc xếp"
-        ]
-    }
-];
-
-const MAP_HANG_MUC_KHO = new Map();
-DANH_MUC_KHO.forEach((dm) => {
-    dm.hangMucList.forEach((hm) => {
-        MAP_HANG_MUC_KHO.set(hm.trim().toLowerCase(), dm.key);
-    });
-});
-
-function laySoTienTheoNganh(docData, nganhChon) {
-    const nganh = chuanHoaNganhKho(nganhChon);
-    if (nganh === "Sơn") return Number(docData.tienSon ?? 0);
-    if (nganh === "TBVS") return Number(docData.tienTBVS ?? 0);
-    return Number(docData.chiPhiGoc ?? 0);
-}
-
-function dinhDangTienVND(so) {
-    return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ";
-}
-
-function dinhDangSoBang(so) {
-    const val = Math.round(Number(so) || 0);
-    return val === 0 ? "-" : val.toLocaleString("vi-VN");
-}
-
-function veBoGocRect(ctx, x, y, w, h, radius) {
-    if (w <= 0 || h <= 0) return;
-    const r = Math.min(radius, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-    ctx.fill();
-}
-
-function capNhatTieuDeCardKpi(valEl, tieuDeMoi) {
-    if (!valEl) return;
-    const card = valEl.closest(".kpi-card, .bc-kpi-card, .stat-card, .card") || valEl.parentElement;
-    if (!card) return;
-    const titleEl = card.querySelector(".kpi-title, .bc-kpi-title, .stat-title, .card-title, h4, h5, label, small, span, div");
-    if (titleEl && titleEl !== valEl && !titleEl.contains(valEl)) {
-        titleEl.textContent = tieuDeMoi;
-    }
-}
-
-function khoiTaoBoLocNamKho() {
-    const selNam = document.getElementById("bcKhoNam");
-    if (!selNam || selNam.options.length > 0) return;
-    const namHienTai = new Date().getFullYear();
-    for (let y = namHienTai + 1; y >= namHienTai - 3; y--) {
-        const opt = document.createElement("option");
-        opt.value = String(y);
-        opt.textContent = `Năm ${y}`;
-        if (y === namHienTai) opt.selected = true;
-        selNam.appendChild(opt);
-    }
-}
-
-async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false, nganhEpBuoc = null) {
-    const nganhChon = chuanHoaNganhKho(nganhEpBuoc || document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
-    const cacheKey = `${namCanLay}_${nganhChon}`;
-    if (!batBuocTaiLai && cacheBaoCaoKho.has(cacheKey)) {
-        return cacheBaoCaoKho.get(cacheKey);
-    }
-    const loadingEl = document.getElementById("loadingBaoCaoKho");
-    if (loadingEl) {
-        loadingEl.style.display = "block";
-        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tải dữ liệu chi phí kho năm ${namCanLay}...`;
-    }
-    const doanhThu = Array(12).fill(0);
-    const records = [];
-    try {
-        const promList = [];
-        // 1. Lấy Doanh thu 12 tháng từ TUYENDUONG
-        for (let thang = 1; thang <= 12; thang++) {
-            const condsTuyen = [
-                where("nam", "==", Number(namCanLay)),
-                where("thang", "==", thang)
-            ];
-            if (nganhChon && nganhChon !== "All") {
-                condsTuyen.push(where("nganh", "==", nganhChon));
-            }
-            const qTuyen = query(collection(db, "TUYENDUONG"), ...condsTuyen);
-            promList.push(
-                getAggregateFromServer(qTuyen, { tongDT: sum("thanhTien") }).then((s) => {
-                    doanhThu[thang - 1] += s.data().tongDT || 0;
-                })
-            );
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>HAMACO-TMS</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@2.0.1/dist/chartjs-chart-matrix.min.js"></script>
+    <!-- Liên kết file CSS tách rời -->
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .vung-bieu-do-ba-ngang {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            gap: 12px;
+            margin-bottom: 14px;
+            width: 100%;
         }
-        // 2. Lấy dữ liệu CHIPHI của năm đã chọn
-        const qChiPhi = query(collection(db, "CHIPHI"), where("nam", "==", Number(namCanLay)));
-        promList.push(
-            getDocs(qChiPhi).then((snapChiPhi) => {
-                snapChiPhi.forEach((docSnap) => {
-                    const d = docSnap.data();
-                    const loaiChiPhi = String(d.loaiChiPhi || "").trim().toLowerCase();
-                    if (loaiChiPhi !== "kho") return;
-                    const rawThang = Number(d.thang);
-                    if (!rawThang || rawThang < 1 || rawThang > 12) return;
-                    const nhom = MAP_HANG_MUC_KHO.get(String(d.hangMuc || "").trim().toLowerCase());
-                    if (!nhom) return;
-                    records.push({
-                        month: rawThang,
-                        nhom,
-                        chiPhiGoc: Number(d.chiPhiGoc ?? 0),
-                        tienSon: Number(d.tienSon ?? 0),
-                        tienTBVS: Number(d.tienTBVS ?? 0)
-                    });
-                });
-            })
-        );
-        await Promise.all(promList);
-        const ketQua = { records, doanhThu, nganhChon };
-        cacheBaoCaoKho.set(cacheKey, ketQua);
-        return ketQua;
-    } catch (e) {
-        console.error("Lỗi tải báo cáo kho:", e);
-        if (loadingEl) {
-            loadingEl.style.display = "block";
-            if (e.message && e.message.includes("https://console.firebase.google.com")) {
-                const link = e.message.match(/https:\/\/console\.firebase\.google\.com[^\s]*/)?.[0] || "";
-                loadingEl.innerHTML = `<span style="color:#b91c1c;"><b>Thiếu Composite Index:</b> Vui lòng <a href="${link}" target="_blank" style="text-decoration:underline;font-weight:bold;color:#b91c1c;">nhấp vào đây để tạo Index tự động</a> trên Firebase Console.</span>`;
-            } else {
-                loadingEl.innerHTML = `<span style="color:#b91c1c;">Lỗi: ${e.message}</span>`;
+        .vung-bieu-do-ba-ngang > .KHUNG-CON-TRONG-TAB {
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .vung-bieu-do-ba-ngang .bieu-do-cot-45 {
+            flex: 0 0 calc(45% - 8px);
+        }
+        .vung-bieu-do-ba-ngang .bieu-do-tron-20 {
+            flex: 0 0 calc(20% - 8px);
+        }
+        .vung-bieu-do-ba-ngang .bieu-do-thanh-35 {
+            flex: 0 0 calc(35% - 8px);
+        }
+        @media (max-width: 1024px) {
+            .vung-bieu-do-ba-ngang {
+                flex-direction: column;
+            }
+            .vung-bieu-do-ba-ngang .bieu-do-cot-45,
+            .vung-bieu-do-ba-ngang .bieu-do-tron-20,
+            .vung-bieu-do-ba-ngang .bieu-do-thanh-35 {
+                flex: 1 1 auto;
+                width: 100%;
             }
         }
-        throw e;
-    } finally {
-        if (loadingEl && (!loadingEl.innerHTML || !loadingEl.innerHTML.includes("<span"))) {
-            loadingEl.style.display = "none";
+        .thanh-tab-menu-tren {
+            display: flex;
+            align-items: stretch;
+            width: 100%;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            overflow-x: auto;
+            scrollbar-width: none;
         }
-    }
-}
-
-function tongHopMaTranTheoMode(records, modeNganh) {
-    const danhMuc = DANH_MUC_KHO.map((dm) => ({
-        ...dm,
-        thang: Array(12).fill(0)
-    }));
-    const mapCat = Object.fromEntries(danhMuc.map((c) => [c.key, c]));
-    records.forEach((r) => {
-        if (r.month < 1 || r.month > 12 || !mapCat[r.nhom]) return;
-        mapCat[r.nhom].thang[r.month - 1] += laySoTienTheoNganh(r, modeNganh);
-    });
-    const tongTheoThang = Array(12).fill(0);
-    const bienPhiTheoThang = Array(12).fill(0);
-    const dinhPhiTheoThang = Array(12).fill(0);
-    danhMuc.forEach((c) => {
-        for (let i = 0; i < 12; i++) {
-            tongTheoThang[i] += c.thang[i];
-            if (c.loai === "BIEN_PHI") bienPhiTheoThang[i] += c.thang[i];
-            else dinhPhiTheoThang[i] += c.thang[i];
+        .thanh-tab-menu-tren::-webkit-scrollbar {
+            display: none;
         }
-    });
-    return { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang };
-}
-
-function tongHopMaTranKho(duLieuNam) {
-    const { records, doanhThu, nganhChon } = duLieuNam;
-    const chinh = tongHopMaTranTheoMode(records, nganhChon);
-    const son = tongHopMaTranTheoMode(records, "Sơn");
-    const tbvs = tongHopMaTranTheoMode(records, "TBVS");
-    return {
-        ...chinh,
-        son,
-        tbvs,
-        doanhThu,
-        nganhChon
-    };
-}
-
-function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
-    const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
-    const {
-        danhMuc,
-        tongTheoThang,
-        bienPhiTheoThang,
-        dinhPhiTheoThang,
-        doanhThu
-    } = tongHopMaTranKho(duLieuNam);
-
-    let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0;
-    let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
-    if (thangChon === "ALL") {
-        tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
-        tongBP = bienPhiTheoThang.reduce((a, b) => a + b, 0);
-        tongDP = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
-        tongDT = doanhThu.reduce((a, b) => a + b, 0);
-    } else {
-        const idx = Number(thangChon) - 1;
-        tongCP = tongTheoThang[idx];
-        tongBP = bienPhiTheoThang[idx];
-        tongDP = dinhPhiTheoThang[idx];
-        tongDT = doanhThu[idx];
-        if (idx > 0 && tongTheoThang[idx - 1] > 0) {
-            const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
-            moTaSoSanh = `So với Tháng ${idx}: ${Number(pct) > 0 ? "+" : ""}${pct}%`;
-        } else {
-            moTaSoSanh = `Chi tiết riêng Tháng ${thangChon}`;
+        .thanh-tab-menu-tren .nut-tab-tren {
+            flex: 1;
+            min-width: 0;
+            padding: 11px 5px;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: #64748b;
+            font-size: 10.5px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            white-space: nowrap;
+            transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
         }
-    }
-
-    const pctBP = tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : "0.0";
-    const pctDP = tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : "0.0";
-    const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
-
-    const kpiTong = document.getElementById("bcKhoKpiTong");
-    const kpiTongSub = document.getElementById("bcKhoKpiTongSub");
-    const kpiBienPhi = document.getElementById("bcKhoKpiBienPhi") || document.getElementById("bcKhoKpiNhanSu");
-    const kpiBienPhiSub = document.getElementById("bcKhoKpiBienPhiSub") || document.getElementById("bcKhoKpiNhanSuSub");
-    const kpiDinhPhi = document.getElementById("bcKhoKpiDinhPhi") || document.getElementById("bcKhoKpiVanHanh");
-    const kpiDinhPhiSub = document.getElementById("bcKhoKpiDinhPhiSub") || document.getElementById("bcKhoKpiVanHanhSub");
-    const kpiTyLeDTMain = document.getElementById("bcKhoKpiTyLeDTMain") || document.getElementById("bcKhoKpiDonGia");
-    const kpiTyLeDTSub = document.getElementById("bcKhoKpiTyLeDT") || document.getElementById("bcKhoKpiSanLuong");
-
-    capNhatTieuDeCardKpi(kpiBienPhi, "Tổng Biến phí");
-    capNhatTieuDeCardKpi(kpiDinhPhi, "Tổng Định phí");
-    capNhatTieuDeCardKpi(kpiTyLeDTMain, "Tỷ lệ CP Kho / Doanh thu");
-
-    if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
-    if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
-    if (kpiBienPhi) kpiBienPhi.textContent = dinhDangTienVND(tongBP);
-    if (kpiBienPhiSub) kpiBienPhiSub.textContent = `Chiếm ${pctBP}% tổng chi phí`;
-    if (kpiDinhPhi) kpiDinhPhi.textContent = dinhDangTienVND(tongDP);
-    if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng chi phí`;
-    if (kpiTyLeDTMain) kpiTyLeDTMain.textContent = `${tyLeDT}%`;
-    if (kpiTyLeDTSub) {
-        kpiTyLeDTSub.textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
-    }
-
-    // Bảng ma trận 12 tháng
-    const tbody = document.getElementById("tbodyBcKhoMatrix");
-    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
-    const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-    if (tbody) {
-        let html = "";
-        danhMuc.forEach((cat) => {
-            const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-            const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
-            html += `<tr><td>${cat.ten}</td>`;
-            for (let m = 0; m < 12; m++) {
-                const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-                html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
+        .thanh-tab-menu-tren .nut-tab-tren:hover {
+            color: #0082C8;
+            background: #f8fafc;
+        }
+        .thanh-tab-menu-tren .nut-tab-tren.active {
+            color: #0082C8;
+            font-weight: 700;
+            border-bottom-color: #0082C8;
+            background: #f0f9ff;
+        }
+        .thanh-tab-menu-tren.co-nut-reset {
+            padding-right: 48px;
+        }
+        .the-phi-tinh-item {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .the-phi-tinh-hang-tren {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .the-phi-tinh-chi-tiet {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            color: #475569;
+            flex-wrap: wrap;
+        }
+        .bo-loc-phi-tinh-grid {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 10px;
+            width: 100%;
+        }
+        .bo-loc-phi-tinh-thang {
+            flex: 0 0 auto;
+        }
+        .bo-loc-phi-tinh-vaitro {
+            flex: 0 0 108px;
+            min-width: 0;
+        }
+        .bo-loc-phi-tinh-nhanvien {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        .bo-loc-phi-tinh-grid .hop-chon-thang-vc {
+            height: 34px;
+            padding: 0 7px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-sizing: border-box;
+        }
+        .bo-loc-phi-tinh-grid select {
+            width: 100%;
+            min-width: 0;
+            height: 34px;
+            padding: 5px 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #ffffff;
+            color: #1e293b;
+            box-sizing: border-box;
+        }
+        .nut-tai-phi-tinh {
+            height: 34px;
+            padding: 0 9px;
+            border: none;
+            border-radius: 8px;
+            background: #7c3aed;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            flex: 0 0 auto;
+        }
+        .nut-in-pdf-phi-tinh {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: none;
+            border-radius: 8px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+        }
+        .hang-tong-phi-tinh {
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            margin-top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .tong-vai-tro-phi-tinh-nhom {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11.5px;
+            font-weight: 700;
+            flex-wrap: wrap;
+        }
+        #danhSachXemPhiTinh {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 360px;
+            height: calc(100dvh - 245px);
+            max-height: none;
+            overflow-y: auto;
+        }
+        @media (max-width: 640px) {
+            .bo-loc-phi-tinh-grid {
+                gap: 4px;
             }
-            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
-        });
-        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
-        for (let m = 0; m < 12; m++) {
-            const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-            html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
-        }
-        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
-        tbody.innerHTML = html;
-    }
-
-    const nganhChon = duLieuNam.nganhChon || chuanHoaNganhKho(nganhKhoHienTai);
-    const maTranTongHop = tongHopMaTranKho(duLieuNam);
-    let arrTongAll = Array(12).fill(0);
-    let arrTongSon = Array(12).fill(0);
-    let arrTongTbvs = Array(12).fill(0);
-
-    if (duLieuBaNganh) {
-        arrTongAll = duLieuBaNganh.all?.tongTheoThang || Array(12).fill(0);
-        arrTongSon = duLieuBaNganh.son?.tongTheoThang || Array(12).fill(0);
-        arrTongTbvs = duLieuBaNganh.tbvs?.tongTheoThang || Array(12).fill(0);
-    } else {
-        arrTongAll = tongTheoThang;
-        arrTongSon = maTranTongHop.son?.tongTheoThang || Array(12).fill(0);
-        arrTongTbvs = maTranTongHop.tbvs?.tongTheoThang || Array(12).fill(0);
-    }
-
-    let dataSonHienThi = arrTongSon.map((v) => v / 1000000);
-    let dataTbvsHienThi = arrTongTbvs.map((v) => v / 1000000);
-    let dataAllHienThi = arrTongAll.map((v) => v / 1000000);
-    if (nganhChon === "Sơn") {
-        dataTbvsHienThi = Array(12).fill(0);
-        dataAllHienThi = [...dataSonHienThi];
-    } else if (nganhChon === "TBVS") {
-        dataSonHienThi = Array(12).fill(0);
-        dataAllHienThi = [...dataTbvsHienThi];
-    }
-
-    const layTongNhomTheoKy = (arr12) => {
-        if (!Array.isArray(arr12)) return 0;
-        if (thangChon === "ALL") return arr12.reduce((a, b) => a + (Number(b) || 0), 0);
-        return Number(arr12[Number(thangChon) - 1] || 0);
-    };
-
-    const layByKeyTheoKy = (maTran) => {
-        const byKey = {};
-        if (maTran && Array.isArray(maTran.danhMuc)) {
-            maTran.danhMuc.forEach((c) => {
-                byKey[c.key] = layTongNhomTheoKy(c.thang);
-            });
-        }
-        return byKey;
-    };
-
-    // =========================================================================
-    // 1. BIỂU ĐỒ CỘT DIỄN BIẾN 12 THÁNG (THEO MẪU BAOCAO-VANCHUYEN)
-    // =========================================================================
-    const labels12Thang = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
-    const customDatalabelsChiPhiKhoTrend = {
-        id: "customDatalabelsChiPhiKhoTrend",
-        afterDatasetsDraw(chart) {
-            const { ctx, scales: { x, y } } = chart;
-            ctx.save();
-            const bottomY = y.getPixelForValue(0);
-            ctx.textAlign = "center";
-            for (let i = 0; i < 12; i++) {
-                const xPos = x.getPixelForValue(i);
-                const valAll = Number(dataAllHienThi[i] || 0);
-                const valSon = Number(dataSonHienThi[i] || 0);
-                const valTbvs = Number(dataTbvsHienThi[i] || 0);
-                const yTop = Math.min(y.getPixelForValue(valAll), y.getPixelForValue(valSon), y.getPixelForValue(valTbvs));
-                ctx.textBaseline = "middle";
-                ctx.font = "bold 10.5px Roboto, Arial, sans-serif";
-                if (nganhChon === "All") {
-                    if (valAll > 0) {
-                        ctx.fillStyle = "#d4ac0d";
-                        ctx.fillText(Math.round(valAll).toLocaleString("vi-VN"), xPos, yTop - 36);
-                    }
-                    if (valSon > 0) {
-                        ctx.fillStyle = "#3498db";
-                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, yTop - 24);
-                    }
-                    if (valTbvs > 0) {
-                        ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, yTop - 12);
-                    }
-                } else if (nganhChon === "Sơn") {
-                    if (valSon > 0) {
-                        ctx.fillStyle = "#3498db";
-                        ctx.fillText(Math.round(valSon).toLocaleString("vi-VN"), xPos, y.getPixelForValue(valSon) - 12);
-                    }
-                } else if (nganhChon === "TBVS") {
-                    if (valTbvs > 0) {
-                        ctx.fillStyle = "#e74c3c";
-                        ctx.fillText(Math.round(valTbvs).toLocaleString("vi-VN"), xPos, y.getPixelForValue(valTbvs) - 12);
-                    }
-                }
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 8.5px Arial, sans-serif";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                if (nganhChon === "All") {
-                    const pctSon = valAll > 0 ? Math.round((valSon / valAll) * 100) : 0;
-                    const pctTbvs = valAll > 0 ? 100 - pctSon : 0;
-                    const yTopTbvs = y.getPixelForValue(valTbvs);
-                    const heightTbvs = bottomY - yTopTbvs;
-                    if (valTbvs > 0 && heightTbvs >= 14) ctx.fillText(`${pctTbvs}%`, xPos, yTopTbvs + heightTbvs / 2);
-                    const yTopSon = y.getPixelForValue(valSon);
-                    if (valSon >= valTbvs) {
-                        const visibleHeightSon = yTopTbvs - yTopSon;
-                        if (valSon > 0 && visibleHeightSon >= 14) ctx.fillText(`${pctSon}%`, xPos, yTopSon + visibleHeightSon / 2);
-                    } else if (bottomY - yTopSon >= 14) {
-                        ctx.fillText(`${pctSon}%`, xPos, yTopSon + 8);
-                    }
-                } else if (nganhChon === "Sơn") {
-                    const pctSon = arrTongAll[i] > 0 ? Math.round((arrTongSon[i] / arrTongAll[i]) * 100) : 0;
-                    const yTopSon = y.getPixelForValue(valSon);
-                    const heightSon = bottomY - yTopSon;
-                    if (valSon > 0 && heightSon >= 14) ctx.fillText(`${pctSon}%`, xPos, yTopSon + heightSon / 2);
-                } else if (nganhChon === "TBVS") {
-                    const pctTbvs = arrTongAll[i] > 0 ? Math.round((arrTongTbvs[i] / arrTongAll[i]) * 100) : 0;
-                    const yTopTbvs = y.getPixelForValue(valTbvs);
-                    const heightTbvs = bottomY - yTopTbvs;
-                    if (valTbvs > 0 && heightTbvs >= 14) ctx.fillText(`${pctTbvs}%`, xPos, yTopTbvs + heightTbvs / 2);
-                }
+            .bo-loc-phi-tinh-vaitro {
+                flex: 0 0 88px;
             }
-            ctx.restore();
-        }
-    };
-
-    const ctxTrend = document.getElementById("chartBcKhoTrend")?.getContext("2d");
-    if (ctxTrend) {
-        if (chartKhoTrendInstance) chartKhoTrendInstance.destroy();
-        chartKhoTrendInstance = new Chart(ctxTrend, {
-            type: "bar",
-            data: {
-                labels: labels12Thang,
-                datasets: [
-                    { type: "line", label: "Tổng", data: dataAllHienThi, borderColor: "#f1c40f", backgroundColor: "#f1c40f", borderWidth: 1.5, tension: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, order: 1 },
-                    { type: "bar", label: "Ngành TBVS", data: dataTbvsHienThi, backgroundColor: "#e74c3c", borderRadius: 4, borderSkipped: "bottom", barPercentage: 0.6, categoryPercentage: 0.8, grouped: false, order: 2 },
-                    { type: "bar", label: "Ngành Sơn", data: dataSonHienThi, backgroundColor: "#3498db", borderRadius: 4, borderSkipped: "bottom", barPercentage: 0.8, categoryPercentage: 0.8, grouped: false, order: 3 }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 12 } } },
-                    y: {
-                        beginAtZero: true,
-                        grace: "35%",
-                        grid: { color: "#f0f2f5" },
-                        ticks: { color: "#94a3b8", callback: (val) => Math.round(Number(val) || 0).toLocaleString("vi-VN") + "Tr" }
-                    }
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: false },
-                    datalabels: { display: false }
-                }
-            },
-            plugins: [customDatalabelsChiPhiKhoTrend]
-        });
-    }
-
-    const canvasTrendEl = document.getElementById("chartBcKhoTrend");
-    if (canvasTrendEl && canvasTrendEl.parentElement) {
-        let noteEl = document.getElementById("ghiChuPctChartBcKhoTrend");
-        if (!noteEl) {
-            noteEl = document.createElement("div");
-            noteEl.id = "ghiChuPctChartBcKhoTrend";
-            canvasTrendEl.parentElement.insertAdjacentElement("afterend", noteEl);
-        }
-        let sumTongKy = 0, sumSonKy = 0, sumTbvsKy = 0, textKyNote = "";
-        if (thangChon === "ALL") {
-            sumTongKy = arrTongAll.reduce((a, b) => a + b, 0);
-            sumSonKy = arrTongSon.reduce((a, b) => a + b, 0);
-            sumTbvsKy = arrTongTbvs.reduce((a, b) => a + b, 0);
-            textKyNote = "Cả năm";
-        } else {
-            const mIdx = Number(thangChon) - 1;
-            sumTongKy = arrTongAll[mIdx] || 0;
-            sumSonKy = arrTongSon[mIdx] || 0;
-            sumTbvsKy = arrTongTbvs[mIdx] || 0;
-            textKyNote = `Tháng ${thangChon}`;
-        }
-        const pctSonNum = sumTongKy > 0 ? (sumSonKy / sumTongKy) * 100 : 0;
-        const pctTbvsNum = sumTongKy > 0 ? Math.max(0, 100 - pctSonNum) : 0;
-        const pctSonKy = pctSonNum.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-        const pctTbvsKy = pctTbvsNum.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-        noteEl.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; text-align: center;";
-        noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#f1c40f;border-radius:2px;"></span>Tổng</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${textKyNote}: ${pctSonKy}%)</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${textKyNote}: ${pctTbvsKy}%)</span>`;
-    }
-
-    // =========================================================================
-    // 2. BIỂU ĐỒ TRÒN CƠ CẤU 3 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
-    // =========================================================================
-    const titlePie = document.getElementById("titleChartBcKhoPie");
-    if (titlePie) {
-        titlePie.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm (Cả năm)" : `Cơ cấu 3 nhóm (Tháng ${thangChon})`;
-    }
-
-    const layBaNhomKho = (maTran) => {
-        const k = layByKeyTheoKy(maTran);
-        const nhomMatBangHaTang = (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.baoTriKho || 0) + (k.tienIchKho || 0);
-        const nhomNhanSu = (k.luongQlKho || 0) + (k.luongXepDo || 0) + (k.luongSanLuong || 0);
-        const nhomVanHanhKhac = 0;
-        return [nhomMatBangHaTang, nhomNhanSu, nhomVanHanhKhac];
-    };
-
-    const pieValues = layBaNhomKho(maTranTongHop);
-    const pieLabels = ["Mặt bằng / Hạ tầng kho", "Nhân sự kho", "Khác"];
-    const pieColors = ["#3498db", "#e74c3c", "#f1c40f"];
-    let pieSonValues = [0, 0, 0];
-    let pieTbvsValues = [0, 0, 0];
-    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pieSonValues = layBaNhomKho(duLieuBaNganh.son);
-        pieTbvsValues = layBaNhomKho(duLieuBaNganh.tbvs);
-    } else if (maTranTongHop.son && maTranTongHop.tbvs) {
-        pieSonValues = layBaNhomKho(maTranTongHop.son);
-        pieTbvsValues = layBaNhomKho(maTranTongHop.tbvs);
-    } else if (nganhChon === "Sơn") {
-        pieSonValues = [...pieValues];
-    } else if (nganhChon === "TBVS") {
-        pieTbvsValues = [...pieValues];
-    }
-
-    const customDatalabelsPieKho = {
-        id: "customDatalabelsPieKho",
-        afterDatasetsDraw(chart) {
-            const { ctx } = chart;
-            const meta = chart.getDatasetMeta(0);
-            if (!meta || !meta.data) return;
-            const total = pieValues.reduce((a, b) => a + (Number(b) || 0), 0);
-            if (total <= 0) return;
-            ctx.save();
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            meta.data.forEach((arc, idx) => {
-                const val = Number(pieValues[idx] || 0);
-                if (val <= 0) return;
-                const valTr = Math.round(val / 1000000).toLocaleString("vi-VN") + "Tr";
-                const pct = ((val / total) * 100).toFixed(1) + "%";
-                const valSon = Number(pieSonValues[idx] || 0);
-                const valTbvs = Number(pieTbvsValues[idx] || 0);
-                const tongNhomHaiNganh = valSon + valTbvs;
-                let pctSon = "0.0", pctTbvs = "0.0";
-                if (nganhChon === "Sơn") {
-                    pctSon = "100.0";
-                } else if (nganhChon === "TBVS") {
-                    pctTbvs = "100.0";
-                } else if (tongNhomHaiNganh > 0) {
-                    const pS = (valSon / tongNhomHaiNganh) * 100;
-                    pctSon = pS.toFixed(1);
-                    pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
-                }
-                const pos = arc.tooltipPosition();
-                ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
-                ctx.font = "bold 11px Arial, sans-serif";
-                ctx.fillText(valTr, pos.x, pos.y - 18);
-                ctx.fillText(pct, pos.x, pos.y - 6);
-                ctx.font = "bold 9.5px Arial, sans-serif";
-                ctx.fillText(`Sơn: ${pctSon}%`, pos.x, pos.y + 7);
-                ctx.fillText(`TBVS: ${pctTbvs}%`, pos.x, pos.y + 18);
-            });
-            ctx.restore();
-        }
-    };
-
-    const ctxPie = document.getElementById("chartBcKhoPie")?.getContext("2d");
-    if (ctxPie) {
-        if (chartKhoPieInstance) chartKhoPieInstance.destroy();
-        chartKhoPieInstance = new Chart(ctxPie, {
-            type: "pie",
-            data: { labels: pieLabels, datasets: [{ data: pieValues, backgroundColor: pieColors, borderColor: "#ffffff", borderWidth: 2 }] },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: "bottom", labels: { usePointStyle: true, pointStyle: "rectRounded", boxWidth: 12, font: { size: 11 } } },
-                    tooltip: { enabled: false },
-                    datalabels: { display: false }
-                }
-            },
-            plugins: [customDatalabelsPieKho]
-        });
-    }
-
-    // =========================================================================
-    // 3. BIỂU ĐỒ THANH / KHUNG 4 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
-    // =========================================================================
-    let canvasBar4 = document.getElementById("chartBcKhoBar4");
-    if (!canvasBar4) {
-        const pieContainer = document.getElementById("chartBcKhoPie")?.closest(".chart-card, .bc-chart-card, .card, .col-md-4, .col-lg-4, .chart-box") || document.getElementById("chartBcKhoPie")?.parentElement?.parentElement;
-        const trendContainer = document.getElementById("chartBcKhoTrend")?.closest(".chart-card, .bc-chart-card, .card, .col-md-8, .col-lg-8, .chart-box") || document.getElementById("chartBcKhoTrend")?.parentElement?.parentElement;
-        const parentRow = pieContainer?.parentElement || trendContainer?.parentElement;
-        if (parentRow) {
-            const wrapper = document.createElement("div");
-            wrapper.id = "wrapChartBcKhoBar4";
-            wrapper.className = pieContainer?.className || "chart-card";
-            wrapper.style.cssText = "display:flex;flex-direction:column;min-height:260px;";
-            wrapper.innerHTML = `
-                <div id="titleChartBcKhoBar4" style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:8px;"></div>
-                <div style="position:relative;flex:1;min-height:200px;width:100%;">
-                    <canvas id="chartBcKhoBar4"></canvas>
-                </div>
-            `;
-            parentRow.appendChild(wrapper);
-            canvasBar4 = document.getElementById("chartBcKhoBar4");
-        }
-    }
-
-    const titleBar4 = document.getElementById("titleChartBcKhoBar4");
-    if (titleBar4) {
-        titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu 4 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu 4 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
-    }
-
-    const layBonNhomKho = (maTran) => {
-        const k = layByKeyTheoKy(maTran);
-        return [
-            (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.luongQlKho || 0) + (k.luongXepDo || 0),
-            (k.baoTriKho || 0) + (k.tienIchKho || 0),
-            k.luongSanLuong || 0,
-            0
-        ];
-    };
-
-    const bar4Labels = ["Định phí", "Bảo trì / Tiện ích", "Lương SL", "Khác"];
-    const bar4TongAll = layBonNhomKho(maTranTongHop);
-    let bar4SonValues = [0, 0, 0, 0];
-    let bar4TbvsValues = [0, 0, 0, 0];
-
-    if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        bar4SonValues = layBonNhomKho(duLieuBaNganh.son);
-        bar4TbvsValues = layBonNhomKho(duLieuBaNganh.tbvs);
-    } else if (maTranTongHop.son && maTranTongHop.tbvs) {
-        bar4SonValues = layBonNhomKho(maTranTongHop.son);
-        bar4TbvsValues = layBonNhomKho(maTranTongHop.tbvs);
-    } else if (nganhChon === "Sơn") {
-        bar4SonValues = [...bar4TongAll];
-    } else if (nganhChon === "TBVS") {
-        bar4TbvsValues = [...bar4TongAll];
-    }
-
-    if (nganhChon === "Sơn") bar4TbvsValues = [0, 0, 0, 0];
-    else if (nganhChon === "TBVS") bar4SonValues = [0, 0, 0, 0];
-
-    const mauSoTongPhi = tongCP > 0 ? tongCP : bar4TongAll.reduce((a, b) => a + b, 0);
-    const ctxBar4 = canvasBar4?.getContext("2d");
-    if (ctxBar4 && canvasBar4) {
-        if (chartKhoBar4Instance) chartKhoBar4Instance.destroy();
-        const boxRegions = [];
-        let hoverHitBar4 = null;
-        const pluginKhung4NhomKho = {
-            id: "pluginKhung4NhomKho",
-            afterDraw(chart) {
-                const { ctx, chartArea } = chart;
-                if (!chartArea) return;
-                boxRegions.length = 0;
-                const leftLabelW = 148;
-                const xStart = chartArea.left + leftLabelW;
-                const xEnd = chartArea.right - 8;
-                const totalW = Math.max(120, xEnd - xStart);
-                const yStart = chartArea.top + 8;
-                const yEnd = chartArea.bottom - 8;
-                const totalH = Math.max(140, yEnd - yStart);
-                const rowGap = 4;
-                const nhomPctList = bar4TongAll.map((v) => mauSoTongPhi > 0 ? Math.max(0, Number(v) || 0) / mauSoTongPhi : 0);
-                const sumPctNhom = nhomPctList.reduce((a, b) => a + b, 0);
-                const usableH = Math.max(80, totalH - rowGap * (bar4Labels.length - 1));
-                ctx.save();
-                let curY = yStart;
-                for (let i = 0; i < bar4Labels.length; i++) {
-                    const ratioH = sumPctNhom > 0 ? nhomPctList[i] / sumPctNhom : 1 / bar4Labels.length;
-                    const rowH = i === bar4Labels.length - 1 ? Math.max(4, yEnd - curY) : Math.max(4, usableH * ratioH);
-                    const valNhom = Math.max(0, Number(bar4TongAll[i] || 0));
-                    const valTrStr = Math.round(valNhom / 1000000).toLocaleString("vi-VN") + "tr";
-                    const pctNhomStr = (nhomPctList[i] * 100).toFixed(1) + "%";
-                    const valSon = Math.max(0, Number(bar4SonValues[i] || 0));
-                    const valTbvs = Math.max(0, Number(bar4TbvsValues[i] || 0));
-                    const tongHai = valSon + valTbvs;
-                    let fracSon = 0.5;
-                    if (nganhChon === "Sơn") fracSon = 1;
-                    else if (nganhChon === "TBVS") fracSon = 0;
-                    else if (tongHai > 0) fracSon = valSon / tongHai;
-                    const pctSonStr = (fracSon * 100).toFixed(1) + "%";
-                    const pctTbvsStr = ((1 - fracSon) * 100).toFixed(1) + "%";
-                    const segGap = fracSon > 0 && fracSon < 1 ? 3 : 0;
-                    const wSon = fracSon > 0 ? Math.max(2, (totalW - segGap) * fracSon) : 0;
-                    const wTbvs = fracSon < 1 ? Math.max(2, totalW - segGap - wSon) : 0;
-                    const anLabelSon = wSon > 0 && !(wSon >= 42 && rowH >= 14);
-                    const anLabelTbvs = wTbvs > 0 && !(wTbvs >= 42 && rowH >= 14);
-                    ctx.fillStyle = "#1e293b";
-                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    ctx.textAlign = "right";
-                    ctx.textBaseline = "middle";
-                    ctx.fillText(`${bar4Labels[i]}: ${valTrStr} (${pctNhomStr})`, xStart - 10, curY + rowH / 2);
-                    if (wSon > 0) {
-                        ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
-                        veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
-                        if (!anLabelSon) {
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText(pctSonStr, xStart + wSon / 2, curY + rowH / 2);
-                        }
-                    }
-                    if (wTbvs > 0) {
-                        ctx.fillStyle = hoverHitBar4?.idx === i ? "#c0392b" : "#e74c3c";
-                        veBoGocRect(ctx, xStart + wSon + segGap, curY, wTbvs, rowH, 4);
-                        if (!anLabelTbvs) {
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `bold ${rowH < 22 ? 9.5 : 10.5}px Arial, sans-serif`;
-                            ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText(pctTbvsStr, xStart + wSon + segGap + wTbvs / 2, curY + rowH / 2);
-                        }
-                    }
-                    boxRegions.push({ idx: i, x: xStart, y: curY, w: totalW, h: rowH, coLabelAn: anLabelSon || anLabelTbvs, pctSonStr, pctTbvsStr });
-                    curY += rowH + rowGap;
-                }
-                if (hoverHitBar4 && hoverHitBar4.coLabelAn) {
-                    const hit = hoverHitBar4;
-                    const showSon = hit.pctSonStr !== "0.0%";
-                    const showTbvs = hit.pctTbvsStr !== "0.0%";
-                    ctx.font = "bold 11px Roboto, Arial, sans-serif";
-                    const padX = 8, gapPill = 6, pillH = 22;
-                    const pillSonW = showSon ? ctx.measureText(hit.pctSonStr).width + padX * 2 : 0;
-                    const pillTbvsW = showTbvs ? ctx.measureText(hit.pctTbvsStr).width + padX * 2 : 0;
-                    const totalGroupW = (showSon ? pillSonW : 0) + (showSon && showTbvs ? gapPill : 0) + (showTbvs ? pillTbvsW : 0);
-                    let gx = hit.mx + 12;
-                    let gy = hit.my - pillH / 2;
-                    if (gx + totalGroupW > chart.width - 4) gx = hit.mx - totalGroupW - 12;
-                    if (gx < 4) gx = 4;
-                    if (gy < 4) gy = 4;
-                    if (gy + pillH > chart.height - 4) gy = chart.height - pillH - 4;
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-                    let curX = gx;
-                    if (showSon) {
-                        ctx.fillStyle = "#3498db";
-                        veBoGocRect(ctx, curX, gy, pillSonW, pillH, 4);
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillText(hit.pctSonStr, curX + pillSonW / 2, gy + pillH / 2);
-                        curX += pillSonW + gapPill;
-                    }
-                    if (showTbvs) {
-                        ctx.fillStyle = "#e74c3c";
-                        veBoGocRect(ctx, curX, gy, pillTbvsW, pillH, 4);
-                        ctx.fillStyle = "#ffffff";
-                        ctx.fillText(hit.pctTbvsStr, curX + pillTbvsW / 2, gy + pillH / 2);
-                    }
-                }
-                ctx.restore();
+            .bo-loc-phi-tinh-grid .hop-chon-thang-vc {
+                padding: 0 5px;
             }
-        };
-        canvasBar4.onmousemove = (ev) => {
-            const rect = canvasBar4.getBoundingClientRect();
-            const mx = ev.clientX - rect.left;
-            const my = ev.clientY - rect.top;
-            const hit = boxRegions.find((r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h);
-            if (hit) {
-                hoverHitBar4 = { ...hit, mx, my };
-                canvasBar4.style.cursor = "pointer";
-            } else {
-                hoverHitBar4 = null;
-                canvasBar4.style.cursor = "default";
+            .bo-loc-phi-tinh-grid select {
+                padding: 5px 4px;
+                font-size: 11px;
             }
-            chartKhoBar4Instance?.draw();
-        };
-        canvasBar4.onmouseleave = () => {
-            hoverHitBar4 = null;
-            canvasBar4.style.cursor = "default";
-            chartKhoBar4Instance?.draw();
-        };
-        chartKhoBar4Instance = new Chart(ctxBar4, {
-            type: "bar",
-            data: { labels: [], datasets: [] },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                animation: false,
-                plugins: { legend: { display: false }, datalabels: { display: false }, tooltip: { enabled: false } }
-            },
-            plugins: [pluginKhung4NhomKho]
-        });
-        if (canvasBar4.parentElement) {
-            let noteBar4El = document.getElementById("ghiChuChartBcKhoBar4");
-            if (!noteBar4El) {
-                noteBar4El = document.createElement("div");
-                noteBar4El.id = "ghiChuChartBcKhoBar4";
-                canvasBar4.parentElement.insertAdjacentElement("afterend", noteBar4El);
+            .nut-tai-phi-tinh {
+                padding: 0 7px;
+                font-size: 11px;
             }
-            noteBar4El.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; justify-content: center; align-items: center; gap: 16px;";
-            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS</span>`;
-        }
-    }
-}
-
-// =========================================================================
-// NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
-// =========================================================================
-function ganNutXuatPdfBaoCaoKho() {
-    const btnTai = document.getElementById("btnTaiBaoCaoKho");
-    if (!btnTai || !btnTai.parentNode) return;
-    if (!document.getElementById("btnXuatPdfBaoCaoKho")) {
-        const btnPdf = document.createElement("button");
-        btnPdf.id = "btnXuatPdfBaoCaoKho";
-        btnPdf.type = "button";
-        btnPdf.title = "In / Xuất PDF Bảng Chi Phí Kho";
-        btnPdf.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF';
-        btnPdf.style.cssText =
-            "padding: 8px 12px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
-        btnPdf.addEventListener("click", () => window.xuatPdfBaoCaoKho());
-        btnTai.parentNode.insertBefore(btnPdf, btnTai.nextSibling);
-    }
-    const anchorBtn = document.getElementById("btnXuatPdfBaoCaoKho") || btnTai;
-    if (!document.getElementById("btnXuatExcelBaoCaoKho")) {
-        const btnXlsx = document.createElement("button");
-        btnXlsx.id = "btnXuatExcelBaoCaoKho";
-        btnXlsx.type = "button";
-        btnXlsx.title = "Xuất Excel (.xlsx) 3 Bảng Chi Phí Kho trong 1 Sheet";
-        btnXlsx.innerHTML = '<i class="fa-solid fa-file-excel"></i> XLSX';
-        btnXlsx.style.cssText =
-            "padding: 8px 12px; border: none; border-radius: 8px; background: #15803d; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px;";
-        btnXlsx.addEventListener("click", () => window.xuatExcelBaoCaoKho());
-        anchorBtn.parentNode.insertBefore(btnXlsx, anchorBtn.nextSibling);
-    }
-}
-
-function taiThuVienExcelJS() {
-    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
-    if (excelJsLoadingPromise) return excelJsLoadingPromise;
-    excelJsLoadingPromise = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
-        script.onload = () => {
-            if (window.ExcelJS) resolve(window.ExcelJS);
-            else reject(new Error("Không khởi tạo được ExcelJS."));
-        };
-        script.onerror = () => reject(new Error("Không tải được thư viện ExcelJS từ CDN."));
-        document.head.appendChild(script);
-    });
-    return excelJsLoadingPromise;
-}
-
-function ghiKhoiBangVaoSheetExcel(ws, startRow, tieuDeKhoi, maTran, colHighlight, labelTongCong) {
-    const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
-    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
-    const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
-    const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
-    const thinBorder = {
-        top: { style: "thin", color: { argb: "FF000000" } },
-        left: { style: "thin", color: { argb: "FF000000" } },
-        bottom: { style: "thin", color: { argb: "FF000000" } },
-        right: { style: "thin", color: { argb: "FF000000" } }
-    };
-    const fillHeader = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBFBFBF" } };
-    const fillSubTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5E7EB" } };
-    const fillTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFA6A6A6" } };
-    const fillActiveCol = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
-    const numFmtSo = '#,##0;-#,##0;"-"';
-    const numFmtPct = "0.0%";
-
-    ws.mergeCells(startRow, 1, startRow, 15);
-    const titleCell = ws.getCell(startRow, 1);
-    titleCell.value = tieuDeKhoi;
-    titleCell.font = { name: "Times New Roman", size: 13, bold: true, color: { argb: "FF000000" } };
-    titleCell.alignment = { horizontal: "center", vertical: "middle" };
-    ws.getRow(startRow).height = 24;
-
-    const noteRowIdx = startRow + 1;
-    ws.mergeCells(noteRowIdx, 1, noteRowIdx, 15);
-    const noteCell = ws.getCell(noteRowIdx, 1);
-    noteCell.value = "Đơn vị tính: Đồng (VNĐ)";
-    noteCell.font = { name: "Times New Roman", size: 10.5, italic: true, color: { argb: "FF000000" } };
-    noteCell.alignment = { horizontal: "right", vertical: "middle" };
-    ws.getRow(noteRowIdx).height = 18;
-
-    const headerRowIdx = startRow + 2;
-    const headers = [
-        "HẠNG MỤC CHI PHÍ",
-        "T1", "T2", "T3", "T4", "T5", "T6",
-        "T7", "T8", "T9", "T10", "T11", "T12",
-        "TỔNG CỘNG",
-        "TỶ TRỌNG"
-    ];
-    const headerRow = ws.getRow(headerRowIdx);
-    headerRow.height = 22;
-    headers.forEach((h, idx) => {
-        const cell = headerRow.getCell(idx + 1);
-        cell.value = h;
-        cell.font = { name: "Times New Roman", size: 10, bold: true, color: { argb: "FF000000" } };
-        cell.fill = fillHeader;
-        cell.border = thinBorder;
-        cell.alignment = {
-            horizontal: idx === 0 ? "left" : "center",
-            vertical: "middle",
-            wrapText: true
-        };
-    });
-
-    let curRowIdx = headerRowIdx + 1;
-    danhMuc.forEach((cat) => {
-        const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-        const tyTrong = tongCaNam > 0 ? sumRow / tongCaNam : 0;
-        const row = ws.getRow(curRowIdx);
-        row.height = 19;
-        const cTen = row.getCell(1);
-        cTen.value = cat.ten;
-        cTen.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
-        cTen.border = thinBorder;
-        cTen.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
-        for (let m = 0; m < 12; m++) {
-            const c = row.getCell(m + 2);
-            c.value = Math.round(Number(cat.thang[m]) || 0);
-            c.numFmt = numFmtSo;
-            c.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
-            c.border = thinBorder;
-            c.alignment = { horizontal: "right", vertical: "middle" };
-            if (m === colHighlight) c.fill = fillActiveCol;
-        }
-        const cSum = row.getCell(14);
-        cSum.value = Math.round(Number(sumRow) || 0);
-        cSum.numFmt = numFmtSo;
-        cSum.font = { name: "Times New Roman", size: 10, bold: true, color: { argb: "FF000000" } };
-        cSum.border = thinBorder;
-        cSum.alignment = { horizontal: "right", vertical: "middle" };
-        const cPct = row.getCell(15);
-        cPct.value = tyTrong;
-        cPct.numFmt = numFmtPct;
-        cPct.font = { name: "Times New Roman", size: 10, color: { argb: "FF000000" } };
-        cPct.border = thinBorder;
-        cPct.alignment = { horizontal: "right", vertical: "middle" };
-        curRowIdx++;
-    });
-
-    const ghiDongTong = (rowIdx, nhan, arrThang, tongNam, pctNam, fillStyle, fontSize = 10) => {
-        const row = ws.getRow(rowIdx);
-        row.height = 20;
-        const cNhan = row.getCell(1);
-        cNhan.value = nhan;
-        cNhan.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
-        cNhan.fill = fillStyle;
-        cNhan.border = thinBorder;
-        cNhan.alignment = { horizontal: "left", vertical: "middle" };
-        for (let m = 0; m < 12; m++) {
-            const c = row.getCell(m + 2);
-            c.value = Math.round(Number(arrThang[m]) || 0);
-            c.numFmt = numFmtSo;
-            c.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
-            c.fill = m === colHighlight ? fillActiveCol : fillStyle;
-            c.border = thinBorder;
-            c.alignment = { horizontal: "right", vertical: "middle" };
-        }
-        const cTong = row.getCell(14);
-        cTong.value = Math.round(Number(tongNam) || 0);
-        cTong.numFmt = numFmtSo;
-        cTong.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
-        cTong.fill = fillStyle;
-        cTong.border = thinBorder;
-        cTong.alignment = { horizontal: "right", vertical: "middle" };
-        const cTyTrong = row.getCell(15);
-        cTyTrong.value = pctNam;
-        cTyTrong.numFmt = numFmtPct;
-        cTyTrong.font = { name: "Times New Roman", size: fontSize, bold: true, color: { argb: "FF000000" } };
-        cTyTrong.fill = fillStyle;
-        cTyTrong.border = thinBorder;
-        cTyTrong.alignment = { horizontal: "right", vertical: "middle" };
-    };
-
-    ghiDongTong(curRowIdx, "CỘNG ĐỊNH PHÍ", dinhPhiTheoThang, tongDinhPhiNam, tongCaNam > 0 ? tongDinhPhiNam / tongCaNam : 0, fillSubTotal, 10);
-    curRowIdx++;
-    ghiDongTong(curRowIdx, "CỘNG BIẾN PHÍ", bienPhiTheoThang, tongBienPhiNam, tongCaNam > 0 ? tongBienPhiNam / tongCaNam : 0, fillSubTotal, 10);
-    curRowIdx++;
-    ghiDongTong(curRowIdx, labelTongCong, tongTheoThang, tongCaNam, tongCaNam > 0 ? 1 : 0, fillTotal, 10.5);
-    return curRowIdx + 1;
-}
-
-export async function xuatExcelBaoCaoKho() {
-    const btnXlsx = document.getElementById("btnXuatExcelBaoCaoKho");
-    const oldHtml = btnXlsx ? btnXlsx.innerHTML : "";
-    if (btnXlsx) {
-        btnXlsx.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-        btnXlsx.disabled = true;
-    }
-    try {
-        khoiTaoBoLocNamKho();
-        const ExcelJS = await taiThuVienExcelJS();
-        const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-        const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
-        const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
-        const duLieuNam = await taiDuLieuChiPhiKhoNam(nam, false, nganhChon);
-        const tongHop = tongHopMaTranKho(duLieuNam);
-        const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-        const labelNganh =
-            nganhChon === "Sơn"
-                ? "NGÀNH SƠN"
-                : nganhChon === "TBVS"
-                  ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
-                  : "TẤT CẢ NGÀNH (SƠN + TBVS)";
-        const labelKy =
-            thangChon === "ALL"
-                ? `NĂM ${nam}`
-                : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
-        const wb = new ExcelJS.Workbook();
-        wb.creator = "HAMACO";
-        const ws = wb.addWorksheet("BaoCaoChiPhiKho", {
-            pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
-        });
-        ws.columns = [
-            { width: 38 },
-            { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 },
-            { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 },
-            { width: 17 },
-            { width: 11 }
-        ];
-        const cHeader = ws.getCell(1, 1);
-        cHeader.value = "CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG - BỘ PHẬN KHO VẬN & LOGISTICS";
-        cHeader.font = { name: "Times New Roman", size: 11, bold: true, color: { argb: "FF000000" } };
-        ws.getRow(1).height = 20;
-        let nextRow = 3;
-        nextRow = ghiKhoiBangVaoSheetExcel(ws, nextRow, `BÁO CÁO TỔNG HỢP CHI PHÍ KHO ${labelKy} — ${labelNganh}`, tongHop, colHighlight, "TỔNG CỘNG CHI PHÍ KHO");
-        nextRow += 1;
-        nextRow = ghiKhoiBangVaoSheetExcel(ws, nextRow, `BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH SƠN`, tongHop.son, colHighlight, "TỔNG CỘNG KHO — NGÀNH SƠN");
-        nextRow += 1;
-        ghiKhoiBangVaoSheetExcel(ws, nextRow, `BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH THIẾT BỊ VỆ SINH (TBVS)`, tongHop.tbvs, colHighlight, "TỔNG CỘNG KHO — NGÀNH TBVS");
-        const buffer = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const kySlug = thangChon === "ALL" ? `Nam_${nam}` : `Thang_${String(thangChon).padStart(2, "0")}_${nam}`;
-        const nganhSlug = nganhChon === "All" ? "TatCa" : nganhChon === "Sơn" ? "Son" : "TBVS";
-        a.href = url;
-        a.download = `Bao_Cao_Chi_Phi_Kho_${kySlug}_${nganhSlug}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-        console.error("Lỗi xuất XLSX báo cáo kho:", err);
-        alert("Lỗi khi xuất Excel báo cáo kho: " + err.message);
-    } finally {
-        if (btnXlsx) {
-            btnXlsx.innerHTML = oldHtml;
-            btnXlsx.disabled = false;
-        }
-    }
-}
-
-function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, pageBreakBefore = false) {
-    const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
-    const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
-    const tongBienPhiNam = bienPhiTheoThang.reduce((a, b) => a + b, 0);
-    const tongDinhPhiNam = dinhPhiTheoThang.reduce((a, b) => a + b, 0);
-    const pctDinhPhiNam = tongCaNam > 0 ? ((tongDinhPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-    const pctBienPhiNam = tongCaNam > 0 ? ((tongBienPhiNam / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-    const rowsHtml = danhMuc
-        .map((cat) => {
-            const sumRow = cat.thang.reduce((a, b) => a + b, 0);
-            const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0.0%";
-            let cols = "";
-            for (let m = 0; m < 12; m++) {
-                const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
-                cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
+            #danhSachXemPhiTinh {
+                min-height: 320px;
+                height: calc(100dvh - 235px);
             }
-            return `
-                <tr>
-                    <td class="txt-left">${cat.ten}</td>
-                    ${cols}
-                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
-                    <td class="txt-right num-cell">${tyTrong}</td>
-                </tr>
-            `;
-        })
-        .join("");
-    let colsDinhPhi = "";
-    let colsBienPhi = "";
-    let colsTong = "";
-    for (let m = 0; m < 12; m++) {
-        const activeCls = m === colHighlight ? " col-active" : "";
-        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
-        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
-        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
-    }
-    return `
-        <div class="${pageBreakBefore ? "page-break" : ""}">
-            <div class="table-section-title">${tieuDeBang}</div>
-            <div class="unit-note">Đơn vị tính: Đồng (VNĐ)</div>
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width: 22.0%;">HẠNG MỤC CHI PHÍ</th>
-                        <th style="width: 5.6%;">T1</th><th style="width: 5.6%;">T2</th><th style="width: 5.6%;">T3</th>
-                        <th style="width: 5.6%;">T4</th><th style="width: 5.6%;">T5</th><th style="width: 5.6%;">T6</th>
-                        <th style="width: 5.6%;">T7</th><th style="width: 5.6%;">T8</th><th style="width: 5.6%;">T9</th>
-                        <th style="width: 5.6%;">T10</th><th style="width: 5.6%;">T11</th><th style="width: 5.6%;">T12</th>
-                        <th style="width: 6.8%;">TỔNG CỘNG</th>
-                        <th style="width: 4.2%;">TỶ TRỌNG</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rowsHtml}
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG ĐỊNH PHÍ</td>${colsDinhPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td><td class="txt-right num-cell">${pctDinhPhiNam}</td></tr>
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG BIẾN PHÍ</td>${colsBienPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td><td class="txt-right num-cell">${pctBienPhiNam}</td></tr>
-                    <tr class="row-total"><td class="txt-left">${labelTongCong}</td>${colsTong}<td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td><td class="txt-right num-cell">${tongCaNam > 0 ? "100%" : "0.0%"}</td></tr>
-                </tbody>
-            </table>
-        </div>
-    `;
-}
-
-export async function xuatPdfBaoCaoKho() {
-    const btnPdf = document.getElementById("btnXuatPdfBaoCaoKho");
-    const oldHtml = btnPdf ? btnPdf.innerHTML : "";
-    if (btnPdf) {
-        btnPdf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-        btnPdf.disabled = true;
-    }
-    try {
-        khoiTaoBoLocNamKho();
-        const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-        const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
-        const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
-        const duLieuNam = await taiDuLieuChiPhiKhoNam(nam, false, nganhChon);
-        const tongHop = tongHopMaTranKho(duLieuNam);
-        const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
-        const labelNganh =
-            nganhChon === "Sơn"
-                ? "NGÀNH SƠN"
-                : nganhChon === "TBVS"
-                  ? "NGÀNH THIẾT BỊ VỆ SINH (TBVS)"
-                  : "TẤT CẢ NGÀNH (SƠN + TBVS)";
-        const labelKy =
-            thangChon === "ALL"
-                ? `NĂM ${nam}`
-                : `THÁNG ${String(thangChon).padStart(2, "0")}/${nam}`;
-        const bangChinhHtml = taoHtmlBangPdfKho(`BÁO CÁO TỔNG HỢP CHI PHÍ KHO ${labelKy} — ${labelNganh}`, tongHop, colHighlight, "TỔNG CỘNG CHI PHÍ KHO", false);
-        const bangSonHtml = taoHtmlBangPdfKho(`BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH SƠN`, tongHop.son, colHighlight, "TỔNG CỘNG KHO — NGÀNH SƠN", true);
-        const bangTbvsHtml = taoHtmlBangPdfKho(`BÁO CÁO CHI PHÍ KHO ${labelKy} — NGÀNH THIẾT BỊ VỆ SINH (TBVS)`, tongHop.tbvs, colHighlight, "TỔNG CỘNG KHO — NGÀNH TBVS", true);
-        const printWindow = window.open("", "_blank", "width=1280,height=860");
-        if (!printWindow) {
-            alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở Pop-up để xuất PDF!");
-            return;
         }
-        printWindow.document.write(`
-            <!DOCTYPE html>
-            <html lang="vi">
-            <head>
-                <meta charset="UTF-8">
-                <title>Báo Cáo Chi Phí Kho ${labelKy} - ${labelNganh}</title>
-                <style>
-                    @page { size: A4 landscape; margin: 9mm 8mm 9mm 8mm; }
-                    body { font-family: "Times New Roman", Times, serif; font-size: 11.5px; color: #000; margin: 0; padding: 0; }
-                    .company-header { font-weight: bold; font-size: 11.5px; line-height: 1.3; text-align: left; margin-bottom: 6px; }
-                    .table-section-title { text-align: center; font-weight: bold; font-size: 15px; margin: 4px 0 6px 0; text-transform: uppercase; }
-                    .unit-note { text-align: right; font-style: italic; font-size: 10.5px; margin-bottom: 4px; }
-                    .page-break { page-break-before: always; break-before: page; }
-                    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-                    th, td { border: 1px solid #000; padding: 3.5px 3px; font-size: 9.8px; line-height: 1.2; word-wrap: break-word; }
-                    th { background-color: #bfbfbf !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: bold; text-align: center; }
-                    .txt-left { text-align: left; }
-                    .txt-right { text-align: right; }
-                    .txt-center { text-align: center; }
-                    .col-active { background-color: #fef3c7 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    .row-sub-total td { background-color: #e5e7eb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: bold; }
-                    .row-total td { background-color: #a6a6a6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: bold; font-size: 10.2px; }
-                    @media print { .no-print { display: none !important; } }
-                </style>
-            </head>
-            <body>
-                <div class="no-print" style="background:#f1f5f9; padding:6px 12px; margin-bottom:10px; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif;">
-                    <span style="font-size:12px; color:#334155;">Báo cáo chi phí kho <b>${labelKy}</b> — <b>${labelNganh}</b> (3 bảng)</span>
-                    <div style="display:flex; gap:8px;">
-                        <button onclick="window.print()" style="background:#dc2626; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">In / Lưu PDF</button>
-                        <button onclick="window.close()" style="background:#334155; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-size:12px; cursor:pointer;">Đóng</button>
+    </style>
+</head>
+<body>
+    <div class="KHUNG-CAC-TAB">
+        <!--TRANG CHỦ-->
+        <div id="home" class="trang-content active">
+            <div class="KHUNG-TAO-KHOANG-CACH-VIEN-DT">
+                <button onclick="moLichSuChiPhi()" class="btn-history"> <i class="fa-solid fa-clock-rotate-left"></i> Xem lịch sử chi phí </button>
+                <div id="modalLichSu" class="modal-hidden">
+                    <div class="modal-content">
+                        <div class="modal-header-custom">
+                            <button class="nut-dong-modal" onclick="dongModal()">&times;</button>
+                            <h3 class="modal-tieu-de">💸 CHI PHÍ KHO</h3>
+                            <div class="bo-chon-thang">
+                                <span id="labelThangNam">--/----</span>
+                                <input type="month" id="inputThangAn" class="o-lich-an-giao-dien">
+                            </div>
+                        </div>
+                        <div class="cost-comparison-container" style="margin-bottom: 1px; padding: 8px; background: #f8fafc; border-radius: 0 0 20px 20px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; font-weight: bold;">
+                                <span style="color: #2563eb;">Kho: <span id="lblTongPhiKho">0 trđ</span></span>
+                                <div style="text-align: center; margin-bottom: 1px; font-size: 13px; font-weight: bold;">
+                                    <span>TỔNG CHI PHÍ: <span id="lblTongCong">0 trđ</span></span>
+                                </div>
+                                <span style="color: #dc2626;">Logistics: <span id="lblTongPhiLogistics">0 trđ</span></span>
+                            </div>
+                            <div style="display: flex; height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);">
+                                <div id="barPhiKho" style="height: 12px; background: transparent; border-radius: 6px 0 0 6px; width: 50%; position: relative; transition: width 0.3s; box-sizing: border-box;">
+                                    <div id="subBarKhoSon" style="height: 6px !important; background: #1d4ed8; position: absolute; top: 50%; left: 4px; transform: translateY(-50%); border-radius: 3px; box-sizing: border-box;"></div>
+                                    <div id="subBarKhoTBVS" style="height: 6px !important; background: #93c5fd; position: absolute; top: 50%; transform: translateY(-50%); border-radius: 3px; box-sizing: border-box;"></div>
+                                </div>
+                                <div id="barPhiLogistics" style="height: 12px; background: transparent; border-radius: 0 6px 6px 0; width: 50%; position: relative; transition: width 0.3s; box-sizing: border-box;">
+                                    <div id="subBarLogisticsSon" style="height: 6px !important; background: #c2410c; position: absolute; top: 50%; left: 4px; transform: translateY(-50%); border-radius: 3px; box-sizing: border-box;"></div>
+                                    <div id="subBarLogisticsTBVS" style="height: 6px !important; background: #fa9797; position: absolute; top: 50%; transform: translateY(-50%); border-radius: 3px; box-sizing: border-box;"></div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; padding: 0 2px;">
+                                <div>
+                                    <span style="color: #1d4ed8; font-weight: 500;">Sơn: <span id="lblSonKho">0 trđ</span></span> |
+                                    <span style="color: #93c5fd; font-weight: 500;">TBVS: <span id="lblTbvsKho">0 trđ</span></span>
+                                </div>
+                                <div style="text-align: right;">
+                                    <span style="color: #c2410c; font-weight: 500;">Sơn: <span id="lblSonLogistics">0 trđ</span></span> |
+                                    <span style="color: #fa9797; font-weight: 500;">TBVS: <span id="lblTbvsLogistics">0 trđ</span></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="text-align: center; font-size: 12px; font-weight: bold; color: #64748b; margin-top: 10px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+                            Chi tiết các khoản phát sinh
+                        </div>
+                        <div id="danhSachLichSu"></div>
                     </div>
                 </div>
-                <div class="company-header">CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG<br>BỘ PHẬN KHO VẬN & LOGISTICS</div>
-                ${bangChinhHtml}
-                ${bangSonHtml}
-                ${bangTbvsHtml}
-            </body>
-            </html>
-        `);
-        printWindow.document.close();
-    } catch (err) {
-        console.error("Lỗi xuất PDF báo cáo kho:", err);
-        alert("Lỗi khi xuất PDF báo cáo kho: " + err.message);
-    } finally {
-        if (btnPdf) {
-            btnPdf.innerHTML = oldHtml;
-            btnPdf.disabled = false;
+            </div>
+        </div>
+        <!--BÁO CÁO (3 TAB CON: SẢN LƯỢNG & DOANH THU | CHI PHÍ VẬN CHUYỂN | CHI PHÍ KHO)-->
+        <div id="bao-cao" class="trang-content">
+            <!-- THANH TAB KIỂU MENU TRÊN (ĐỒNG BỘ VỚI MENU VẬN CHUYỂN) -->
+            <div class="thanh-tab-menu-tren">
+                <button id="tabBtnBaoCaoSLDT" type="button" class="nut-tab-tren active" onclick="chuyenTabBaoCao('sldt')">
+                    SẢN LƯỢNG & DOANH THU
+                </button>
+                <button id="tabBtnBaoCaoVC" type="button" class="nut-tab-tren" onclick="chuyenTabBaoCao('van-chuyen')">
+                    CHI PHÍ VẬN CHUYỂN
+                </button>
+                <button id="tabBtnBaoCaoKho" type="button" class="nut-tab-tren" onclick="chuyenTabBaoCao('kho')">
+                    CHI PHÍ KHO
+                </button>
+            </div>
+            <!-- TAB CON 1: BÁO CÁO SẢN LƯỢNG & DOANH THU (GIỮ NGUYÊN CODE CŨ) -->
+            <div id="panelBaoCaoSLDT" class="KHUNG-TAO-KHOANG-CACH-VIEN-DT">
+                <div class="nut-treo-ngay-thang-nam">
+                    <span id="hienNgayThang" class="dong-ngay-thang">7/7</span>
+                    <span id="hienNam" class="dong-nam">2026</span>
+                    <input type="date" id="ngayHienHanh" class="o-lich-an-giao-dien">
+                </div>
+                <div class="nut-treo-loc-nganh">
+                    <select id="boLocNganh">
+                        <option value="All">All</option>
+                        <option value="TBVS">TBVS</option>
+                        <option value="Sơn">Sơn</option>
+                    </select>
+                </div>
+                <div class="vung-bieu-do-doi-ngang">
+                    <div class="KHUNG-CON-TRONG-TAB" style="position: relative; min-height: 250px;">
+                        <h2 class="tieu-de-bieu-do" id="tieuDeBieuDoSanLuongGiaoHang">Sản lượng giao hàng năm</h2>
+                        <div id="loading" class="loading-box"><i class="fa-solid fa-spinner"></i> Đang kết nối dữ liệu từ server...</div>
+                        <div class="vung-bieu-do">
+                            <canvas id="bieuDoSanLuongGiaoHang"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB" style="position: relative; min-height: 250px;">
+                        <h2 class="tieu-de-bieu-do" id="tieuDeBieuDoDoanhThuGiaoHang">Doanh thu giao hàng năm</h2>
+                        <div class="vung-bieu-do">
+                            <canvas id="bieuDoDoanhThuGiaoHang"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="vung-bieu-do-doi-ngang">
+                    <div class="KHUNG-CON-TRONG-TAB" style="position: relative; min-height: 250px;">
+                        <h2 class="tieu-de-bieu-do" id="tieuDeNhiet">Sản lượng giao hàng theo vùng năm</h2>
+                        <div class="vung-bieu-do">
+                            <canvas id="bieuDoNhietVung"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB" style="position: relative; min-height: 250px;">
+                        <h2 class="tieu-de-bieu-do" id="tieuDeNhietDT">Doanh thu giao hàng theo vùng năm</h2>
+                        <div class="vung-bieu-do">
+                            <canvas id="bieuDoNhietVungDT"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div id="khuVucBieuDoKhachHang" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: flex-start; padding: 40px 20px;">
+                    <div style="background: #fff; width: 90%; max-width: 2600px; max-height: 90vh; border-radius: 8px; padding: 25px; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow-y: auto;">
+                        <button onclick="document.getElementById('khuVucBieuDoKhachHang').style.display = 'none'" style="position: absolute; top: 15px; right: 15px; background: none; border: none; font-size: 24px; cursor: pointer; color: #64748b;">&times;</button>
+                        <h3 id="tieuDeBieuDoKhachHang" style="text-align: center; color: #1e293b; margin-bottom: 20px; font-weight: bold;">Chi tiết Sản lượng (kg) & Doanh thu (tr.đ) theo Khách hàng</h3>
+                        <div style="width: 100%; overflow-x: auto;">
+                            <canvas id="bieuDoNhietKhachHang" style="width: 100%;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- TAB CON 2: BÁO CÁO CHI PHÍ VẬN CHUYỂN -->
+            <div id="panelBaoCaoVC" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <div class="bc-toolbar">
+                    <div class="bc-title-box">
+                        <span>🚚 BÁO CÁO TỔNG HỢP CHI PHÍ VẬN CHUYỂN</span>
+                    </div>
+                    <div class="bc-filters">
+                        <select id="bcVcNam" class="bc-select" title="Chọn năm"></select>
+                        <select id="bcVcThang" class="bc-select" title="Chọn tháng">
+                            <option value="ALL">Tất cả 12 tháng</option>
+                            <option value="1">Tháng 01</option>
+                            <option value="2">Tháng 02</option>
+                            <option value="3">Tháng 03</option>
+                            <option value="4">Tháng 04</option>
+                            <option value="5">Tháng 05</option>
+                            <option value="6">Tháng 06</option>
+                            <option value="7">Tháng 07</option>
+                            <option value="8">Tháng 08</option>
+                            <option value="9">Tháng 09</option>
+                            <option value="10">Tháng 10</option>
+                            <option value="11">Tháng 11</option>
+                            <option value="12">Tháng 12</option>
+                        </select>
+                        <select id="bcVcXe" class="bc-select" title="Chọn phương tiện">
+                            <option value="ALL">Tất cả xe</option>
+                        </select>
+                        <select id="bcVcNganh" class="bc-select" title="Chọn ngành">
+                            <option value="All">Tất cả ngành</option>
+                            <option value="Sơn">Ngành Sơn</option>
+                            <option value="TBVS">Ngành TBVS</option>
+                        </select>
+                        <button type="button" id="btnTaiBaoCaoVC" class="bc-btn-primary" title="Tải lại dữ liệu">
+                            <i class="fa-solid fa-rotate"></i> Tải
+                        </button>
+                    </div>
+                </div>
+                <div id="loadingBaoCaoVC" class="bc-loading" style="display: none;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Đang tổng hợp dữ liệu chi phí vận chuyển...
+                </div>
+                <!-- 4 Thẻ KPI -->
+                <div class="bc-kpi-grid">
+                    <div class="bc-kpi-card">
+                        <div class="bc-kpi-label">TỔNG CHI PHÍ VẬN CHUYỂN</div>
+                        <div class="bc-kpi-val" id="bcVcKpiTong">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcVcKpiTongSub">--</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-amber">
+                        <div class="bc-kpi-label">BIẾN PHÍ (Dầu, ePass, Bến, Lương chuyến)</div>
+                        <div class="bc-kpi-val" id="bcVcKpiBienPhi">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcVcKpiBienPhiSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-cyan">
+                        <div class="bc-kpi-label">ĐỊNH PHÍ & SỬA CHỮA XE</div>
+                        <div class="bc-kpi-val" id="bcVcKpiDinhPhi">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcVcKpiDinhPhiSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-rose">
+                        <div class="bc-kpi-label">CHI PHÍ / KM & TỶ LỆ DOANH THU</div>
+                        <div class="bc-kpi-val" id="bcVcKpiDonGia">0 đ/km</div>
+                        <div class="bc-kpi-sub" id="bcVcKpiTyLeDT">Chiếm 0.0% doanh thu VC</div>
+                    </div>
+                </div>
+                <!-- 3 Biểu đồ: Cột 45% | Tròn 20% | Thanh 35% -->
+                <div class="vung-bieu-do-ba-ngang">
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-cot-45" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do">Diễn biến Chi phí Vận chuyển qua 12 tháng</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcVcTrend"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-tron-20" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcVcPie">Cơ cấu Chi phí Vận chuyển</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcVcPie"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-thanh-35" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcVcBar4">Cơ cấu Chi phí theo 4 nhóm</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcVcBar4"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <!-- Bảng ma trận chi tiết qua 12 tháng -->
+                <div class="bc-table-wrap">
+                    <table class="bc-matrix-table" id="tableBcVcMatrix">
+                        <thead>
+                            <tr>
+                                <th>Hạng mục chi phí Vận chuyển</th>
+                                <th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>T6</th>
+                                <th>T7</th><th>T8</th><th>T9</th><th>T10</th><th>T11</th><th>T12</th>
+                                <th>Tổng năm</th>
+                                <th>Tỷ trọng</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyBcVcMatrix"></tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- TAB CON 3: BÁO CÁO CHI PHÍ KHO -->
+            <div id="panelBaoCaoKho" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <div class="bc-toolbar">
+                    <div class="bc-title-box">
+                        <span>🏭 BÁO CÁO TỔNG HỢP CHI PHÍ KHO</span>
+                    </div>
+                    <div class="bc-filters">
+                        <select id="bcKhoNam" class="bc-select" title="Chọn năm"></select>
+                        <select id="bcKhoThang" class="bc-select" title="Chọn tháng">
+                            <option value="ALL">Tất cả 12 tháng</option>
+                            <option value="1">Tháng 01</option>
+                            <option value="2">Tháng 02</option>
+                            <option value="3">Tháng 03</option>
+                            <option value="4">Tháng 04</option>
+                            <option value="5">Tháng 05</option>
+                            <option value="6">Tháng 06</option>
+                            <option value="7">Tháng 07</option>
+                            <option value="8">Tháng 08</option>
+                            <option value="9">Tháng 09</option>
+                            <option value="10">Tháng 10</option>
+                            <option value="11">Tháng 11</option>
+                            <option value="12">Tháng 12</option>
+                        </select>
+                        <select id="bcKhoNganh" class="bc-select" title="Phân bổ theo ngành">
+                            <option value="All">Tổng (Sơn + TBVS)</option>
+                            <option value="Sơn">Ngành Sơn</option>
+                            <option value="TBVS">Ngành TBVS</option>
+                        </select>
+                        <button type="button" id="btnTaiBaoCaoKho" class="bc-btn-primary" title="Tải lại dữ liệu">
+                            <i class="fa-solid fa-rotate"></i> Tải
+                        </button>
+                    </div>
+                </div>
+                <div id="loadingBaoCaoKho" class="bc-loading" style="display: none;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Đang tổng hợp dữ liệu chi phí kho...
+                </div>
+                <!-- 4 Thẻ KPI Kho -->
+                <div class="bc-kpi-grid">
+                    <div class="bc-kpi-card">
+                        <div class="bc-kpi-label">TỔNG CHI PHÍ KHO</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiTong">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiTongSub">--</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-amber">
+                        <div class="bc-kpi-label">Tổng Biến phí</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiNhanSu">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiNhanSuSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-cyan">
+                        <div class="bc-kpi-label">Tổng Định phí</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiVanHanh">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiVanHanhSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-emerald">
+                        <div class="bc-kpi-label">Tỷ lệ CP Kho / Doanh thu</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiDonGia">0.0%</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiSanLuong">Chiếm 0.0% doanh thu (0 đ)</div>
+                    </div>
+                </div>
+                <!-- 3 Biểu đồ Kho: Cột 45% | Tròn 20% | Khung 4 nhóm 35% -->
+                <div class="vung-bieu-do-ba-ngang">
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-cot-45" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do">Diễn biến Chi phí Kho qua 12 tháng</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcKhoTrend"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-tron-20" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcKhoPie">Cơ cấu 3 nhóm (Cả năm)</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcKhoPie"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-thanh-35" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcKhoBar4">Cơ cấu 4 nhóm &amp; Tỷ trọng ngành (Cả năm)</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcKhoBar4"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <!-- Bảng ma trận chi tiết Kho qua 12 tháng -->
+                <div class="bc-table-wrap">
+                    <table class="bc-matrix-table" id="tableBcKhoMatrix">
+                        <thead>
+                            <tr>
+                                <th>Hạng mục chi phí Kho</th>
+                                <th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>T6</th>
+                                <th>T7</th><th>T8</th><th>T9</th><th>T10</th><th>T11</th><th>T12</th>
+                                <th>Tổng năm</th>
+                                <th>Tỷ trọng</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyBcKhoMatrix"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <!--THÊM MỚI (4 TAB CON: CHI PHÍ, NHIÊN LIỆU, ePASS & BẾN)-->
+        <div id="them-moi" class="trang-content">
+            <button id="NUT-LAM-MOI-APP" class="nut-reset-treo" title="Tải lại ứng dụng"><svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l.67-.19"/></svg></button>
+            <!-- THANH TAB KIỂU MENU TRÊN -->
+            <div class="thanh-tab-menu-tren co-nut-reset">
+                <button id="tabBtnChiPhi" type="button" class="nut-tab-tren active" onclick="chuyenTabNhapLieu('chi-phi')">
+                    CHI PHÍ
+                </button>
+                <button id="tabBtnNhienLieu" type="button" class="nut-tab-tren" onclick="chuyenTabNhapLieu('nhien-lieu')">
+                    NHIÊN LIỆU
+                </button>
+                <button id="tabBtnEpass" type="button" class="nut-tab-tren" onclick="chuyenTabNhapLieu('epass')">
+                    ePASS
+                </button>
+                <button id="tabBtnBcp" type="button" class="nut-tab-tren" onclick="chuyenTabNhapLieu('bcp')">
+                    BẾN
+                </button>
+            </div>
+            <!-- TAB 1: NHẬP NGHIỆP VỤ PHÁT SINH KHO (COLLECTION CHIPHI) -->
+            <div id="panelNhapChiPhi" class="KHUNG-CON-TRONG-TAB">
+                <h3 style="font-size: 16px; color: #0082C8; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                    📝 NHẬP NGHIỆP VỤ PHÁT SINH KHO
+                </h3>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ngày chứng từ / phát sinh:</label>
+                        <input type="date" id="nvNgay" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: bold; color: #334155;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Hạng mục chi phí:</label>
+                        <select id="nvHangMuc" class="Dropdown" onchange="tuDongChonTyLeTheoHangMuc(this.value); tinhPhanBoNghiepVu('thay-doi-nguyen-tac')">
+                            <option value="">-- Chọn hạng mục --</option>
+                            <optgroup label="PHÍ KHO">
+                                <option value="Thuê mặt bằng">Thuê mặt bằng</option>
+                                <option value="Phân bổ phí sửa kho">Phân bổ phí sửa kho</option>
+                                <option value="Phân bổ phí PCCC">Phân bổ phí PCCC</option>
+                                <option value="Phân bổ phí PCCC (bảo trì)">Phân bổ phí PCCC (bảo trì)</option>
+                                <option value="Bảo hiểm cháy nổ">Bảo hiểm cháy nổ</option>
+                                <option value="Lương vị trí, phụ cấp QL, TK, BV">Lương vị trí, phụ cấp QL, TK, BV</option>
+                                <option value="Trích BH, CĐ: QL, TK, BV">Trích BH, CĐ: QL, TK, BV</option>
+                                <option value="Tiện ích kho">Tiện ích kho</option>
+                                <option value="Bảo trì kho">Bảo trì kho</option>
+                                <option value="Lương sản lượng thủ kho">Lương sản lượng thủ kho</option>
+                                <option value="Lương sản lượng bốc xếp">Lương sản lượng bốc xếp</option>
+                                <option value="Lương ngoài giờ">Lương ngoài giờ</option>
+                            </optgroup>
+                            <optgroup label="PHÍ LOGISTICS">
+                                <option value="Thuê xe">Thuê xe</option>
+                                <option value="Đăng kiểm">Đăng kiểm</option>
+                                <option value="Bảo hiểm xe">Bảo hiểm xe</option>
+                                <option value="Giám sát hành trình">Giám sát hành trình</option>
+                                <option value="Lương vị trí, phụ cấp TX">Lương vị trí, phụ cấp TX</option>
+                                <option value="Lương vị trí, phụ cấp GN, BX">Lương vị trí, phụ cấp GN, BX</option>
+                                <option value="Trích BH, CĐ: TX">Trích BH, CĐ: TX</option>
+                                <option value="Trích BH, CĐ: GN, BX">Trích BH, CĐ: GN, BX</option>
+                                <option value="Nhiên liệu">Nhiên liệu</option>
+                                <option value="BOT">BOT</option>
+                                <option value="Bảo trì, bảo dưỡng xe">Bảo trì, bảo dưỡng xe</option>
+                                <option value="Chi phí giao hàng">Chi phí giao hàng</option>
+                                <option value="Lương km tài xế">Lương km tài xế</option>
+                                <option value="Lương sản lượng Tài xế">Lương sản lượng Tài xế</option>
+                                <option value="Lương sản lượng giao nhận">Lương sản lượng giao nhận</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 12px; width: 100%;">
+                        <div id="vungTongTien" style="flex: 6; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+                            <label style="font-size: 12px; font-weight: 700; color: #475569;">Tổng số tiền thực tế (VNĐ):</label>
+                            <input type="number" id="nvTongTien" oninput="tinhPhanBoNghiepVu()" placeholder="Nhập số tiền..." style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: 700; color: #1e293b; text-align: right; width: 100%; min-width: 0; box-sizing: border-box;">
+                        </div>
+                        <div id="vungPhuongTien" style="display: none; flex: 4; min-width: 0; flex-direction: column; gap: 4px;">
+                            <label style="font-size: 12px; font-weight: 700; color: #475569;">Phương tiện:</label>
+                            <select id="nvPhuongTien" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; font-weight: bold; color: #1e293b; width: 100%; min-width: 0; box-sizing: border-box; height: 41px;">
+                                <option value="">-- Chọn xe --</option>
+                                <option value="65C-06126">65C-06126</option>
+                                <option value="65H-02591">65H-02591</option>
+                                <option value="65C-12290">65C-12290</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Nguyên tắc phân bổ:</label>
+                        <select id="nvKieuPhanBo" onchange="tinhPhanBoNghiepVu('thay-doi-nguyen-tac')" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; font-weight: bold; color: #0082C8;">
+                            <option value="Sơn: 50 - TBVS: 50">Kho 50% / 50%</option>
+                            <option value="Sơn: 67 - TBVS: 33">Vận tải 67% / 33%</option>
+                            <option value="Sơn: 35 - TBVS: 65">Thuê kho 35% / 65%</option>
+                            <option value="tbvs-truoc">Phân bổ TBVS trước</option>
+                        </select>
+                    </div>
+                    <div id="vungNhapTBVS" style="display: none; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #1e293b;">Số tiền TBVS tự phân bổ (VNĐ):</label>
+                        <input type="number" id="tienTBVSInput" oninput="tinhPhanBoNghiepVu('nhap-tay')" placeholder="Nhập số tiền cho TBVS..." style="padding: 10px; border: 1px solid #22c55e; border-radius: 8px; font-size: 14px; font-weight: 700; color: #22c55e; text-align: right; background: #f0fdf4;">
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 5px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                        <div style="flex:1; text-align: center; font-size: 12px; color: #475569;">Sơn phân bổ:<br><strong id="previewSon" style="color:#ef4444; font-size: 14px;">0 đ</strong></div>
+                        <div style="flex:1; text-align: center; font-size: 12px; color: #475569;">TBVS phân bổ:<br><strong id="previewTBVS" style="color:#22c55e; font-size: 14px;">0 đ</strong></div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ghi chú nội dung nghiệp vụ:</label>
+                        <input type="text" id="nvGhiChu" placeholder="Ví dụ: Thanh toán tiền điện kho tháng 07..." style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;">
+                    </div>
+                    <button id="btnLuuNghiepVu" class="nut-gui-xac-nhan" onclick="luuNghiepVuVaoFirebase()" style="width: 100%; background: #0082C8; color: #fff; border: none; padding: 12px; border-radius: 30px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(0, 130, 200, 0.25);">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Ghi Sổ
+                    </button>
+                </div>
+            </div>
+            <!-- TAB 2: NHẬP LẦN ĐỔ NHIÊN LIỆU PHƯƠNG TIỆN (COLLECTION NHIENLIEU) -->
+            <div id="panelNhapNhienLieu" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 16px; color: #16a34a; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                    ⛽ NHẬP LẦN ĐỔ NHIÊN LIỆU XE
+                </h3>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ngày đổ nhiên liệu:</label>
+                        <input type="date" id="nlNgayDo" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: bold; color: #334155;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Phương tiện:</label>
+                        <select id="nlBienSo" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; font-weight: bold; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn xe --</option>
+                            <option value="65C-06126">65C-06126</option>
+                            <option value="65H-02591">65H-02591</option>
+                            <option value="65C-12290">65C-12290</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+                            <label style="font-size: 12px; font-weight: 700; color: #475569;">Số lít đổ (Lít):</label>
+                            <input type="text" inputmode="decimal" id="nlSoLit" oninput="tinhThanhTienNhienLieu()" placeholder="0.00" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: 700; color: #0284c7; text-align: right; width: 100%; min-width: 0; box-sizing: border-box;">
+                        </div>
+                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+                            <label style="font-size: 12px; font-weight: 700; color: #475569;">Đơn giá (VNĐ/lít):</label>
+                            <input type="text" inputmode="numeric" id="nlDonGia" oninput="tinhThanhTienNhienLieu()" placeholder="0" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: 700; color: #334155; text-align: right; width: 100%; min-width: 0; box-sizing: border-box;">
+                            <small id="goiYDonGiaNl" style="font-size: 11px; color: #64748b; min-height: 15px;"></small>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Thành tiền (VNĐ):</label>
+                        <input type="text" id="nlSoTien" data-raw="0" readonly placeholder="0 đ" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: 700; color: #16a34a; text-align: right; background: #f0fdf4; width: 100%; box-sizing: border-box; cursor: default;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ghi chú / Số chứng từ:</label>
+                        <input type="text" id="nlGhiChu" placeholder="Ví dụ: Đổ dầu tại cây xăng / phiếu xuất..." style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;">
+                    </div>
+                    <button id="btnLuuNhienLieu" type="button" onclick="luuNhienLieuVaoFirebase()" style="width: 100%; background: #16a34a; color: #fff; border: none; padding: 12px; border-radius: 30px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);">
+                        <i class="fa-solid fa-gas-pump"></i> Lưu lần đổ nhiên liệu
+                    </button>
+                </div>
+            </div>
+            <!-- TAB 3: NHẬP PHÍ ePASS PHƯƠNG TIỆN (COLLECTION EPASS) -->
+            <div id="panelNhapEpass" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 16px; color: #0284c7; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                    💳 NHẬP PHÍ ePASS XE
+                </h3>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ngày:</label>
+                        <input type="date" id="epNgay" onchange="taiDanhSachChuyenEpass()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: bold; color: #334155;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Phương tiện:</label>
+                        <select id="epBienSo" onchange="taiDanhSachChuyenEpass(); goiYTienEpassGanNhat()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; font-weight: bold; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn xe --</option>
+                            <option value="65C-06126">65C-06126</option>
+                            <option value="65H-02591">65H-02591</option>
+                            <option value="65C-12290">65C-12290</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Chuyến (để tính chi phí chuyến):</label>
+                        <select id="epChuyen" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; font-weight: 600; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn chuyến --</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Trạm:</label>
+                        <select id="epTramThuPhi" onchange="xuLyChonTramEpass(); goiYTienEpassGanNhat()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; font-weight: 600; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn trạm thu phí --</option>
+                            <option value="__THEM_MOI__">+ Thêm trạm mới...</option>
+                        </select>
+                        <input type="text" id="epTramMoi" oninput="goiYTienEpassGanNhat()" placeholder="Nhập tên trạm thu phí mới..." style="display: none; margin-top: 6px; padding: 10px; border: 1px solid #0284c7; border-radius: 8px; font-size: 13px; background: #f0f9ff; width: 100%; box-sizing: border-box;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Số tiền ePass:</label>
+                        <input type="text" inputmode="decimal" id="epSoTien" oninput="dinhDangSoTienEpass()" placeholder="0.00" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: 700; color: #0284c7; text-align: right; width: 100%; box-sizing: border-box;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 16px;">
+                            <small id="goiYTienEpass" style="font-size: 11px; color: #64748b;"></small>
+                            <small id="previewTienEpass" style="font-size: 12px; font-weight: 700; color: #16a34a; text-align: right;">0 đ</small>
+                        </div>
+                    </div>
+                    <button id="btnLuuEpass" type="button" onclick="luuEpassVaoFirebase()" style="width: 100%; background: #0284c7; color: #fff; border: none; padding: 12px; border-radius: 30px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);">
+                        <i class="fa-solid fa-credit-card"></i> Lưu phí ePass
+                    </button>
+                </div>
+            </div>
+            <!-- TAB 4: NHẬP PHÍ BẾN - CẦU - PHÀ PHƯƠNG TIỆN (COLLECTION BENCAUPHA) -->
+            <div id="panelNhapBcp" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 16px; color: #0f766e; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                    🚢 NHẬP PHÍ BẾN - CẦU - PHÀ XE
+                </h3>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Ngày:</label>
+                        <input type="date" id="bcpNgay" onchange="taiDanhSachChuyenBcp()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-weight: bold; color: #334155;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Phương tiện:</label>
+                        <select id="bcpBienSo" onchange="taiDanhSachChuyenBcp(); goiYTienBcpGanNhat()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; font-weight: bold; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn xe --</option>
+                            <option value="65C-06126">65C-06126</option>
+                            <option value="65H-02591">65H-02591</option>
+                            <option value="65C-12290">65C-12290</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Chuyến (để tính chi phí chuyến):</label>
+                        <select id="bcpChuyen" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; font-weight: 600; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn chuyến --</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Bến / Cầu / Phà:</label>
+                        <select id="bcpDiaDiem" onchange="xuLyChonDiaDiemBcp(); goiYTienBcpGanNhat()" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; font-weight: 600; color: #1e293b; width: 100%; box-sizing: border-box;">
+                            <option value="">-- Chọn bến / cầu / phà --</option>
+                            <option value="__THEM_MOI__">+ Thêm mới...</option>
+                        </select>
+                        <input type="text" id="bcpDiaDiemMoi" oninput="goiYTienBcpGanNhat()" placeholder="Nhập tên bến / cầu / phà mới..." style="display: none; margin-top: 6px; padding: 10px; border: 1px solid #0f766e; border-radius: 8px; font-size: 13px; background: #f0fdfa; width: 100%; box-sizing: border-box;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-size: 12px; font-weight: 700; color: #475569;">Số tiền Bến - Cầu - Phà:</label>
+                        <input type="text" inputmode="decimal" id="bcpSoTien" oninput="dinhDangSoTienBcp()" placeholder="0.00" style="padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: 700; color: #0f766e; text-align: right; width: 100%; box-sizing: border-box;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 16px;">
+                            <small id="goiYTienBcp" style="font-size: 11px; color: #64748b;"></small>
+                            <small id="previewTienBcp" style="font-size: 12px; font-weight: 700; color: #16a34a; text-align: right;">0 đ</small>
+                        </div>
+                    </div>
+                    <button id="btnLuuBcp" type="button" onclick="luuBcpVaoFirebase()" style="width: 100%; background: #0f766e; color: #fff; border: none; padding: 12px; border-radius: 30px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25);">
+                        <i class="fa-solid fa-ferry"></i> Lưu phí Bến - Cầu - Phà
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!--VẬN CHUYỂN (6 TAB CON RIÊNG: VẬN CHUYỂN | NHIÊN LIỆU | ePASS | BẾN | PHÍ TỈNH | PHÂN BỔ)-->
+        <div id="van-chuyen" class="trang-content">
+            <!-- THANH TAB KIỂU MENU TRÊN -->
+            <div class="thanh-tab-menu-tren">
+                <button id="tabBtnVanChuyen" type="button" class="nut-tab-tren active" onclick="chuyenTabVanChuyen('van-chuyen')">
+                    VẬN CHUYỂN
+                </button>
+                <button id="tabBtnXemNhienLieu" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('xem-nhien-lieu')">
+                    NHIÊN LIỆU
+                </button>
+                <button id="tabBtnXemEpass" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('xem-epass')">
+                    ePASS
+                </button>
+                <button id="tabBtnXemBcp" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('xem-bcp')">
+                    BẾN
+                </button>
+                <button id="tabBtnXemPhiTinh" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('xem-phi-tinh')">
+                    PHÍ TỈNH
+                </button>
+                <button id="tabBtnPhanBo" type="button" class="nut-tab-tren" onclick="chuyenTabVanChuyen('phan-bo')">
+                    PHÂN BỔ
+                </button>
+            </div>
+            <!-- TAB CON 1: LỊCH SỬ VẬN CHUYỂN -->
+            <div id="panelVanChuyen" class="KHUNG-CON-TRONG-TAB khung-van-chuyen-chinh">
+                <!-- PHẦN CỐ ĐỊNH Ở TRÊN (STICKY HEADER) -->
+                <div class="sticky-header-vc">
+                    <h3 style="font-size: 15px; color: #0082C8; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                        <span>🚚 LỊCH SỬ VẬN CHUYỂN</span>
+                    </h3>
+                    <!-- THANH CÔNG CỤ: CHỌN THÁNG, PHƯƠNG TIỆN, NÚT TẢI CÙNG 1 HÀNG -->
+                    <div class="thanh-cong-cu-van-chuyen">
+                        <!-- 1. Ô chọn tháng -->
+                        <div class="hop-chon-thang-vc">
+                            <span style="font-size: 12px;">📅</span>
+                            <span id="labelThangNamVC" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                            <input type="month" id="thangVanChuyen" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                        </div>
+                        <!-- 2. Dropdown lọc phương tiện -->
+                        <select id="filterPhuongTien" onchange="dongBoXeVanChuyen(this.value)" class="select-phuong-tien-vc">
+                            <option value="">-- Tất cả xe --</option>
+                            <option value="65C-06126">65C-06126</option>
+                            <option value="65C-12290">65C-12290</option>
+                            <option value="65H-02591">65H-02591</option>
+                            <option value="Xe máy">Xe máy</option>
+                        </select>
+                        <!-- 3. Nút Tải dữ liệu -->
+                        <button id="btnTaiLichSuVC" class="btn-tai-du-lieu-vc">
+                            <i class="fa-solid fa-cloud-arrow-down"></i> Tải dữ liệu
+                        </button>
+                    </div>
+                </div>
+                <!-- PHẦN DANH SÁCH CUỘN ĐỘC LẬP BÊN DƯỚI -->
+                <div id="danhSachLichSuVanChuyen" class="danh-sach-cuon-vc">
+                    <!-- Dữ liệu sẽ tự động render ra đây -->
+                </div>
+            </div>
+            <!-- TAB CON 2: XEM LẠI NHIÊN LIỆU RIÊNG -->
+            <div id="panelXemNhienLieu" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 15px; color: #16a34a; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                    <span>⛽ LỊCH SỬ NHIÊN LIỆU</span>
+                    <span id="tongTienXemNhienLieu" style="font-size: 12px; font-weight: 700; color: #16a34a;">0 đ</span>
+                </h3>
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemNhienLieu" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemNhienLieu" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
+                    <select id="filterXeXemNhienLieu" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
+                        <option value="">-- Tất cả xe --</option>
+                        <option value="65C-06126">65C-06126</option>
+                        <option value="65C-12290">65C-12290</option>
+                        <option value="65H-02591">65H-02591</option>
+                    </select>
+                    <button type="button" onclick="xemLaiDanhSachNhienLieu()" style="padding: 8px 12px; border: none; border-radius: 8px; background: #16a34a; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                </div>
+                <div id="danhSachXemNhienLieu" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Đang tải lịch sử nhiên liệu...
+                    </div>
+                </div>
+            </div>
+            <!-- TAB CON 3: XEM LẠI ePASS RIÊNG -->
+            <div id="panelXemEpass" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 15px; color: #0284c7; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                    <span>💳 LỊCH SỬ ePASS</span>
+                    <span id="tongTienXemEpass" style="font-size: 12px; font-weight: 700; color: #0284c7;">0 đ</span>
+                </h3>
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemEpass" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemEpass" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
+                    <select id="filterXeXemEpass" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
+                        <option value="">-- Tất cả xe --</option>
+                        <option value="65C-06126">65C-06126</option>
+                        <option value="65C-12290">65C-12290</option>
+                        <option value="65H-02591">65H-02591</option>
+                    </select>
+                    <button type="button" onclick="xemLaiDanhSachEpass()" style="padding: 8px 12px; border: none; border-radius: 8px; background: #0284c7; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                </div>
+                <div id="danhSachXemEpass" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Đang tải lịch sử ePASS...
+                    </div>
+                </div>
+            </div>
+            <!-- TAB CON 4: XEM LẠI BẾN - CẦU - PHÀ RIÊNG -->
+            <div id="panelXemBcp" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 15px; color: #0f766e; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                    <span>🚢 LỊCH SỬ BẾN - CẦU - PHÀ</span>
+                    <span id="tongTienXemBcp" style="font-size: 12px; font-weight: 700; color: #0f766e;">0 đ</span>
+                </h3>
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangXemBcp" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangXemBcp" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
+                    <select id="filterXeXemBcp" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
+                        <option value="">-- Tất cả xe --</option>
+                        <option value="65C-06126">65C-06126</option>
+                        <option value="65C-12290">65C-12290</option>
+                        <option value="65H-02591">65H-02591</option>
+                    </select>
+                    <button type="button" onclick="xemLaiDanhSachBcp()" style="padding: 8px 12px; border: none; border-radius: 8px; background: #0f766e; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                </div>
+                <div id="danhSachXemBcp" style="display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto;">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Đang tải lịch sử Bến - Cầu - Phà...
+                    </div>
+                </div>
+            </div>
+            <!-- TAB CON 5: PHÍ TỈNH (TÀI XẾ & GIAO NHẬN) -->
+            <div id="panelXemPhiTinh" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <div class="hang-tong-phi-tinh">
+                    <div class="tong-vai-tro-phi-tinh-nhom">
+                        <span style="color: #5b21b6;">Tài xế: <span id="tongPhiTinhTaiXe">0 đ</span></span>
+                        <span style="color: #0e7490;">Giao nhận: <span id="tongPhiTinhGiaoNhan">0 đ</span></span>
+                    </div>
+                    <span style="color: #7c3aed; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
+                        <i class="fa-solid fa-coins"></i> Tổng: <span id="tongTienXemPhiTinh">0 đ</span>
+                    </span>
+                </div>
+                <div class="bo-loc-phi-tinh-grid">
+                    <div class="bo-loc-phi-tinh-thang">
+                        <div class="hop-chon-thang-vc">
+                            <span style="font-size: 12px;">📅</span>
+                            <span id="labelThangXemPhiTinh" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                            <input type="month" id="thangXemPhiTinh" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                        </div>
+                    </div>
+                    <div class="bo-loc-phi-tinh-vaitro">
+                        <select id="filterVaiTroPhiTinh" aria-label="Xem theo vai trò">
+                            <option value="tat-ca">TX & GN</option>
+                            <option value="tai-xe">Tài xế</option>
+                            <option value="giao-nhan">Giao nhận</option>
+                        </select>
+                    </div>
+                    <div class="bo-loc-phi-tinh-nhanvien">
+                        <select id="filterNhanVienXemPhiTinh" aria-label="Tên nhân viên">
+                            <option value="">Tất cả nhân viên</option>
+                        </select>
+                    </div>
+                    <button type="button" id="btnTaiPhiTinh" onclick="xemLaiDanhSachPhiTinh(true, true)" class="nut-tai-phi-tinh" title="Tải dữ liệu">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                    <button type="button" id="btnInPdfPhiTinh" onclick="inPdfBangKePhiTinh()" class="nut-in-pdf-phi-tinh" title="In PDF" aria-label="In PDF">
+                        <i class="fa-solid fa-file-pdf"></i>
+                    </button>
+                </div>
+                <div id="danhSachXemPhiTinh">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Đang tải dữ liệu phí tỉnh...
+                    </div>
+                </div>
+            </div>
+            <!-- TAB CON 6: PHÂN BỔ CHI PHÍ VẬN CHUYỂN (SƠN / TBVS) -->
+            <div id="panelPhanBo" class="KHUNG-CON-TRONG-TAB" style="display: none;">
+                <h3 style="font-size: 15px; color: #0f172a; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
+                    <span>📊 PHÂN BỔ CHI PHÍ VẬN CHUYỂN (SƠN / TBVS)</span>
+                </h3>
+                <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
+                    <div class="hop-chon-thang-vc">
+                        <span style="font-size: 12px;">📅</span>
+                        <span id="labelThangPhanBo" style="font-weight: 600; font-size: 11px; color: #1e293b; white-space: nowrap;">11/2026</span>
+                        <input type="month" id="thangPhanBo" onchange="dongBoThangVanChuyen(this.value)" class="input-an-thang-vc" />
+                    </div>
+                    <select id="filterXePhanBo" onchange="dongBoXeVanChuyen(this.value)" style="flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-weight: 600; background: #fff; color: #1e293b;">
+                        <option value="">-- Tất cả xe --</option>
+                        <option value="65C-06126">65C-06126</option>
+                        <option value="65C-12290">65C-12290</option>
+                        <option value="65H-02591">65H-02591</option>
+                    </select>
+                    <button type="button" id="btnTaiPhanBo" onclick="taiLaiDuLieuPhanBo(true)" style="padding: 8px 12px; border: none; border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        <i class="fa-solid fa-rotate"></i> Tải
+                    </button>
+                </div>
+                <div id="noiDungTabPhanBo">
+                    <div style="text-align:center; color: #64748b; font-size: 12px; padding: 14px;">
+                        Bấm <b>Tải</b> hoặc chuyển sang tab <b>PHÂN BỔ</b> để xem dữ liệu...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <nav class="MENU-DUOI">
+        <div class="MENU-item active" data-tab="home"> <i class="fa-solid fa-house"></i> <span>HOME</span> </div>
+        <div class="MENU-item" data-tab="bao-cao"> <i class="fa-solid fa-chart-pie"></i> <span>Báo cáo</span> </div>
+        <div class="MENU-item add-btn" data-tab="them-moi"> <i class="fa-solid fa-plus"></i> </div>
+        <div class="MENU-item" data-tab="kho"> <i class="fa-solid fa-boxes-stacked"></i> <span>Kho</span> </div>
+        <div class="MENU-item" data-tab="van-chuyen"> <i class="fa-solid fa-car-side"></i> <span>Vận chuyển</span> </div>
+    </nav>
+    <script>
+        function capNhatTrangThaiTab(btns, activeBtn) {
+            btns.forEach((btn) => {
+                if (!btn) return;
+                btn.classList.toggle('active', btn === activeBtn);
+            });
         }
-    }
-}
-
-async function xuLyDoiNamHoacNganhKho(batBuocTaiLai = false) {
-    const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-    const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
-    const [duLieuAll, duLieuSon, duLieuTbvs] = await Promise.all([
-        taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai, "All"),
-        taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai, "Sơn"),
-        taiDuLieuChiPhiKhoNam(nam, batBuocTaiLai, "TBVS")
-    ]);
-    const duLieuBaNganh = {
-        all: tongHopMaTranKho(duLieuAll),
-        son: tongHopMaTranKho(duLieuSon),
-        tbvs: tongHopMaTranKho(duLieuTbvs)
-    };
-    const duLieuHienTai = nganhChon === "Sơn" ? duLieuSon : nganhChon === "TBVS" ? duLieuTbvs : duLieuAll;
-    renderGiaoDienBaoCaoKho(duLieuHienTai, duLieuBaNganh);
-}
-
-window.khoiChayBaoCaoKho = async function (batBuocTaiLai = false) {
-    khoiTaoBoLocNamKho();
-    ganNutXuatPdfBaoCaoKho();
-    if (!daKhoiTaoSuKienKho) {
-        document.getElementById("bcKhoNam")?.addEventListener("change", () => xuLyDoiNamHoacNganhKho(false));
-        document.getElementById("bcKhoThang")?.addEventListener("change", () => {
-            const nam = Number(document.getElementById("bcKhoNam")?.value || new Date().getFullYear());
-            const nganhChon = chuanHoaNganhKho(document.getElementById("bcKhoNganh")?.value || nganhKhoHienTai);
-            const dlAll = cacheBaoCaoKho.get(`${nam}_All`);
-            const dlSon = cacheBaoCaoKho.get(`${nam}_Sơn`);
-            const dlTbvs = cacheBaoCaoKho.get(`${nam}_TBVS`);
-            if (dlAll && dlSon && dlTbvs) {
-                const duLieuBaNganh = {
-                    all: tongHopMaTranKho(dlAll),
-                    son: tongHopMaTranKho(dlSon),
-                    tbvs: tongHopMaTranKho(dlTbvs)
-                };
-                const duLieuHienTai = nganhChon === "Sơn" ? dlSon : nganhChon === "TBVS" ? dlTbvs : dlAll;
-                renderGiaoDienBaoCaoKho(duLieuHienTai, duLieuBaNganh);
-            } else {
-                xuLyDoiNamHoacNganhKho(false);
+        window.chuyenTabBaoCao = function(tabName) {
+            const panelSldt = document.getElementById('panelBaoCaoSLDT');
+            const panelVc = document.getElementById('panelBaoCaoVC');
+            const panelKho = document.getElementById('panelBaoCaoKho');
+            const btnSldt = document.getElementById('tabBtnBaoCaoSLDT');
+            const btnVc = document.getElementById('tabBtnBaoCaoVC');
+            const btnKho = document.getElementById('tabBtnBaoCaoKho');
+            if (!panelSldt || !panelVc || !panelKho) return;
+            panelSldt.style.display = tabName === 'sldt' ? 'block' : 'none';
+            panelVc.style.display = tabName === 'van-chuyen' ? 'block' : 'none';
+            panelKho.style.display = tabName === 'kho' ? 'block' : 'none';
+            const mapBtn = {
+                'sldt': btnSldt,
+                'van-chuyen': btnVc,
+                'kho': btnKho
+            };
+            capNhatTrangThaiTab([btnSldt, btnVc, btnKho], mapBtn[tabName] || btnSldt);
+            if (tabName === 'van-chuyen' && typeof window.khoiChayBaoCaoVanChuyen === 'function') {
+                window.khoiChayBaoCaoVanChuyen(false);
+            } else if (tabName === 'kho' && typeof window.khoiChayBaoCaoKho === 'function') {
+                window.khoiChayBaoCaoKho(false);
             }
-        });
-        const xuLyDoiNganhKho = (e) => {
-            nganhKhoHienTai = chuanHoaNganhKho(e.target.value);
-            window.nganhHienTai = nganhKhoHienTai;
-            const selKhoNganh = document.getElementById("bcKhoNganh");
-            if (selKhoNganh && chuanHoaNganhKho(selKhoNganh.value) !== nganhKhoHienTai) {
-                selKhoNganh.value = nganhKhoHienTai;
+            if (typeof window.capNhatHienThiNutAiVC === 'function') {
+                window.capNhatHienThiNutAiVC();
             }
-            xuLyDoiNamHoacNganhKho(false);
         };
-        document.getElementById("boLocNganh")?.addEventListener("change", xuLyDoiNganhKho);
-        document.getElementById("bcKhoNganh")?.addEventListener("change", xuLyDoiNganhKho);
-        document.getElementById("btnTaiBaoCaoKho")?.addEventListener("click", () => {
-            cacheBaoCaoKho.clear();
-            window.khoiChayBaoCaoKho(true);
-        });
-        daKhoiTaoSuKienKho = true;
-    }
-    await xuLyDoiNamHoacNganhKho(batBuocTaiLai);
-};
-
-window.xuatPdfBaoCaoKho = xuatPdfBaoCaoKho;
-window.xuatExcelBaoCaoKho = xuatExcelBaoCaoKho;
+        window.chuyenTabNhapLieu = function(tabName) {
+            const panelChiPhi = document.getElementById('panelNhapChiPhi');
+            const panelNhienLieu = document.getElementById('panelNhapNhienLieu');
+            const panelEpass = document.getElementById('panelNhapEpass');
+            const panelBcp = document.getElementById('panelNhapBcp');
+            const btnChiPhi = document.getElementById('tabBtnChiPhi');
+            const btnNhienLieu = document.getElementById('tabBtnNhienLieu');
+            const btnEpass = document.getElementById('tabBtnEpass');
+            const btnBcp = document.getElementById('tabBtnBcp');
+            if (!panelChiPhi || !panelNhienLieu || !panelEpass || !panelBcp || !btnChiPhi || !btnNhienLieu || !btnEpass || !btnBcp) return;
+            panelChiPhi.style.display = tabName === 'chi-phi' ? 'block' : 'none';
+            panelNhienLieu.style.display = tabName === 'nhien-lieu' ? 'block' : 'none';
+            panelEpass.style.display = tabName === 'epass' ? 'block' : 'none';
+            panelBcp.style.display = tabName === 'bcp' ? 'block' : 'none';
+            const mapBtn = {
+                'chi-phi': btnChiPhi,
+                'nhien-lieu': btnNhienLieu,
+                'epass': btnEpass,
+                'bcp': btnBcp
+            };
+            capNhatTrangThaiTab([btnChiPhi, btnNhienLieu, btnEpass, btnBcp], mapBtn[tabName] || btnChiPhi);
+        };
+        window.chuyenTabVanChuyen = function(tabName) {
+            const panelVc = document.getElementById('panelVanChuyen');
+            const panelNl = document.getElementById('panelXemNhienLieu');
+            const panelEpass = document.getElementById('panelXemEpass');
+            const panelBcp = document.getElementById('panelXemBcp');
+            const panelPhiTinh = document.getElementById('panelXemPhiTinh');
+            const panelPhanBo = document.getElementById('panelPhanBo');
+            const btnVc = document.getElementById('tabBtnVanChuyen');
+            const btnNl = document.getElementById('tabBtnXemNhienLieu');
+            const btnEpass = document.getElementById('tabBtnXemEpass');
+            const btnBcp = document.getElementById('tabBtnXemBcp');
+            const btnPhiTinh = document.getElementById('tabBtnXemPhiTinh');
+            const btnPhanBo = document.getElementById('tabBtnPhanBo');
+            if (!panelVc || !panelNl || !panelEpass || !panelBcp || !panelPhiTinh || !panelPhanBo || !btnVc || !btnNl || !btnEpass || !btnBcp || !btnPhiTinh || !btnPhanBo) return;
+            panelVc.style.display = tabName === 'van-chuyen' ? 'block' : 'none';
+            panelNl.style.display = tabName === 'xem-nhien-lieu' ? 'block' : 'none';
+            panelEpass.style.display = tabName === 'xem-epass' ? 'block' : 'none';
+            panelBcp.style.display = tabName === 'xem-bcp' ? 'block' : 'none';
+            panelPhiTinh.style.display = tabName === 'xem-phi-tinh' ? 'block' : 'none';
+            panelPhanBo.style.display = tabName === 'phan-bo' ? 'block' : 'none';
+            const mapBtn = {
+                'van-chuyen': btnVc,
+                'xem-nhien-lieu': btnNl,
+                'xem-epass': btnEpass,
+                'xem-bcp': btnBcp,
+                'xem-phi-tinh': btnPhiTinh,
+                'phan-bo': btnPhanBo
+            };
+            capNhatTrangThaiTab([btnVc, btnNl, btnEpass, btnBcp, btnPhiTinh, btnPhanBo], mapBtn[tabName] || btnVc);
+            if (tabName === 'xem-nhien-lieu' && typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            } else if (tabName === 'xem-epass' && typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            } else if (tabName === 'xem-bcp' && typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            } else if (tabName === 'xem-phi-tinh' && typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            } else if (tabName === 'phan-bo' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
+        };
+        window.dongBoThangVanChuyen = function(thangVal) {
+            const pairs = [
+                { input: 'thangVanChuyen', label: 'labelThangNamVC' },
+                { input: 'thangXemNhienLieu', label: 'labelThangXemNhienLieu' },
+                { input: 'thangXemEpass', label: 'labelThangXemEpass' },
+                { input: 'thangXemBcp', label: 'labelThangXemBcp' },
+                { input: 'thangXemPhiTinh', label: 'labelThangXemPhiTinh' },
+                { input: 'thangPhanBo', label: 'labelThangPhanBo' }
+            ];
+            const textThang = /^\d{4}-\d{2}$/.test(thangVal)
+                ? `${thangVal.split('-')[1]}/${thangVal.split('-')[0]}`
+                : '';
+            pairs.forEach(({ input, label }) => {
+                const el = document.getElementById(input);
+                if (el && el.value !== thangVal) {
+                    el.value = thangVal;
+                }
+                const lbl = document.getElementById(label);
+                if (lbl && textThang) {
+                    lbl.textContent = textThang;
+                }
+            });
+            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            }
+            if (typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            }
+            if (typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            }
+            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            }
+            if (document.getElementById('panelPhanBo')?.style.display === 'block' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
+        };
+        window.dongBoXeVanChuyen = function(xeVal) {
+            const ids = ['filterPhuongTien', 'filterXeXemNhienLieu', 'filterXeXemEpass', 'filterXeXemBcp', 'filterXePhanBo'];
+            ids.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el && el.value !== xeVal) {
+                    el.value = xeVal;
+                }
+            });
+            if (typeof window.xemLaiDanhSachNhienLieu === 'function') {
+                window.xemLaiDanhSachNhienLieu();
+            }
+            if (typeof window.xemLaiDanhSachEpass === 'function') {
+                window.xemLaiDanhSachEpass();
+            }
+            if (typeof window.xemLaiDanhSachBcp === 'function') {
+                window.xemLaiDanhSachBcp();
+            }
+            if (typeof window.xemLaiDanhSachPhiTinh === 'function') {
+                window.xemLaiDanhSachPhiTinh(false, true);
+            }
+            if (document.getElementById('panelPhanBo')?.style.display === 'block' && typeof window.taiLaiDuLieuPhanBo === 'function') {
+                window.taiLaiDuLieuPhanBo(false);
+            }
+        };
+        window.taiLaiDuLieuPhanBo = function(batBuocTaiLai = false) {
+            const bienSoLoc =
+                document.getElementById('filterXePhanBo')?.value.trim() ||
+                document.getElementById('filterPhuongTien')?.value.trim() ||
+                '';
+            const tuKhoaLoc = document.getElementById('inputTimKiemTuDo')?.value.trim() || '';
+            const dsDon = Array.isArray(window._cachedVanChuyenData) ? window._cachedVanChuyenData : [];
+            if (batBuocTaiLai) {
+                document.getElementById('btnTaiLichSuVC')?.click();
+            }
+            if (typeof window.renderTabPhanBo === 'function') {
+                window.renderTabPhanBo({
+                    containerId: 'noiDungTabPhanBo',
+                    dsDonVanChuyen: dsDon,
+                    bienSoLoc,
+                    tuKhoaLoc,
+                    batBuocTaiLai
+                });
+            }
+        };
+    </script>
+    <!-- Khởi tạo Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4N3-5OhkDXZV8Yw-TEymODHuv_-QwPGU",
+            authDomain: "hamaco-tms-ac51b.firebaseapp.com",
+            projectId: "hamaco-tms-ac51b",
+            storageBucket: "hamaco-tms-ac51b.firebasestorage.app",
+            messagingSenderId: "593078964705",
+            appId: "1:593078964705:web:44302d0eb998c2c27542a0"
+        };
+        const app = initializeApp(firebaseConfig);
+        window.db = getFirestore(app);
+    </script>
+    <script type="module" src="BAOCAO-SLDT.JS"></script>
+    <script type="module" src="BAOCAO-VANCHUYEN.JS"></script>
+    <script type="module" src="BAOCAO-KHO.JS"></script>
+    <script type="module" src="HOACHTOAN-CHIPHI.JS"></script>
+    <script type="module" src="LICHSU-VANCHUYEN.JS"></script>
+    <script type="module" src="DO-NHIEN-LIEU.JS"></script>
+    <script type="module" src="XEM-NHIEN-LIEU.JS"></script>
+    <script type="module" src="EPASS.JS"></script>
+    <script type="module" src="BEN-CAU-PHA.JS"></script>
+    <script type="module" src="PHITINH.JS"></script>
+</body>
+</html>
