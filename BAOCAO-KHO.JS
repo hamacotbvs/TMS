@@ -107,6 +107,23 @@ function dinhDangSoBang(so) {
     return val === 0 ? "-" : val.toLocaleString("vi-VN");
 }
 
+function dinhDangTrieuBang(so) {
+    const raw = Number(so) || 0;
+    if (raw === 0) return "-";
+
+    const trieu = raw / 1_000_000;
+    if (Math.abs(raw) < 1_000_000) {
+        const rounded1 = Number(trieu.toFixed(1));
+        if (rounded1 === 0) return "-";
+        return rounded1.toLocaleString("vi-VN", {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+        });
+    }
+
+    return Math.round(trieu).toLocaleString("vi-VN");
+}
+
 function veBoGocRect(ctx, x, y, w, h, radius) {
     if (w <= 0 || h <= 0) return;
     const r = Math.min(radius, w / 2, h / 2);
@@ -326,7 +343,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         kpiTyLeDTSub.textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
     }
 
-    // Bảng ma trận 12 tháng
+    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng; < 1.000.000đ hiển thị 1 số lẻ)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
@@ -338,16 +355,16 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
             html += `<tr><td>${cat.ten}</td>`;
             for (let m = 0; m < 12; m++) {
                 const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-                html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
+                html += `<td ${cls}>${dinhDangTrieuBang(cat.thang[m])}</td>`;
             }
-            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
+            html += `<td style="font-weight:700;">${dinhDangTrieuBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
         });
         html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
-            html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
+            html += `<td ${cls}>${dinhDangTrieuBang(tongTheoThang[m])}</td>`;
         }
-        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
+        html += `<td>${dinhDangTrieuBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
         tbody.innerHTML = html;
     }
 
@@ -395,7 +412,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         return byKey;
     };
 
-    // 1. Biểu đồ cột diễn biến 12 tháng
+    // =========================================================================
+    // 1. BIỂU ĐỒ CỘT DIỄN BIẾN 12 THÁNG (THEO MẪU BAOCAO-VANCHUYEN)
+    // =========================================================================
     const labels12Thang = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
     const customDatalabelsChiPhiKhoTrend = {
         id: "customDatalabelsChiPhiKhoTrend",
@@ -533,11 +552,14 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         noteEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#f1c40f;border-radius:2px;"></span>Tổng</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${textKyNote}: ${pctSonKy}%)</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${textKyNote}: ${pctTbvsKy}%)</span>`;
     }
 
-    // 2. Biểu đồ tròn cơ cấu 3 nhóm kho
+    // =========================================================================
+    // 2. BIỂU ĐỒ TRÒN CƠ CẤU 3 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
+    // =========================================================================
     const titlePie = document.getElementById("titleChartBcKhoPie");
     if (titlePie) {
         titlePie.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm (Cả năm)" : `Cơ cấu 3 nhóm (Tháng ${thangChon})`;
     }
+
     const layBaNhomKho = (maTran) => {
         const k = layByKeyTheoKy(maTran);
         const nhomMatBangHaTang = (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.baoTriKho || 0) + (k.tienIchKho || 0);
@@ -625,7 +647,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         });
     }
 
-    // 3. Biểu đồ thanh / khung 4 nhóm kho
+    // =========================================================================
+    // 3. BIỂU ĐỒ THANH / KHUNG 4 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
+    // =========================================================================
     let canvasBar4 = document.getElementById("chartBcKhoBar4");
     if (!canvasBar4) {
         const pieContainer = document.getElementById("chartBcKhoPie")?.closest(".chart-card, .bc-chart-card, .card, .col-md-4, .col-lg-4, .chart-box") || document.getElementById("chartBcKhoPie")?.parentElement?.parentElement;
@@ -843,7 +867,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     }
 }
 
-// Nút xuất PDF & xuất XLSX (3 khối bảng trong 1 sheet)
+// =========================================================================
+// NÚT XUẤT PDF & XUẤT XLSX (3 KHỐI BẢNG TRONG 1 SHEET)
+// =========================================================================
 function ganNutXuatPdfBaoCaoKho() {
     const btnTai = document.getElementById("btnTaiBaoCaoKho");
     if (!btnTai || !btnTai.parentNode) return;
