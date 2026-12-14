@@ -621,33 +621,32 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     }
 
     // =========================================================================
-    // 2. BIỂU ĐỒ TRÒN CƠ CẤU 3 NHÓM KHO (THEO MẪU BAOCAO-VANCHUYEN)
+    // 2. BIỂU ĐỒ TRÒN CƠ CẤU 2 NHÓM KHO (KHO BÃI & NHÂN SỰ)
     // =========================================================================
     const titlePie = document.getElementById("titleChartBcKhoPie");
     if (titlePie) {
-        titlePie.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm (Cả năm)" : `Cơ cấu 3 nhóm (Tháng ${thangChon})`;
+        titlePie.textContent = thangChon === "ALL" ? "Cơ cấu 2 nhóm (Cả năm)" : `Cơ cấu 2 nhóm (Tháng ${thangChon})`;
     }
 
-    const layBaNhomKho = (maTran) => {
+    const layHaiNhomKho = (maTran) => {
         const k = layByKeyTheoKy(maTran);
-        const nhomMatBangHaTang = (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.baoTriKho || 0) + (k.tienIchKho || 0);
+        const nhomKhoBai = (k.thueMatBang || 0) + (k.phanBoSuaKho || 0) + (k.phanBoPccc || 0) + (k.baoTriKho || 0) + (k.tienIchKho || 0);
         const nhomNhanSu = (k.luongQlKho || 0) + (k.luongXepDo || 0) + (k.luongSanLuong || 0);
-        const nhomVanHanhKhac = 0;
-        return [nhomMatBangHaTang, nhomNhanSu, nhomVanHanhKhac];
+        return [nhomKhoBai, nhomNhanSu];
     };
 
-    const pieValues = layBaNhomKho(maTranTongHop);
-    const pieLabels = ["Mặt bằng / Hạ tầng kho", "Nhân sự kho", "Khác"];
-    const pieColors = ["#3498db", "#e74c3c", "#f1c40f"];
-    let pieSonValues = [0, 0, 0];
-    let pieTbvsValues = [0, 0, 0];
+    const pieValues = layHaiNhomKho(maTranTongHop);
+    const pieLabels = ["Kho bãi", "Nhân sự"];
+    const pieColors = ["#3498db", "#e74c3c"];
+    let pieSonValues = [0, 0];
+    let pieTbvsValues = [0, 0];
 
     if (duLieuBaNganh?.son && duLieuBaNganh?.tbvs) {
-        pieSonValues = layBaNhomKho(duLieuBaNganh.son);
-        pieTbvsValues = layBaNhomKho(duLieuBaNganh.tbvs);
+        pieSonValues = layHaiNhomKho(duLieuBaNganh.son);
+        pieTbvsValues = layHaiNhomKho(duLieuBaNganh.tbvs);
     } else if (maTranTongHop.son && maTranTongHop.tbvs) {
-        pieSonValues = layBaNhomKho(maTranTongHop.son);
-        pieTbvsValues = layBaNhomKho(maTranTongHop.tbvs);
+        pieSonValues = layHaiNhomKho(maTranTongHop.son);
+        pieTbvsValues = layHaiNhomKho(maTranTongHop.tbvs);
     } else if (nganhChon === "Sơn") {
         pieSonValues = [...pieValues];
     } else if (nganhChon === "TBVS") {
@@ -684,7 +683,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
                     pctTbvs = Math.max(0, 100 - Number(pctSon)).toFixed(1);
                 }
                 const pos = arc.tooltipPosition();
-                ctx.fillStyle = idx === 2 ? "#1e293b" : "#ffffff";
+                ctx.fillStyle = "#ffffff";
                 ctx.font = "bold 11px Arial, sans-serif";
                 ctx.fillText(valTr, pos.x, pos.y - 18);
                 ctx.fillText(pct, pos.x, pos.y - 6);
