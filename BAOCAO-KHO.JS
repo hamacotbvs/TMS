@@ -102,7 +102,27 @@ function dinhDangTienVND(so) {
     return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ";
 }
 
+// Bảng trên app: đơn vị triệu đồng; nếu < 1.000.000đ hiển thị 1 số lẻ
 function dinhDangSoBang(so) {
+    const raw = Number(so) || 0;
+    if (raw === 0) return "-";
+
+    const trieu = raw / 1000000;
+    if (Math.abs(raw) < 1000000) {
+        const soLe = Number(trieu.toFixed(1));
+        if (soLe === 0) return "-";
+        return soLe.toLocaleString("vi-VN", {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+        });
+    }
+
+    const nguyenTrieu = Math.round(trieu);
+    return nguyenTrieu === 0 ? "-" : nguyenTrieu.toLocaleString("vi-VN");
+}
+
+// Xuất PDF / XLSX giữ số tiền VNĐ chi tiết
+function dinhDangSoChiTiet(so) {
     const val = Math.round(Number(so) || 0);
     return val === 0 ? "-" : val.toLocaleString("vi-VN");
 }
@@ -319,7 +339,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         kpiTyLeDTSub.textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
     }
 
-    // Bảng ma trận 12 tháng
+    // Bảng ma trận 12 tháng trên app (đơn vị: Triệu đồng)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
@@ -335,7 +355,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
             }
             html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
         });
-        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
+        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO (Tr)</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
             html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
@@ -648,7 +668,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     // =========================================================================
     // 3. BIỂU ĐỒ THANH CƠ CẤU 3 NHÓM KHO (35%)
     // =========================================================================
-    let canvasBar3 = document.getElementById("chartBcKhoBar3") || document.getElementById("chartBcKhoBar4");
+    const canvasBar3 = document.getElementById("chartBcKhoBar3") || document.getElementById("chartBcKhoBar4");
     const titleBar3 =
         document.getElementById("titleChartBcKhoBar3") ||
         document.getElementById("titleChartBcKhoBar4");
@@ -1140,13 +1160,13 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
             let cols = "";
             for (let m = 0; m < 12; m++) {
                 const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
-                cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
+                cols += `<td class="${cls}">${dinhDangSoChiTiet(cat.thang[m])}</td>`;
             }
             return `
                 <tr>
                     <td class="txt-left">${cat.ten}</td>
                     ${cols}
-                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
+                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoChiTiet(sumRow)}</td>
                     <td class="txt-right num-cell">${tyTrong}</td>
                 </tr>
             `;
@@ -1157,9 +1177,9 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
     let colsTong = "";
     for (let m = 0; m < 12; m++) {
         const activeCls = m === colHighlight ? " col-active" : "";
-        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
-        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
-        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
+        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoChiTiet(dinhPhiTheoThang[m])}</td>`;
+        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoChiTiet(bienPhiTheoThang[m])}</td>`;
+        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoChiTiet(tongTheoThang[m])}</td>`;
     }
     return `
         <div class="${pageBreakBefore ? "page-break" : ""}">
@@ -1179,9 +1199,9 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
                 </thead>
                 <tbody>
                     ${rowsHtml}
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG ĐỊNH PHÍ</td>${colsDinhPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td><td class="txt-right num-cell">${pctDinhPhiNam}</td></tr>
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG BIẾN PHÍ</td>${colsBienPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td><td class="txt-right num-cell">${pctBienPhiNam}</td></tr>
-                    <tr class="row-total"><td class="txt-left">${labelTongCong}</td>${colsTong}<td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td><td class="txt-right num-cell">${tongCaNam > 0 ? "100%" : "0.0%"}</td></tr>
+                    <tr class="row-sub-total"><td class="txt-left">CỘNG ĐỊNH PHÍ</td>${colsDinhPhi}<td class="txt-right num-cell">${dinhDangSoChiTiet(tongDinhPhiNam)}</td><td class="txt-right num-cell">${pctDinhPhiNam}</td></tr>
+                    <tr class="row-sub-total"><td class="txt-left">CỘNG BIẾN PHÍ</td>${colsBienPhi}<td class="txt-right num-cell">${dinhDangSoChiTiet(tongBienPhiNam)}</td><td class="txt-right num-cell">${pctBienPhiNam}</td></tr>
+                    <tr class="row-total"><td class="txt-left">${labelTongCong}</td>${colsTong}<td class="txt-right num-cell">${dinhDangSoChiTiet(tongCaNam)}</td><td class="txt-right num-cell">${tongCaNam > 0 ? "100%" : "0.0%"}</td></tr>
                 </tbody>
             </table>
         </div>
