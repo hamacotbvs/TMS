@@ -717,27 +717,8 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     // =========================================================================
     // 3. BIỂU ĐỒ THANH / KHUNG 3 NHÓM KHO (ĐỊNH PHÍ, BẢO TRÌ/TIỆN ÍCH, LƯƠNG SL)
     // =========================================================================
-    let canvasBar4 = document.getElementById("chartBcKhoBar4");
-    if (!canvasBar4) {
-        const pieContainer = document.getElementById("chartBcKhoPie")?.closest(".chart-card, .bc-chart-card, .card, .col-md-4, .col-lg-4, .chart-box") || document.getElementById("chartBcKhoPie")?.parentElement?.parentElement;
-        const trendContainer = document.getElementById("chartBcKhoTrend")?.closest(".chart-card, .bc-chart-card, .card, .col-md-8, .col-lg-8, .chart-box") || document.getElementById("chartBcKhoTrend")?.parentElement?.parentElement;
-        const parentRow = pieContainer?.parentElement || trendContainer?.parentElement;
-        if (parentRow) {
-            const wrapper = document.createElement("div");
-            wrapper.id = "wrapChartBcKhoBar4";
-            wrapper.className = pieContainer?.className || "chart-card";
-            wrapper.style.cssText = "display:flex;flex-direction:column;min-height:260px;";
-            wrapper.innerHTML = `
-                <div id="titleChartBcKhoBar4" style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:8px;"></div>
-                <div style="position:relative;flex:1;min-height:200px;width:100%;">
-                    <canvas id="chartBcKhoBar4"></canvas>
-                </div>
-            `;
-            parentRow.appendChild(wrapper);
-            canvasBar4 = document.getElementById("chartBcKhoBar4");
-        }
-    }
-
+    const canvasBar4 = document.getElementById("chartBcKhoBar4");
+    const ctxBar4 = canvasBar4?.getContext("2d");
     const titleBar4 = document.getElementById("titleChartBcKhoBar4");
     if (titleBar4) {
         titleBar4.textContent = thangChon === "ALL" ? "Cơ cấu 3 nhóm & Tỷ trọng ngành (Cả năm)" : `Cơ cấu 3 nhóm & Tỷ trọng ngành (Tháng ${thangChon})`;
@@ -773,7 +754,6 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     else if (nganhChon === "TBVS") bar4SonValues = [0, 0, 0];
 
     const mauSoTongPhi = tongCP > 0 ? tongCP : bar4TongAll.reduce((a, b) => a + b, 0);
-    const ctxBar4 = canvasBar4?.getContext("2d");
     if (ctxBar4 && canvasBar4) {
         if (chartKhoBar4Instance) chartKhoBar4Instance.destroy();
         const boxRegions = [];
@@ -918,6 +898,12 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
                 plugins: { legend: { display: false }, datalabels: { display: false }, tooltip: { enabled: false } }
             },
             plugins: [pluginKhung4NhomKho]
+        });
+        requestAnimationFrame(() => {
+            if (chartKhoBar4Instance) {
+                chartKhoBar4Instance.resize();
+                chartKhoBar4Instance.draw();
+            }
         });
 
         if (canvasBar4.parentElement) {
