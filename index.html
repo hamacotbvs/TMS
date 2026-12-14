@@ -300,7 +300,6 @@
                 </div>
             </div>
         </div>
-
         <!--BÁO CÁO (3 TAB CON: SẢN LƯỢNG & DOANH THU | CHI PHÍ VẬN CHUYỂN | CHI PHÍ KHO)-->
         <div id="bao-cao" class="trang-content">
             <!-- THANH TAB KIỂU MENU TRÊN (ĐỒNG BỘ VỚI MENU VẬN CHUYỂN) -->
@@ -315,7 +314,6 @@
                     CHI PHÍ KHO
                 </button>
             </div>
-
             <!-- TAB CON 1: BÁO CÁO SẢN LƯỢNG & DOANH THU (GIỮ NGUYÊN CODE CŨ) -->
             <div id="panelBaoCaoSLDT" class="KHUNG-TAO-KHOANG-CACH-VIEN-DT">
                 <div class="nut-treo-ngay-thang-nam">
@@ -369,7 +367,6 @@
                     </div>
                 </div>
             </div>
-
             <!-- TAB CON 2: BÁO CÁO CHI PHÍ VẬN CHUYỂN -->
             <div id="panelBaoCaoVC" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <div class="bc-toolbar">
@@ -469,7 +466,6 @@
                     </table>
                 </div>
             </div>
-
             <!-- TAB CON 3: BÁO CÁO CHI PHÍ KHO -->
             <div id="panelBaoCaoKho" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <div class="bc-toolbar">
@@ -494,8 +490,8 @@
                             <option value="12">Tháng 12</option>
                         </select>
                         <select id="bcKhoNganh" class="bc-select" title="Phân bổ theo ngành">
-                            <option value="ALL">Tổng (Sơn + TBVS)</option>
-                            <option value="SON">Ngành Sơn</option>
+                            <option value="All">Tổng (Sơn + TBVS)</option>
+                            <option value="Sơn">Ngành Sơn</option>
                             <option value="TBVS">Ngành TBVS</option>
                         </select>
                         <button type="button" id="btnTaiBaoCaoKho" class="bc-btn-primary" title="Tải lại dữ liệu">
@@ -514,33 +510,39 @@
                         <div class="bc-kpi-sub" id="bcKhoKpiTongSub">--</div>
                     </div>
                     <div class="bc-kpi-card bc-kpi-amber">
-                        <div class="bc-kpi-label">NHÂN SỰ KHO & BỐC XẾP</div>
+                        <div class="bc-kpi-label">Tổng Biến phí</div>
                         <div class="bc-kpi-val" id="bcKhoKpiNhanSu">0 đ</div>
                         <div class="bc-kpi-sub" id="bcKhoKpiNhanSuSub">0% tổng chi phí</div>
                     </div>
                     <div class="bc-kpi-card bc-kpi-cyan">
-                        <div class="bc-kpi-label">MẶT BẰNG, ĐIỆN NƯỚC & VẬN HÀNH</div>
+                        <div class="bc-kpi-label">Tổng Định phí</div>
                         <div class="bc-kpi-val" id="bcKhoKpiVanHanh">0 đ</div>
                         <div class="bc-kpi-sub" id="bcKhoKpiVanHanhSub">0% tổng chi phí</div>
                     </div>
                     <div class="bc-kpi-card bc-kpi-emerald">
-                        <div class="bc-kpi-label">ĐỊNH MỨC CHI PHÍ / TẤN HÀNG</div>
-                        <div class="bc-kpi-val" id="bcKhoKpiDonGia">0 đ/tấn</div>
-                        <div class="bc-kpi-sub" id="bcKhoKpiSanLuong">Tổng SL xuất: 0 tấn</div>
+                        <div class="bc-kpi-label">Tỷ lệ CP Kho / Doanh thu</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiDonGia">0.0%</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiSanLuong">Chiếm 0.0% doanh thu (0 đ)</div>
                     </div>
                 </div>
-                <!-- 2 Biểu đồ Kho -->
-                <div class="vung-bieu-do-doi-ngang" style="margin-bottom: 14px;">
-                    <div class="KHUNG-CON-TRONG-TAB" style="min-height: 290px;">
+                <!-- 3 Biểu đồ Kho: Cột 45% | Tròn 20% | Khung 4 nhóm 35% -->
+                <div class="vung-bieu-do-ba-ngang">
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-cot-45" style="min-height: 290px;">
                         <h3 class="tieu-de-bieu-do">Diễn biến Chi phí Kho qua 12 tháng</h3>
                         <div style="height: 250px; position: relative;">
                             <canvas id="chartBcKhoTrend"></canvas>
                         </div>
                     </div>
-                    <div class="KHUNG-CON-TRONG-TAB" style="min-height: 290px;">
-                        <h3 class="tieu-de-bieu-do" id="titleChartBcKhoPie">Cơ cấu Chi phí Kho</h3>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-tron-20" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcKhoPie">Cơ cấu 3 nhóm (Cả năm)</h3>
                         <div style="height: 250px; position: relative;">
                             <canvas id="chartBcKhoPie"></canvas>
+                        </div>
+                    </div>
+                    <div class="KHUNG-CON-TRONG-TAB bieu-do-thanh-35" style="min-height: 290px;">
+                        <h3 class="tieu-de-bieu-do" id="titleChartBcKhoBar4">Cơ cấu 4 nhóm &amp; Tỷ trọng ngành (Cả năm)</h3>
+                        <div style="height: 250px; position: relative;">
+                            <canvas id="chartBcKhoBar4"></canvas>
                         </div>
                     </div>
                 </div>
@@ -561,7 +563,6 @@
                 </div>
             </div>
         </div>
-
         <!--THÊM MỚI (4 TAB CON: CHI PHÍ, NHIÊN LIỆU, ePASS & BẾN)-->
         <div id="them-moi" class="trang-content">
             <button id="NUT-LAM-MOI-APP" class="nut-reset-treo" title="Tải lại ứng dụng"><svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l.67-.19"/></svg></button>
@@ -804,7 +805,6 @@
                 </div>
             </div>
         </div>
-
         <!--VẬN CHUYỂN (6 TAB CON RIÊNG: VẬN CHUYỂN | NHIÊN LIỆU | ePASS | BẾN | PHÍ TỈNH | PHÂN BỔ)-->
         <div id="van-chuyen" class="trang-content">
             <!-- THANH TAB KIỂU MENU TRÊN -->
@@ -1019,7 +1019,6 @@
             </div>
         </div>
     </div>
-
     <nav class="MENU-DUOI">
         <div class="MENU-item active" data-tab="home"> <i class="fa-solid fa-house"></i> <span>HOME</span> </div>
         <div class="MENU-item" data-tab="bao-cao"> <i class="fa-solid fa-chart-pie"></i> <span>Báo cáo</span> </div>
@@ -1027,7 +1026,6 @@
         <div class="MENU-item" data-tab="kho"> <i class="fa-solid fa-boxes-stacked"></i> <span>Kho</span> </div>
         <div class="MENU-item" data-tab="van-chuyen"> <i class="fa-solid fa-car-side"></i> <span>Vận chuyển</span> </div>
     </nav>
-
     <script>
         function capNhatTrangThaiTab(btns, activeBtn) {
             btns.forEach((btn) => {
@@ -1207,7 +1205,6 @@
             }
         };
     </script>
-
     <!-- Khởi tạo Firebase -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
