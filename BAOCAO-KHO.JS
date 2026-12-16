@@ -99,9 +99,19 @@ function dinhDangTienTrieu(so) {
     const trieu = (Number(so) || 0) / 1000000;
     return trieu.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " tr";
 }
+// Đổi sang triệu đồng cho bảng trên app: < 1.000.000đ hiện 1 số lẻ, >= 1.000.000đ làm tròn số nguyên
 function dinhDangSoBang(so) {
-    const val = Math.round(Number(so) || 0);
-    return val === 0 ? "-" : val.toLocaleString("vi-VN");
+    const raw = Number(so) || 0;
+    if (raw === 0) return "-";
+    const trieu = raw / 1000000;
+    if (Math.abs(raw) < 1000000) {
+        const soLe = Number(trieu.toFixed(1));
+        if (soLe === 0) return "-";
+        return soLe.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+    const nguyen = Math.round(trieu);
+    if (nguyen === 0) return "-";
+    return nguyen.toLocaleString("vi-VN");
 }
 function veBoGocRect(ctx, x, y, w, h, radius) {
     if (w <= 0 || h <= 0) return;
@@ -333,7 +343,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     if (kpiTyLeDTSub) {
         kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
     }
-    // Bảng ma trận 12 tháng
+    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
@@ -349,7 +359,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
             }
             html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
         });
-        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO</td>`;
+        html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO (TR)</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
             html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
@@ -1119,6 +1129,10 @@ export async function xuatExcelBaoCaoKho() {
         }
     }
 }
+function dinhDangSoPdf(so) {
+    const val = Math.round(Number(so) || 0);
+    return val === 0 ? "-" : val.toLocaleString("vi-VN");
+}
 function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, pageBreakBefore = false) {
     const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang } = maTran;
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
@@ -1133,13 +1147,13 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
             let cols = "";
             for (let m = 0; m < 12; m++) {
                 const cls = m === colHighlight ? "txt-right num-cell col-active" : "txt-right num-cell";
-                cols += `<td class="${cls}">${dinhDangSoBang(cat.thang[m])}</td>`;
+                cols += `<td class="${cls}">${dinhDangSoPdf(cat.thang[m])}</td>`;
             }
             return `
                 <tr>
                     <td class="txt-left">${cat.ten}</td>
                     ${cols}
-                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td>
+                    <td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoPdf(sumRow)}</td>
                     <td class="txt-right num-cell">${tyTrong}</td>
                 </tr>
             `;
@@ -1150,9 +1164,9 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
     let colsTong = "";
     for (let m = 0; m < 12; m++) {
         const activeCls = m === colHighlight ? " col-active" : "";
-        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(dinhPhiTheoThang[m])}</td>`;
-        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
-        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
+        colsDinhPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoPdf(dinhPhiTheoThang[m])}</td>`;
+        colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoPdf(bienPhiTheoThang[m])}</td>`;
+        colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoPdf(tongTheoThang[m])}</td>`;
     }
     return `
         <div class="${pageBreakBefore ? "page-break" : ""}">
@@ -1172,9 +1186,9 @@ function taoHtmlBangPdfKho(tieuDeBang, maTran, colHighlight, labelTongCong, page
                 </thead>
                 <tbody>
                     ${rowsHtml}
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG ĐỊNH PHÍ</td>${colsDinhPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongDinhPhiNam)}</td><td class="txt-right num-cell">${pctDinhPhiNam}</td></tr>
-                    <tr class="row-sub-total"><td class="txt-left">CỘNG BIẾN PHÍ</td>${colsBienPhi}<td class="txt-right num-cell">${dinhDangSoBang(tongBienPhiNam)}</td><td class="txt-right num-cell">${pctBienPhiNam}</td></tr>
-                    <tr class="row-total"><td class="txt-left">${labelTongCong}</td>${colsTong}<td class="txt-right num-cell">${dinhDangSoBang(tongCaNam)}</td><td class="txt-right num-cell">${tongCaNam > 0 ? "100%" : "0.0%"}</td></tr>
+                    <tr class="row-sub-total"><td class="txt-left">CỘNG ĐỊNH PHÍ</td>${colsDinhPhi}<td class="txt-right num-cell">${dinhDangSoPdf(tongDinhPhiNam)}</td><td class="txt-right num-cell">${pctDinhPhiNam}</td></tr>
+                    <tr class="row-sub-total"><td class="txt-left">CỘNG BIẾN PHÍ</td>${colsBienPhi}<td class="txt-right num-cell">${dinhDangSoPdf(tongBienPhiNam)}</td><td class="txt-right num-cell">${pctBienPhiNam}</td></tr>
+                    <tr class="row-total"><td class="txt-left">${labelTongCong}</td>${colsTong}<td class="txt-right num-cell">${dinhDangSoPdf(tongCaNam)}</td><td class="txt-right num-cell">${tongCaNam > 0 ? "100%" : "0.0%"}</td></tr>
                 </tbody>
             </table>
         </div>
