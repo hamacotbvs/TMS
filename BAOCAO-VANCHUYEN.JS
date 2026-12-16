@@ -321,6 +321,41 @@ function veBoGocRect(ctx, x, y, w, h, radius) {
     ctx.fill();
 }
 
+function damBaoKhungDoanhThuKmVC(subFontSize = "12px") {
+    const elDonGia = document.getElementById("bcVcKpiDonGia");
+    const cardDonGia = elDonGia?.closest(".bc-kpi-card") || elDonGia?.parentElement;
+    const kpiContainer = cardDonGia?.parentElement;
+    if (!kpiContainer || !cardDonGia) return null;
+
+    let cardDtKm = document.getElementById("bcVcKpiCardDoanhThuKm");
+    if (!cardDtKm) {
+        cardDtKm = cardDonGia.cloneNode(true);
+        cardDtKm.id = "bcVcKpiCardDoanhThuKm";
+        cardDtKm.style.borderLeftColor = "#16a34a";
+
+        const valClone = cardDtKm.querySelector("#bcVcKpiDonGia");
+        if (valClone) valClone.id = "bcVcKpiDoanhThuKm";
+        const subClone = cardDtKm.querySelector("#bcVcKpiTyLeDT");
+        if (subClone) subClone.id = "bcVcKpiDoanhThuKmSub";
+
+        const labelEl = cardDtKm.querySelector(".bc-kpi-label, .kpi-title, .bc-kpi-title") || cardDtKm.firstElementChild;
+        if (labelEl) {
+            labelEl.innerHTML = `<strong style="font-weight:700;">DOANH THU / KM</strong> <span style="font-weight:400;font-size:${subFontSize};text-transform:none;">(đi về)</span>`;
+        }
+
+        cardDonGia.insertAdjacentElement("afterend", cardDtKm);
+    }
+
+    if (kpiContainer.children.length >= 5) {
+        kpiContainer.style.gridTemplateColumns = "repeat(auto-fit, minmax(195px, 1fr))";
+    }
+
+    return {
+        elVal: document.getElementById("bcVcKpiDoanhThuKm"),
+        elSub: document.getElementById("bcVcKpiDoanhThuKmSub")
+    };
+}
+
 function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcVcThang")?.value || "ALL";
     const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang, doanhThu: dtTheoThang, km: kmTheoThang } = tongHopMaTranVC(duLieuNam);
@@ -362,6 +397,40 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     }
     if (elTyLeDT) {
         elTyLeDT.innerHTML = `<strong style="font-weight:700;">Định phí:</strong> ${donGiaDpKm}đ/km <strong style="font-weight:700;">Biến phí:</strong> ${donGiaBpKm}đ/km`;
+    }
+
+    // Khung thứ 5: DOANH THU / KM (đi về) - km tính là km đi + km về, tức km chuyến/2
+    const khungDtKm = damBaoKhungDoanhThuKmVC(subFontSize);
+    if (khungDtKm) {
+        const layTongTheoKy = (arr12) => {
+            if (!Array.isArray(arr12)) return 0;
+            if (thangChon === "ALL") return arr12.reduce((a, b) => a + (Number(b) || 0), 0);
+            return Number(arr12[Number(thangChon) - 1] || 0);
+        };
+
+        const tinhDonGiaDtKmDiVe = (dtVal, kmChuyenVal) => {
+            const kmDiVe = kmChuyenVal / 2;
+            return kmDiVe > 0 ? Math.round(dtVal / kmDiVe).toLocaleString("vi-VN") : "0";
+        };
+
+        const kmChuyenKy = layTongTheoKy(kmTheoThang);
+        const dtKmAllStr = tinhDonGiaDtKmDiVe(tongDT, kmChuyenKy);
+
+        const nganhDangXem = duLieuNam.nganhChon || chuanHoaNganhVC(nganhHienTai);
+        const dtSonVal = duLieuBaNganh?.son ? layTongTheoKy(duLieuBaNganh.son.doanhThu) : (nganhDangXem === "Sơn" ? tongDT : 0);
+        const kmSonVal = duLieuBaNganh?.son ? layTongTheoKy(duLieuBaNganh.son.km) : (nganhDangXem === "Sơn" ? kmChuyenKy : 0);
+        const dtTbvsVal = duLieuBaNganh?.tbvs ? layTongTheoKy(duLieuBaNganh.tbvs.doanhThu) : (nganhDangXem === "TBVS" ? tongDT : 0);
+        const kmTbvsVal = duLieuBaNganh?.tbvs ? layTongTheoKy(duLieuBaNganh.tbvs.km) : (nganhDangXem === "TBVS" ? kmChuyenKy : 0);
+
+        const dtKmSonStr = tinhDonGiaDtKmDiVe(dtSonVal, kmSonVal);
+        const dtKmTbvsStr = tinhDonGiaDtKmDiVe(dtTbvsVal, kmTbvsVal);
+
+        if (khungDtKm.elVal) {
+            khungDtKm.elVal.innerHTML = `<strong style="font-weight:700;">${dtKmAllStr}đ/km</strong>`;
+        }
+        if (khungDtKm.elSub) {
+            khungDtKm.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${dtKmSonStr}đ/km <strong style="font-weight:700;">TBVS:</strong> ${dtKmTbvsStr}đ/km`;
+        }
     }
 
     const tbody = document.getElementById("tbodyBcVcMatrix");
