@@ -269,8 +269,8 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
         dinhPhiTheoThang,
         doanhThu
     } = tongHopMaTranKho(duLieuNam);
-    const dtSonArr = duLieuBaNganh?.all?.doanhThu || doanhThu;
-    const dtTbvsArr = duLieuBaNganh?.all?.doanhThu || doanhThu;
+    const dtSonArr = duLieuBaNganh?.son?.doanhThu || doanhThu;
+    const dtTbvsArr = duLieuBaNganh?.tbvs?.doanhThu || doanhThu;
     let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0;
     let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
     if (thangChon === "ALL") {
@@ -321,17 +321,17 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
 
     const cpSonKy = layTongNhomTheoKy(maTranTongHop.son?.tongTheoThang);
     const cpTbvsKy = layTongNhomTheoKy(maTranTongHop.tbvs?.tongTheoThang);
-    const dtSonKy = layTongNhomTheoKy(duLieuBaNganh?.son?.doanhThu || dtSonArr);
-    const dtTbvsKy = layTongNhomTheoKy(duLieuBaNganh?.tbvs?.doanhThu || dtTbvsArr);
+    const dtSonKy = layTongNhomTheoKy(dtSonArr);
+    const dtTbvsKy = layTongNhomTheoKy(dtTbvsArr);
     const pctCpDtSon = dtSonKy > 0 ? ((cpSonKy / dtSonKy) * 100).toFixed(1) : "0.0";
     const pctCpDtTbvs = dtTbvsKy > 0 ? ((cpTbvsKy / dtTbvsKy) * 100).toFixed(1) : "0.0";
 
     const subFontSize = kpiTyLeDTSub ? getComputedStyle(kpiTyLeDTSub).fontSize : "12px";
     if (kpiTyLeDTMain) {
-        kpiTyLeDTMain.innerHTML = `${tyLeDT}% <span style="font-weight:400;text-transform:none;font-size:${subFontSize};">(${dinhDangTienVND(tongCP)})</span>`;
+        kpiTyLeDTMain.innerHTML = `${tyLeDT}% <span style="font-weight:400;text-transform:none;font-size:${subFontSize};">(${dinhDangTienVND(tongDT)})</span>`;
     }
     if (kpiTyLeDTSub) {
-        kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(cpSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(cpTbvsKy)})`;
+        kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
     }
     // Bảng ma trận 12 tháng
     const tbody = document.getElementById("tbodyBcKhoMatrix");
