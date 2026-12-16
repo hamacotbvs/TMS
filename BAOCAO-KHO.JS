@@ -96,8 +96,8 @@ function dinhDangTienVND(so) {
     return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ";
 }
 function dinhDangTienTrieu(so) {
-    const trieu = (Number(so) || 0) / 1000000;
-    return trieu.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " tr";
+    const trieu = Math.round((Number(so) || 0) / 1000000);
+    return trieu.toLocaleString("vi-VN") + " tr";
 }
 // Đổi sang triệu đồng cho bảng trên app: < 1.000.000đ hiện 1 số lẻ, >= 1.000.000đ làm tròn số nguyên
 function dinhDangSoBang(so) {
