@@ -406,22 +406,22 @@
                 <div id="loadingBaoCaoVC" class="bc-loading" style="display: none;">
                     <i class="fa-solid fa-spinner fa-spin"></i> Đang tổng hợp dữ liệu chi phí vận chuyển...
                 </div>
-                <!-- 4 Thẻ KPI -->
+                <!-- 4 Thẻ KPI (Định phí đứng trước Biến phí) -->
                 <div class="bc-kpi-grid">
                     <div class="bc-kpi-card">
                         <div class="bc-kpi-label">TỔNG CHI PHÍ VẬN CHUYỂN</div>
                         <div class="bc-kpi-val" id="bcVcKpiTong">0 đ</div>
                         <div class="bc-kpi-sub" id="bcVcKpiTongSub">--</div>
                     </div>
-                    <div class="bc-kpi-card bc-kpi-amber">
-                        <div class="bc-kpi-label">BIẾN PHÍ (Dầu, ePass, Bến, Lương chuyến)</div>
-                        <div class="bc-kpi-val" id="bcVcKpiBienPhi">0 đ</div>
-                        <div class="bc-kpi-sub" id="bcVcKpiBienPhiSub">0% tổng chi phí</div>
-                    </div>
                     <div class="bc-kpi-card bc-kpi-cyan">
                         <div class="bc-kpi-label">ĐỊNH PHÍ & SỬA CHỮA XE</div>
                         <div class="bc-kpi-val" id="bcVcKpiDinhPhi">0 đ</div>
                         <div class="bc-kpi-sub" id="bcVcKpiDinhPhiSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-amber">
+                        <div class="bc-kpi-label">BIẾN PHÍ (Dầu, ePass, Bến, Lương chuyến)</div>
+                        <div class="bc-kpi-val" id="bcVcKpiBienPhi">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcVcKpiBienPhiSub">0% tổng chi phí</div>
                     </div>
                     <div class="bc-kpi-card bc-kpi-rose">
                         <div class="bc-kpi-label">CHI PHÍ / KM & TỶ LỆ DOANH THU</div>
@@ -502,22 +502,22 @@
                 <div id="loadingBaoCaoKho" class="bc-loading" style="display: none;">
                     <i class="fa-solid fa-spinner fa-spin"></i> Đang tổng hợp dữ liệu chi phí kho...
                 </div>
-                <!-- 4 Thẻ KPI Kho -->
+                <!-- 4 Thẻ KPI Kho (Định phí đứng trước Biến phí) -->
                 <div class="bc-kpi-grid">
                     <div class="bc-kpi-card">
                         <div class="bc-kpi-label">TỔNG CHI PHÍ KHO</div>
                         <div class="bc-kpi-val" id="bcKhoKpiTong">0 đ</div>
                         <div class="bc-kpi-sub" id="bcKhoKpiTongSub">--</div>
                     </div>
-                    <div class="bc-kpi-card bc-kpi-amber">
-                        <div class="bc-kpi-label">Tổng Biến phí</div>
-                        <div class="bc-kpi-val" id="bcKhoKpiNhanSu">0 đ</div>
-                        <div class="bc-kpi-sub" id="bcKhoKpiNhanSuSub">0% tổng chi phí</div>
-                    </div>
                     <div class="bc-kpi-card bc-kpi-cyan">
                         <div class="bc-kpi-label">Tổng Định phí</div>
                         <div class="bc-kpi-val" id="bcKhoKpiVanHanh">0 đ</div>
                         <div class="bc-kpi-sub" id="bcKhoKpiVanHanhSub">0% tổng chi phí</div>
+                    </div>
+                    <div class="bc-kpi-card bc-kpi-amber">
+                        <div class="bc-kpi-label">Tổng Biến phí</div>
+                        <div class="bc-kpi-val" id="bcKhoKpiNhanSu">0 đ</div>
+                        <div class="bc-kpi-sub" id="bcKhoKpiNhanSuSub">0% tổng chi phí</div>
                     </div>
                     <div class="bc-kpi-card bc-kpi-emerald">
                         <div class="bc-kpi-label">Tỷ lệ CP Kho / Doanh thu</div>
@@ -761,7 +761,7 @@
             <!-- TAB 4: NHẬP PHÍ BẾN - CẦU - PHÀ PHƯƠNG TIỆN (COLLECTION BENCAUPHA) -->
             <div id="panelNhapBcp" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <h3 style="font-size: 16px; color: #0f766e; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
-                    🚢 NHẬP PHÍ BẾN - CẦU - PHÀ XE
+                    ⛴️ NHẬP PHÍ BẾN - CẦU - PHÀ XE
                 </h3>
                 <div style="display: flex; flex-direction: column; gap: 12px;">
                     <div style="display: flex; flex-direction: column; gap: 4px;">
@@ -921,7 +921,7 @@
             <!-- TAB CON 4: XEM LẠI BẾN - CẦU - PHÀ RIÊNG -->
             <div id="panelXemBcp" class="KHUNG-CON-TRONG-TAB" style="display: none;">
                 <h3 style="font-size: 15px; color: #0f766e; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; margin-top: 0;">
-                    <span>🚢 LỊCH SỬ BẾN - CẦU - PHÀ</span>
+                    <span>⛴️ LỊCH SỬ BẾN - CẦU - PHÀ</span>
                     <span id="tongTienXemBcp" style="font-size: 12px; font-weight: 700; color: #0f766e;">0 đ</span>
                 </h3>
                 <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center;">
@@ -1229,6 +1229,8 @@
     <script type="module" src="XEM-NHIEN-LIEU.JS"></script>
     <script type="module" src="EPASS.JS"></script>
     <script type="module" src="BEN-CAU-PHA.JS"></script>
-    <script type="module" src="PHITINH.JS"></script>
+    <script type="module" src="PHI-TINH.JS"></script>
+    <script type="module" src="PHAN-BO.JS"></script>
+    <script type="module" src="APP.JS"></script>
 </body>
 </html>
