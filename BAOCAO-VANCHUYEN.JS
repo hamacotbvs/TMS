@@ -353,8 +353,16 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const donGiaKm = tongKm > 0 ? Math.round(tongCP / tongKm).toLocaleString("vi-VN") : "0";
     const donGiaDpKm = tongKm > 0 ? Math.round(tongDP / tongKm).toLocaleString("vi-VN") : "0";
     const donGiaBpKm = tongKm > 0 ? Math.round(tongBP / tongKm).toLocaleString("vi-VN") : "0";
-    document.getElementById("bcVcKpiDonGia").textContent = `${donGiaKm} đ/km (${Math.round(tongKm).toLocaleString("vi-VN")} km)`;
-    document.getElementById("bcVcKpiTyLeDT").textContent = `Định phí: ${donGiaDpKm}đ/km Biến phí: ${donGiaBpKm}đ/km`;
+    const elDonGia = document.getElementById("bcVcKpiDonGia");
+    const elTyLeDT = document.getElementById("bcVcKpiTyLeDT");
+    const subFontSize = elTyLeDT ? window.getComputedStyle(elTyLeDT).fontSize : "12px";
+
+    if (elDonGia) {
+        elDonGia.innerHTML = `<strong style="font-weight:700;">${donGiaKm} đ/km</strong> <span style="font-weight:400;font-size:${subFontSize};">(${Math.round(tongKm).toLocaleString("vi-VN")} km)</span>`;
+    }
+    if (elTyLeDT) {
+        elTyLeDT.innerHTML = `<strong style="font-weight:700;">Định phí:</strong> ${donGiaDpKm}đ/km <strong style="font-weight:700;">Biến phí:</strong> ${donGiaBpKm}đ/km`;
+    }
 
     const tbody = document.getElementById("tbodyBcVcMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
