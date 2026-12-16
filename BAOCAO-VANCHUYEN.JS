@@ -41,6 +41,10 @@ function dinhDangTienVND(so) {
     return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ";
 }
 
+function dinhDangTienTrieu(so) {
+    return Math.round((Number(so) || 0) / 1000000).toLocaleString("vi-VN") + " tr";
+}
+
 function dinhDangDonGia(so) {
     return Math.round(Number(so) || 0).toLocaleString("vi-VN") + " đ/km";
 }
@@ -453,10 +457,10 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         const pctTbvsStr = dtTbvsVal > 0 ? ((cpTbvsVal / dtTbvsVal) * 100).toFixed(1) : "0.0";
 
         if (khungTyLe.elVal) {
-            khungTyLe.elVal.innerHTML = `<strong style="font-weight:700;">${pctAllStr}%</strong> <span style="font-weight:400;font-size:${subFontSize};">(${dinhDangTienVND(tongDT)})</span>`;
+            khungTyLe.elVal.innerHTML = `<strong style="font-weight:700;">${pctAllStr}%</strong> <span style="font-weight:400;font-size:${subFontSize};">(${dinhDangTienTrieu(tongDT)})</span>`;
         }
         if (khungTyLe.elSub) {
-            khungTyLe.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${pctSonStr}% (${dinhDangTienVND(dtSonVal)}) <strong style="font-weight:700;">TBVS:</strong> ${pctTbvsStr}% (${dinhDangTienVND(dtTbvsVal)})`;
+            khungTyLe.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${pctSonStr}% (${dinhDangTienTrieu(dtSonVal)}) <strong style="font-weight:700;">TBVS:</strong> ${pctTbvsStr}% (${dinhDangTienTrieu(dtTbvsVal)})`;
         }
     }
 
