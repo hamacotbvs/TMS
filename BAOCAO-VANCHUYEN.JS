@@ -1,5 +1,4 @@
 import { collection, getDocs, query, where, getAggregateFromServer, sum } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
 const db = window.db;
 let cacheDanhSachXe = null;
 const cacheBaoCaoVC = new Map();
@@ -12,13 +11,6 @@ let nganhHienTai = chuanHoaNganhVC(window.nganhHienTai || "All");
 window.nganhHienTai = nganhHienTai;
 let loaDangDocKeyVC = null;
 const danhSachVanBanLoaVC = new Map();
-
-function hienThiLoadingBaoCaoVC() {
-    const loadingEl = document.getElementById("loadingBaoCaoVC");
-    if (!loadingEl) return;
-    loadingEl.style.display = "block";
-    loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tính toán dữ liệu trên máy chủ...`;
-}
 
 function chuanHoaNganhVC(val) {
     const raw = String(val || "All").trim();
@@ -119,8 +111,10 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
         return cacheBaoCaoVC.get(cacheKey);
     }
     const loadingEl = document.getElementById("loadingBaoCaoVC");
-    hienThiLoadingBaoCaoVC();
-
+    if (loadingEl) {
+        loadingEl.style.display = "block";
+        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tính toán dữ liệu trên máy chủ...`;
+    }
     const nhienLieu = Array(12).fill(0);
     const phiCauDuong = Array(12).fill(0);
     const phiCauDuongTBVS = Array(12).fill(0);
@@ -134,7 +128,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
     const km = Array(12).fill(0);
     let tongKmPhuongTien = 0;
     const bienSoGoc = xeChon !== "ALL" ? cacheDanhSachXe?.get(xeChon) : null;
-
     try {
         const promAgg = [];
         for (let thang = 1; thang <= 12; thang++) {
@@ -152,14 +145,12 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
             promAgg.push(getAggregateFromServer(qEpass, { tong: sum("soTien") }).then((s) => {
                 if (nganhChon !== "TBVS") phiCauDuong[thang - 1] += s.data().tong || 0;
             }));
-
             const condsBcp = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (bienSoGoc) condsBcp.push(where("bienSo", "==", bienSoGoc));
             const qBcp = query(collection(db, "BENCAUPHA"), ...condsBcp);
             promAgg.push(getAggregateFromServer(qBcp, { tong: sum("soTien") }).then((s) => {
                 if (nganhChon !== "TBVS") phiCauDuong[thang - 1] += s.data().tong || 0;
             }));
-
             const condsTuyen = [where("nam", "==", Number(namCanLay)), where("thang", "==", thang)];
             if (nganhChon && nganhChon !== "All") condsTuyen.push(where("nganh", "==", nganhChon));
             if (bienSoGoc) condsTuyen.push(where("bienSo", "==", bienSoGoc));
@@ -169,7 +160,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 km[thang - 1] += s.data().tongKm || 0;
             }));
         }
-
         const condsChiPhi = [where("nam", "==", Number(namCanLay))];
         if (bienSoGoc) condsChiPhi.push(where("phuongTien", "==", bienSoGoc));
         const qChiPhi = query(collection(db, "CHIPHI"), ...condsChiPhi);
@@ -199,7 +189,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 else if (hm === "lương sản lượng tài xế") luongSanLuong[idx] += tien;
             });
         });
-
         const condsPT = [where("nam", "==", Number(namCanLay))];
         if (bienSoGoc) condsPT.push(where("bienSo", "==", bienSoGoc));
         const qPT = query(collection(db, "PHUONGTIEN"), ...condsPT);
@@ -229,7 +218,6 @@ async function taiDuLieuBaoCaoVCTuServer(namCanLay, xeChon = "ALL", batBuocTaiLa
                 tongKmPhuongTien += Math.max(0, v.kmGanNhat - v.kmXaNhat);
             });
         });
-
         await Promise.all([...promAgg, promChiPhi, promPT]);
         if (nganhChon === "TBVS") {
             for (let i = 0; i < 12; i++) phiCauDuong[i] = phiCauDuongTBVS[i];
@@ -406,7 +394,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     document.getElementById("bcVcKpiBienPhiSub").textContent = `Chiếm ${tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
     document.getElementById("bcVcKpiDinhPhi").textContent = dinhDangTienVND(tongDP);
     document.getElementById("bcVcKpiDinhPhiSub").textContent = `Chiếm ${tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
-
     const donGiaKm = tongKm > 0 ? Math.round(tongCP / tongKm).toLocaleString("vi-VN") : "0";
     const donGiaDpKm = tongKm > 0 ? Math.round(tongDP / tongKm).toLocaleString("vi-VN") : "0";
     const donGiaBpKm = tongKm > 0 ? Math.round(tongBP / tongKm).toLocaleString("vi-VN") : "0";
@@ -419,7 +406,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     if (elTyLeDT) {
         elTyLeDT.innerHTML = `<strong style="font-weight:700;">Định phí:</strong> ${donGiaDpKm}đ/km <strong style="font-weight:700;">Biến phí:</strong> ${donGiaBpKm}đ/km`;
     }
-
     // Khung thứ 5: TỶ LỆ CHI PHÍ / DOANH THU
     const khungTyLe = damBaoKhungTyLeCpDtVC();
     if (khungTyLe) {
@@ -443,7 +429,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             khungTyLe.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${pctSonStr}% (${dinhDangTienTrieu(dtSonVal)}) <strong style="font-weight:700;">TBVS:</strong> ${pctTbvsStr}% (${dinhDangTienTrieu(dtTbvsVal)})`;
         }
     }
-
     const tbody = document.getElementById("tbodyBcVcMatrix");
     const theadRow = tbody?.closest("table")?.querySelector("thead tr");
     if (theadRow && !theadRow.querySelector('[data-col="cp-dt"]')) {
@@ -452,7 +437,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         thCpDt.textContent = "CP/DT";
         theadRow.appendChild(thCpDt);
     }
-
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const tongDtCaNam = dtTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
@@ -468,7 +452,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         }
         html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td><td>${cpTrenDtRow}</td></tr>`;
     });
-
     const cpTrenDtCaNam = tongDtCaNam > 0 ? ((tongCaNam / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
     html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ VẬN CHUYỂN</td>`;
     for (let m = 0; m < 12; m++) {
@@ -476,7 +459,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
     }
     html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td><td>${cpTrenDtCaNam}</td></tr>`;
-
     const dtTrenDtCaNam = tongDtCaNam > 0 ? "100.0%" : "-";
     html += `<tr style="background:#f0fdf4;color:#14532d;"><td>Tổng doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
@@ -484,7 +466,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         html += `<td ${cls}>${dinhDangSoBang(dtTheoThang[m])}</td>`;
     }
     html += `<td>${dinhDangSoBang(tongDtCaNam)}</td><td>${tongDtCaNam > 0 ? "100%" : "-"}</td><td>${dtTrenDtCaNam}</td></tr>`;
-
     html += `<tr style="background:#fffbeb;color:#92400e;"><td>Chi phí / Doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
@@ -519,7 +500,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         dataSonHienThi = Array(12).fill(0);
         dataAllHienThi = [...dataTbvsHienThi];
     }
-
     const customDatalabelsChiPhiTrend = {
         id: "customDatalabelsChiPhiTrend",
         afterDatasetsDraw(chart) {
@@ -592,7 +572,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             ctx.restore();
         }
     };
-
     const ctxTrend = document.getElementById("chartBcVcTrend")?.getContext("2d");
     if (ctxTrend) {
         if (chartVcTrendInstance) chartVcTrendInstance.destroy();
@@ -627,7 +606,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             plugins: [customDatalabelsChiPhiTrend]
         });
     }
-
     const canvasTrendEl = document.getElementById("chartBcVcTrend");
     if (canvasTrendEl && canvasTrendEl.parentElement) {
         let noteEl = document.getElementById("ghiChuPctChartBcVcTrend");
@@ -693,7 +671,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     } else if (nganhChon === "TBVS") {
         pieTbvsValues = [...pieValues];
     }
-
     const customDatalabelsPieVC = {
         id: "customDatalabelsPieVC",
         afterDatasetsDraw(chart) {
@@ -735,7 +712,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             ctx.restore();
         }
     };
-
     const ctxPie = document.getElementById("chartBcVcPie")?.getContext("2d");
     if (ctxPie) {
         if (chartVcPieInstance) chartVcPieInstance.destroy();
@@ -790,7 +766,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     }
     if (nganhChon === "Sơn") bar4TbvsValues = [0, 0, 0, 0];
     else if (nganhChon === "TBVS") bar4SonValues = [0, 0, 0, 0];
-
     const mauSoTongPhi = tongCP > 0 ? tongCP : bar4TongAll.reduce((a, b) => a + b, 0);
     const canvasBar4 = document.getElementById("chartBcVcBar4");
     const ctxBar4 = canvasBar4?.getContext("2d");
@@ -837,13 +812,11 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     const wTbvs = fracSon < 1 ? Math.max(2, totalW - segGap - wSon) : 0;
                     const anLabelSon = wSon > 0 && !(wSon >= 42 && rowH >= 14);
                     const anLabelTbvs = wTbvs > 0 && !(wTbvs >= 42 && rowH >= 14);
-
                     ctx.fillStyle = "#1e293b";
                     ctx.font = "bold 11px Roboto, Arial, sans-serif";
                     ctx.textAlign = "right";
                     ctx.textBaseline = "middle";
                     ctx.fillText(`${bar4Labels[i]}: ${valTrStr} (${pctNhomStr})`, xStart - 10, curY + rowH / 2);
-
                     if (wSon > 0) {
                         ctx.fillStyle = hoverHitBar4?.idx === i ? "#2980b9" : "#3498db";
                         veBoGocRect(ctx, xStart, curY, wSon, rowH, 4);
@@ -869,7 +842,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                     boxRegions.push({ idx: i, x: xStart, y: curY, w: totalW, h: rowH, coLabelAn: anLabelSon || anLabelTbvs, pctSonStr, pctTbvsStr });
                     curY += rowH + rowGap;
                 }
-
                 if (hoverHitBar4 && hoverHitBar4.coLabelAn) {
                     const hit = hoverHitBar4;
                     const showSon = hit.pctSonStr !== "0.0%";
@@ -905,7 +877,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 ctx.restore();
             }
         };
-
         canvasBar4.onmousemove = (ev) => {
             const rect = canvasBar4.getBoundingClientRect();
             const mx = ev.clientX - rect.left;
@@ -936,7 +907,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             },
             plugins: [pluginKhung4Nhom]
         });
-
         const canvasBar4El = document.getElementById("chartBcVcBar4");
         if (canvasBar4El && canvasBar4El.parentElement) {
             let noteBar4El = document.getElementById("ghiChuChartBcVcBar4");
@@ -1053,7 +1023,6 @@ function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageB
         }
         return `<tr><td class="txt-left">${cat.ten}</td>${cols}<td class="txt-right num-cell" style="font-weight:bold;">${dinhDangSoBang(sumRow)}</td><td class="txt-right num-cell">${tyTrong}</td></tr>`;
     }).join("");
-
     let colsDinhPhi = "", colsBienPhi = "", colsTong = "";
     for (let m = 0; m < 12; m++) {
         const activeCls = m === colHighlight ? " col-active" : "";
@@ -1061,7 +1030,6 @@ function taoHtmlBangPdfVC(tieuDeBang, maTran, colHighlight, labelTongCong, pageB
         colsBienPhi += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(bienPhiTheoThang[m])}</td>`;
         colsTong += `<td class="txt-right num-cell${activeCls}">${dinhDangSoBang(tongTheoThang[m])}</td>`;
     }
-
     return `
         <div class="${pageBreakBefore ? "page-break" : ""}">
             <div class="table-section-title">${tieuDeBang}</div>
@@ -1185,14 +1153,12 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
     const fillActiveCol = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
     const numFmtSo = '#,##0;-#,##0;"-"';
     const numFmtPct = "0.0%";
-
     ws.mergeCells(startRow, 1, startRow, 15);
     const titleCell = ws.getCell(startRow, 1);
     titleCell.value = tieuDeKhoi;
     titleCell.font = { name: "Times New Roman", size: 13, bold: true, color: { argb: "FF000000" } };
     titleCell.alignment = { horizontal: "center", vertical: "middle" };
     ws.getRow(startRow).height = 24;
-
     const noteRowIdx = startRow + 1;
     ws.mergeCells(noteRowIdx, 1, noteRowIdx, 15);
     const noteCell = ws.getCell(noteRowIdx, 1);
@@ -1200,7 +1166,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
     noteCell.font = { name: "Times New Roman", size: 10.5, italic: true, color: { argb: "FF000000" } };
     noteCell.alignment = { horizontal: "right", vertical: "middle" };
     ws.getRow(noteRowIdx).height = 18;
-
     const headerRowIdx = startRow + 2;
     const headers = ["HẠNG MỤC CHI PHÍ", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "TỔNG CỘNG", "TỶ TRỌNG"];
     const headerRow = ws.getRow(headerRowIdx);
@@ -1213,7 +1178,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         cell.border = thinBorder;
         cell.alignment = { horizontal: idx === 0 ? "left" : "center", vertical: "middle", wrapText: true };
     });
-
     let curRowIdx = headerRowIdx + 1;
     danhMuc.forEach((cat) => {
         const sumRow = cat.thang.reduce((a, b) => a + b, 0);
@@ -1248,7 +1212,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         cPct.alignment = { horizontal: "right", vertical: "middle" };
         curRowIdx++;
     });
-
     const ghiDongTong = (rowIdx, nhan, arrThang, tongNam, pctNam, fillStyle, fontSize = 10) => {
         const row = ws.getRow(rowIdx);
         row.height = 20;
@@ -1282,7 +1245,6 @@ function ghiKhoiBangVaoSheetExcelVC(ws, startRow, tieuDeKhoi, maTran, colHighlig
         cTyTrong.border = thinBorder;
         cTyTrong.alignment = { horizontal: "right", vertical: "middle" };
     };
-
     ghiDongTong(curRowIdx, "CỘNG ĐỊNH PHÍ", dinhPhiTheoThang, tongDinhPhiNam, tongCaNam > 0 ? tongDinhPhiNam / tongCaNam : 0, fillSubTotal, 10);
     curRowIdx++;
     ghiDongTong(curRowIdx, "CỘNG BIẾN PHÍ", bienPhiTheoThang, tongBienPhiNam, tongCaNam > 0 ? tongBienPhiNam / tongCaNam : 0, fillSubTotal, 10);
@@ -1326,14 +1288,12 @@ export async function xuatExcelBaoCaoVC() {
         cHeader.value = "CÔNG TY CỔ PHẦN VẬT TƯ HẬU GIANG - BỘ PHẬN VẬN CHUYỂN & LOGISTICS";
         cHeader.font = { name: "Times New Roman", size: 11, bold: true, color: { argb: "FF000000" } };
         ws.getRow(1).height = 20;
-
         let nextRow = 3;
         nextRow = ghiKhoiBangVaoSheetExcelVC(ws, nextRow, `BÁO CÁO TỔNG HỢP CHI PHÍ VẬN CHUYỂN ${labelKy} — ${labelNganh} (${labelXe})`, chinh, colHighlight, "TỔNG CỘNG CHI PHÍ VẬN CHUYỂN");
         nextRow += 1;
         nextRow = ghiKhoiBangVaoSheetExcelVC(ws, nextRow, `BÁO CÁO CHI PHÍ VẬN CHUYỂN ${labelKy} — NGÀNH SƠN (${labelXe})`, son, colHighlight, "TỔNG CỘNG VẬN CHUYỂN — NGÀNH SƠN");
         nextRow += 1;
         ghiKhoiBangVaoSheetExcelVC(ws, nextRow, `BÁO CÁO CHI PHÍ VẬN CHUYỂN ${labelKy} — NGÀNH THIẾT BỊ VỆ SINH (TBVS) (${labelXe})`, tbvs, colHighlight, "TỔNG CỘNG VẬN CHUYỂN — NGÀNH TBVS");
-
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
         const url = URL.createObjectURL(blob);
@@ -1693,7 +1653,6 @@ function taoVanBanTomTatCopyVC() {
     const soSanhNganhText = (sonKy && tbvsKy)
         ? `Sơn: ${dinhDangTienVND(sonKy.tongCP)} (${pctSon}%, CP/km ${dinhDangDonGia(sonKy.donGiaTongKm)}, DT/km [km/2] ${dinhDangDonGia(sonKy.doanhThuKm)}, CP/DT ${sonKy.pctDT.toFixed(1)}%) vs TBVS: ${dinhDangTienVND(tbvsKy.tongCP)} (${pctTbvs}%, CP/km ${dinhDangDonGia(tbvsKy.donGiaTongKm)}, DT/km [km/2] ${dinhDangDonGia(tbvsKy.doanhThuKm)}, CP/DT ${tbvsKy.pctDT.toFixed(1)}%) | Chênh lệch CP (Sơn - TBVS): ${chenhLechSonTbvs >= 0 ? "+" : ""}${dinhDangTienVND(chenhLechSonTbvs)}`
         : "Chưa có đủ dữ liệu so sánh cả 2 ngành Sơn và TBVS";
-
     const lines = [
         `Hãy phân tích dữ liệu vận chuyển dưới đây (lưu ý: chỉ tiêu Doanh thu/km đang tính theo km/2 một chiều, còn Chi phí/km tính theo km thực tế đi về): chỉ ra điểm bất thường, nguyên nhân chính và đề xuất hành động ưu tiên.`,
         `DỮ LIỆU & PHÂN TÍCH SÂU BÁO CÁO CHI PHÍ VẬN CHUYỂN (BAOCAO-VANCHUYEN)`,
@@ -1706,7 +1665,6 @@ function taoVanBanTomTatCopyVC() {
         `  -> Đánh giá & phương hướng Sơn vs TBVS: ${danhGia.soSanhNganh.join(" ")}`,
         `- Quyết định đơn nhỏ khi xe nằm không (Biến phí/km tham chiếu: ${dinhDangDonGia(donNho.bpKmThamChieu)}): ${donNho.lines.join(" ")}`
     ];
-
     if (xeChon === "ALL" && nganhChon === "All" && chiTietTungXe && chiTietTungXe.length > 0) {
         lines.push(`\n- Phân tích chi tiết riêng từng xe (${kyLabel}):`);
         chiTietTungXe.forEach((x, idx) => {
@@ -1733,7 +1691,6 @@ function taoBanPhanTichNhanhVC() {
     const kyLabel = thangChon === "ALL" ? `Cả năm ${nam}` : `Tháng ${thangChon}/${nam}`;
     const chenhSign = ky.chenhLechDtKmVsCpKm >= 0 ? "+" : "";
     const cpChiemTongDtStr = ky.pctTongDT.toFixed(1) + "%";
-
     let demLoa = 0;
     const taoNutLoaHtml = (vanBan) => {
         const text = String(vanBan || "").trim();
@@ -1743,7 +1700,6 @@ function taoBanPhanTichNhanhVC() {
         danhSachVanBanLoaVC.set(key, text);
         return `<button type="button" class="btn-loa-ai-vc" data-loa-key="${key}" title="Nghe đọc dòng này" style="flex-shrink:0;width:24px;height:24px;border:none;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:11px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><i class="fa-solid fa-volume-high"></i></button>`;
     };
-
     const renderNhanXetBox = (arrText) => {
         if (!arrText || arrText.length === 0) return "";
         return `
@@ -1752,7 +1708,6 @@ function taoBanPhanTichNhanhVC() {
             </div>
         `;
     };
-
     const kmMetricsHtml = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">
@@ -1778,7 +1733,6 @@ function taoBanPhanTichNhanhVC() {
         </div>
         ${renderNhanXetBox(danhGia.donBayKmDt)}
     `;
-
     let soSanhNganhHtml = "";
     if (sonKy && tbvsKy) {
         const nganhLonHon = chenhLechSonTbvs > 0 ? "Ngành Sơn" : chenhLechSonTbvs < 0 ? "Ngành TBVS" : "Hai ngành tương đương";
@@ -1832,7 +1786,6 @@ function taoBanPhanTichNhanhVC() {
     } else {
         soSanhNganhHtml = `<div style="color:#64748b;font-size:12px;">Bấm <b>Tải</b> để nạp đầy đủ dữ liệu so sánh giữa ngành Sơn và TBVS.</div>`;
     }
-
     let chiTietXeHtml = "";
     if (xeChon === "ALL" && nganhChon === "All" && chiTietTungXe && chiTietTungXe.length > 0) {
         const rowsXe = chiTietTungXe.map((x, idx) => {
@@ -1881,16 +1834,13 @@ function taoBanPhanTichNhanhVC() {
             </div>
         `;
     }
-
     const donNhoHtml = `
         <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;margin-top:12px;">
             <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">4. Quyết định cho xe đi khi có đơn nhỏ (xe đang nằm không)</div>
             ${renderNhanXetBox(donNho.lines)}
         </div>
     `;
-
     const dongTongQuanCauTruc = `Tổng chi phí ${kyLabel}: ${dinhDangTienVND(ky.tongCP)}, chiếm ${cpChiemTongDtStr} tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}). Biến phí: ${dinhDangTienVND(ky.tongBP)}, chiếm ${ky.pctBP.toFixed(1)}%. Định phí: ${dinhDangTienVND(ky.tongDP)}, chiếm ${ky.pctDP.toFixed(1)}%.`;
-
     return `
         <div style="margin-bottom:10px;color:#475569;font-size:12px;">
             Kỳ: <b>${kyLabel}</b> · Ngành đang xem: <b>${nganhChon}</b> · Xe: <b>${tenXe}</b> · Tổng chi phí kỳ: <b>${dinhDangTienVND(ky.tongCP)}</b>
@@ -1983,7 +1933,6 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
         `;
         document.body.appendChild(btn);
     }
-
     let panel = document.getElementById("panelAiPhanTichVC");
     if (!panel) {
         panel = document.createElement("div");
@@ -2014,7 +1963,6 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
             <div id="noiDungAiVC"></div>
         `;
     }
-
     if (panelVc) {
         if (bangWrap && bangWrap.parentNode === panelVc) {
             if (panel.parentNode !== panelVc || panel.previousElementSibling !== bangWrap) {
@@ -2024,12 +1972,10 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
             panelVc.appendChild(panel);
         }
     }
-
     const btn = document.getElementById("btnAiPhanTichVC");
     const btnCopy = document.getElementById("btnCopyAiVC");
     const btnDong = document.getElementById("btnDongAiVC");
     const noiDungContainer = document.getElementById("noiDungAiVC");
-
     if (noiDungContainer && !noiDungContainer.dataset.boundLoaVc) {
         noiDungContainer.dataset.boundLoaVc = "1";
         noiDungContainer.addEventListener("click", (ev) => {
@@ -2039,7 +1985,6 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
             if (key) batTatDocLoaVC(key, btnLoa);
         });
     }
-
     if (btn && !btn.dataset.boundAiVc) {
         btn.dataset.boundAiVc = "1";
         btn.addEventListener("click", async () => {
@@ -2071,12 +2016,10 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
             }
         });
     }
-
     if (btnCopy && !btnCopy.dataset.boundCopyVc) {
         btnCopy.dataset.boundCopyVc = "1";
         btnCopy.addEventListener("click", () => saoChepVanBanTomTatVC(btnCopy));
     }
-
     if (btnDong && !btnDong.dataset.boundCloseVc) {
         btnDong.dataset.boundCloseVc = "1";
         btnDong.addEventListener("click", () => {
@@ -2084,7 +2027,6 @@ function khoiTaoNutAiChiChoBaoCaoVC() {
             panel.style.display = "none";
         });
     }
-
     document.querySelectorAll(".MENU-DUOI .MENU-item").forEach((item) => {
         if (!item.dataset.boundMenuAiVc) {
             item.dataset.boundMenuAiVc = "1";
@@ -2100,7 +2042,6 @@ window.capNhatHienThiNutAiVC = capNhatHienThiNutAiVC;
 
 window.khoiChayBaoCaoVanChuyen = async function (batBuocTaiLai = false) {
     khoiTaoBoLocNamVC();
-    hienThiLoadingBaoCaoVC();
     ganNutXuatPdfVaExcelVC();
     khoiTaoNutAiChiChoBaoCaoVC();
     if (!daKhoiTaoSuKienVC) {
