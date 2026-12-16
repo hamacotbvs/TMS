@@ -475,17 +475,17 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     }
     html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
 
-    // Dòng Tổng doanh thu
-    html += `<tr style="background:#f0fdf4;font-weight:700;color:#14532d;"><td>Tổng doanh thu</td>`;
+    // Dòng Tổng doanh thu (không in đậm)
+    html += `<tr style="background:#f0fdf4;color:#14532d;"><td>Tổng doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
         html += `<td ${cls}>${dinhDangSoBang(dtTheoThang[m])}</td>`;
     }
     html += `<td>${dinhDangSoBang(tongDtCaNam)}</td><td>${tongDtCaNam > 0 ? "100%" : "-"}</td></tr>`;
 
-    // Dòng Chi phí / Doanh thu
+    // Dòng Chi phí / Doanh thu (không in đậm)
     const cpTrenDtCaNam = tongDtCaNam > 0 ? ((tongCaNam / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
-    html += `<tr style="background:#fffbeb;font-weight:700;color:#92400e;"><td>Chi phí / Doanh thu</td>`;
+    html += `<tr style="background:#fffbeb;color:#92400e;"><td>Chi phí / Doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
         const dtM = Number(dtTheoThang[m]) || 0;
