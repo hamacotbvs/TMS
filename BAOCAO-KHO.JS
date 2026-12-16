@@ -360,7 +360,7 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     if (kpiTyLeDTSub) {
         kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
     }
-    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng, thêm cột CP/DT sau Tỷ trọng)
+    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng, thêm cột CP/DT sau Tỷ trọng + 2 dòng Tổng doanh thu & Chi phí / Doanh thu)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const tongDoanhThuNam = doanhThu.reduce((a, b) => a + b, 0);
@@ -385,6 +385,23 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
             html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
         }
         html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td><td>${dinhDangTyLeCpDt(tongCaNam, tongDoanhThuNam)}</td></tr>`;
+
+        // Dòng 1 dưới bảng: Tổng doanh thu
+        html += `<tr class="bc-row-sub"><td>Tổng doanh thu</td>`;
+        for (let m = 0; m < 12; m++) {
+            const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+            html += `<td ${cls}>${dinhDangSoBang(doanhThu[m])}</td>`;
+        }
+        html += `<td style="font-weight:700;">${dinhDangSoBang(tongDoanhThuNam)}</td><td>-</td><td>-</td></tr>`;
+
+        // Dòng 2 dưới bảng: Chi phí / Doanh thu
+        html += `<tr class="bc-row-sub"><td>Chi phí / Doanh thu</td>`;
+        for (let m = 0; m < 12; m++) {
+            const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+            html += `<td ${cls}>${dinhDangTyLeCpDt(tongTheoThang[m], doanhThu[m])}</td>`;
+        }
+        html += `<td style="font-weight:700;">${dinhDangTyLeCpDt(tongCaNam, tongDoanhThuNam)}</td><td>-</td><td>-</td></tr>`;
+
         tbody.innerHTML = html;
     }
     const nganhChon = duLieuNam.nganhChon || chuanHoaNganhKho(nganhKhoHienTai);
