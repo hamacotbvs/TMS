@@ -357,10 +357,10 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
 
     const subFontSize = kpiTyLeDTSub ? getComputedStyle(kpiTyLeDTSub).fontSize : "12px";
     if (kpiTyLeDTMain) {
-        kpiTyLeDTMain.innerHTML = `${tyLeDT}% <span style="font-weight:400;text-transform:none;font-size:${subFontSize};">(${dinhDangTienVND(tongDT)})</span>`;
+        kpiTyLeDTMain.innerHTML = `${tyLeDT}% <span style="font-weight:400;text-transform:none;font-size:${subFontSize};">(${dinhDangTienTrieu(tongDT)})</span>`;
     }
     if (kpiTyLeDTSub) {
-        kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
+        kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienTrieu(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
     }
     // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng, thêm cột CP/DT sau Tỷ trọng + 2 dòng Tổng doanh thu & Chi phí / Doanh thu)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
