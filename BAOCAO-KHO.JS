@@ -113,6 +113,11 @@ function dinhDangSoBang(so) {
     if (nguyen === 0) return "-";
     return nguyen.toLocaleString("vi-VN");
 }
+function dinhDangTyLeCpDt(chiPhi, doanhThu) {
+    const dt = Number(doanhThu) || 0;
+    if (dt <= 0) return "0.0%";
+    return ((Number(chiPhi) || 0) / dt * 100).toFixed(1) + "%";
+}
 function veBoGocRect(ctx, x, y, w, h, radius) {
     if (w <= 0 || h <= 0) return;
     const r = Math.min(radius, w / 2, h / 2);
@@ -270,6 +275,18 @@ function tongHopMaTranKho(duLieuNam) {
         nganhChon
     };
 }
+function damBaoCotCpDtTrenBang(tbody) {
+    if (!tbody) return;
+    const table = tbody.closest("table");
+    if (!table) return;
+    const headerRow = table.tHead?.rows?.[0] || table.querySelector("thead tr");
+    if (headerRow && !headerRow.querySelector('th[data-col="cp-dt"]')) {
+        const th = document.createElement("th");
+        th.setAttribute("data-col", "cp-dt");
+        th.textContent = "CP/DT";
+        headerRow.appendChild(th);
+    }
+}
 function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     const thangChon = document.getElementById("bcKhoThang")?.value || "ALL";
     const {
@@ -343,28 +360,31 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     if (kpiTyLeDTSub) {
         kpiTyLeDTSub.innerHTML = `<b>Sơn:</b> ${pctCpDtSon}% (${dinhDangTienVND(dtSonKy)}) <b>TBVS:</b> ${pctCpDtTbvs}% (${dinhDangTienTrieu(dtTbvsKy)})`;
     }
-    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng)
+    // Bảng ma trận 12 tháng (Đơn vị: Triệu đồng, thêm cột CP/DT sau Tỷ trọng)
     const tbody = document.getElementById("tbodyBcKhoMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+    const tongDoanhThuNam = doanhThu.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
     if (tbody) {
+        damBaoCotCpDtTrenBang(tbody);
         let html = "";
         danhMuc.forEach((cat) => {
             const sumRow = cat.thang.reduce((a, b) => a + b, 0);
             const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
+            const cpDtRow = dinhDangTyLeCpDt(sumRow, tongDoanhThuNam);
             html += `<tr><td>${cat.ten}</td>`;
             for (let m = 0; m < 12; m++) {
                 const cls = m === colHighlight ? 'class="bc-col-active"' : "";
                 html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
             }
-            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
+            html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td><td>${cpDtRow}</td></tr>`;
         });
         html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ KHO (TR)</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
             html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
         }
-        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
+        html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td><td>${dinhDangTyLeCpDt(tongCaNam, tongDoanhThuNam)}</td></tr>`;
         tbody.innerHTML = html;
     }
     const nganhChon = duLieuNam.nganhChon || chuanHoaNganhKho(nganhKhoHienTai);
