@@ -321,29 +321,29 @@ function veBoGocRect(ctx, x, y, w, h, radius) {
     ctx.fill();
 }
 
-function damBaoKhungDoanhThuKmVC(subFontSize = "12px") {
+function damBaoKhungTyLeCpDtVC() {
     const elDonGia = document.getElementById("bcVcKpiDonGia");
     const cardDonGia = elDonGia?.closest(".bc-kpi-card") || elDonGia?.parentElement;
     const kpiContainer = cardDonGia?.parentElement;
     if (!kpiContainer || !cardDonGia) return null;
 
-    let cardDtKm = document.getElementById("bcVcKpiCardDoanhThuKm");
-    if (!cardDtKm) {
-        cardDtKm = cardDonGia.cloneNode(true);
-        cardDtKm.id = "bcVcKpiCardDoanhThuKm";
-        cardDtKm.style.borderLeftColor = "#16a34a";
+    let cardTyLe = document.getElementById("bcVcKpiCardDoanhThuKm");
+    if (!cardTyLe) {
+        cardTyLe = cardDonGia.cloneNode(true);
+        cardTyLe.id = "bcVcKpiCardDoanhThuKm";
+        cardTyLe.style.borderLeftColor = "#16a34a";
 
-        const valClone = cardDtKm.querySelector("#bcVcKpiDonGia");
+        const valClone = cardTyLe.querySelector("#bcVcKpiDonGia");
         if (valClone) valClone.id = "bcVcKpiDoanhThuKm";
-        const subClone = cardDtKm.querySelector("#bcVcKpiTyLeDT");
+        const subClone = cardTyLe.querySelector("#bcVcKpiTyLeDT");
         if (subClone) subClone.id = "bcVcKpiDoanhThuKmSub";
 
-        const labelEl = cardDtKm.querySelector(".bc-kpi-label, .kpi-title, .bc-kpi-title") || cardDtKm.firstElementChild;
-        if (labelEl) {
-            labelEl.innerHTML = `<strong style="font-weight:700;">DOANH THU / KM</strong> <span style="font-weight:400;font-size:${subFontSize};text-transform:none;">(đi về)</span>`;
-        }
+        cardDonGia.insertAdjacentElement("afterend", cardTyLe);
+    }
 
-        cardDonGia.insertAdjacentElement("afterend", cardDtKm);
+    const labelEl = cardTyLe.querySelector(".bc-kpi-label, .kpi-title, .bc-kpi-title") || cardTyLe.firstElementChild;
+    if (labelEl) {
+        labelEl.innerHTML = `<strong style="font-weight:700;">TỶ LỆ CHI PHÍ / DOANH THU</strong>`;
     }
 
     if (kpiContainer.children.length >= 5) {
@@ -433,21 +433,30 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         elTyLeDT.innerHTML = `<strong style="font-weight:700;">Định phí:</strong> ${donGiaDpKm}đ/km <strong style="font-weight:700;">Biến phí:</strong> ${donGiaBpKm}đ/km`;
     }
 
-    // Khung thứ 5: DOANH THU / KM (đi về) - lấy km thực tế chia 2 (km / 2)
-    const khungDtKm = damBaoKhungDoanhThuKmVC(subFontSize);
-    if (khungDtKm) {
+    // Khung thứ 5: TỶ LỆ CHI PHÍ / DOANH THU
+    const khungTyLe = damBaoKhungTyLeCpDtVC();
+    if (khungTyLe) {
         const nganhDangXem = duLieuNam.nganhChon || chuanHoaNganhVC(nganhHienTai);
-        const { kmChia2, kmChia2Son, kmChia2Tbvs, dtSonVal, dtTbvsVal } = tinhKmChia2TheoNganhKy(tongKm, thangChon, nganhDangXem, duLieuBaNganh, tongDT);
+        const layTongTheoKy = (arr12) => {
+            if (!Array.isArray(arr12)) return 0;
+            if (thangChon === "ALL") return arr12.reduce((a, b) => a + (Number(b) || 0), 0);
+            return Number(arr12[Number(thangChon) - 1] || 0);
+        };
 
-        const dtKmAllStr = kmChia2 > 0 ? Math.round(tongDT / kmChia2).toLocaleString("vi-VN") : "0";
-        const dtKmSonStr = kmChia2Son > 0 ? Math.round(dtSonVal / kmChia2Son).toLocaleString("vi-VN") : "0";
-        const dtKmTbvsStr = kmChia2Tbvs > 0 ? Math.round(dtTbvsVal / kmChia2Tbvs).toLocaleString("vi-VN") : "0";
+        const cpSonVal = duLieuBaNganh?.son ? layTongTheoKy(duLieuBaNganh.son.tongTheoThang) : (nganhDangXem === "Sơn" ? tongCP : 0);
+        const dtSonVal = duLieuBaNganh?.son ? layTongTheoKy(duLieuBaNganh.son.doanhThu) : (nganhDangXem === "Sơn" ? tongDT : 0);
+        const cpTbvsVal = duLieuBaNganh?.tbvs ? layTongTheoKy(duLieuBaNganh.tbvs.tongTheoThang) : (nganhDangXem === "TBVS" ? tongCP : 0);
+        const dtTbvsVal = duLieuBaNganh?.tbvs ? layTongTheoKy(duLieuBaNganh.tbvs.doanhThu) : (nganhDangXem === "TBVS" ? tongDT : 0);
 
-        if (khungDtKm.elVal) {
-            khungDtKm.elVal.innerHTML = `<strong style="font-weight:700;">${dtKmAllStr}đ/km</strong>`;
+        const pctAllStr = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
+        const pctSonStr = dtSonVal > 0 ? ((cpSonVal / dtSonVal) * 100).toFixed(1) : "0.0";
+        const pctTbvsStr = dtTbvsVal > 0 ? ((cpTbvsVal / dtTbvsVal) * 100).toFixed(1) : "0.0";
+
+        if (khungTyLe.elVal) {
+            khungTyLe.elVal.innerHTML = `<strong style="font-weight:700;">${pctAllStr}%</strong> <span style="font-weight:400;font-size:${subFontSize};">(${dinhDangTienVND(tongDT)})</span>`;
         }
-        if (khungDtKm.elSub) {
-            khungDtKm.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${dtKmSonStr}đ/km <strong style="font-weight:700;">TBVS:</strong> ${dtKmTbvsStr}đ/km`;
+        if (khungTyLe.elSub) {
+            khungTyLe.elSub.innerHTML = `<strong style="font-weight:700;">Sơn:</strong> ${pctSonStr}% (${dinhDangTienVND(dtSonVal)}) <strong style="font-weight:700;">TBVS:</strong> ${pctTbvsStr}% (${dinhDangTienVND(dtTbvsVal)})`;
         }
     }
 
