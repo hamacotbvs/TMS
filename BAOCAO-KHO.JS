@@ -320,6 +320,8 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     }
     const pctBP = tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : "0.0";
     const pctDP = tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : "0.0";
+    const pctBpDt = tongDT > 0 ? ((tongBP / tongDT) * 100).toFixed(1) : "0.0";
+    const pctDpDt = tongDT > 0 ? ((tongDP / tongDT) * 100).toFixed(1) : "0.0";
     const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
     const kpiTong = document.getElementById("bcKhoKpiTong");
     const kpiTongSub = document.getElementById("bcKhoKpiTongSub");
@@ -335,9 +337,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
     if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
     if (kpiBienPhi) kpiBienPhi.textContent = dinhDangTienVND(tongBP);
-    if (kpiBienPhiSub) kpiBienPhiSub.textContent = `Chiếm ${pctBP}% tổng chi phí`;
+    if (kpiBienPhiSub) kpiBienPhiSub.textContent = `Chiếm ${pctBP}% tổng CP, Chiếm ${pctBpDt}% tổng DT`;
     if (kpiDinhPhi) kpiDinhPhi.textContent = dinhDangTienVND(tongDP);
-    if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng chi phí`;
+    if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng CP, Chiếm ${pctDpDt}% tổng DT`;
 
     const maTranTongHop = tongHopMaTranKho(duLieuNam);
     const layTongNhomTheoKy = (arr12) => {
