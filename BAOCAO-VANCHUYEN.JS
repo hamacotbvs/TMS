@@ -1568,7 +1568,7 @@ function layThongTinBoLocVaMaTranVC() {
     return { nam, thangChon, xeChon, nganhChon, tenXe, maTran, maTranSon, maTranTbvs };
 }
 
-function tinhChiSoTheoKyVC(maTran, thangChon, kmQuyDoiRieng = null) {
+function tinhChiSoTheoKyVC(maTran, thangChon, kmQuyDoiRieng = null, tongDtThamChieu = null) {
     if (!maTran) return null;
     const tongTheoThang = maTran.tongTheoThang;
     const bienPhiTheoThang = maTran.bienPhiTheoThang;
@@ -1601,12 +1601,15 @@ function tinhChiSoTheoKyVC(maTran, thangChon, kmQuyDoiRieng = null) {
     const doanhThuKm = km1Chieu > 0 ? tongDT / km1Chieu : 0;
     const chenhLechDtKmVsCpKm = doanhThuKm - donGiaTongKm;
     const pctDT = tongDT > 0 ? (tongCP / tongDT) * 100 : 0;
+    const tongDtCoSo = tongDtThamChieu !== null ? Math.max(0, Number(tongDtThamChieu) || 0) : tongDT;
+    const pctTongDT = tongDtCoSo > 0 ? (tongCP / tongDtCoSo) * 100 : 0;
 
     return {
         tongCP,
         tongBP,
         tongDP,
         tongDT,
+        tongDtCoSo,
         tongKm,
         km1Chieu,
         pctBP,
@@ -1616,7 +1619,8 @@ function tinhChiSoTheoKyVC(maTran, thangChon, kmQuyDoiRieng = null) {
         donGiaDpKm,
         doanhThuKm,
         chenhLechDtKmVsCpKm,
-        pctDT
+        pctDT,
+        pctTongDT
     };
 }
 
@@ -1660,8 +1664,8 @@ function taoPhanTichSauDataVC() {
     };
     const { kmChia2Son, kmChia2Tbvs } = tinhKmChia2TheoNganhKy(ky.tongKm, thangChon, nganhChon, duLieuBaNganh, ky.tongDT);
 
-    const sonKy = maTranSon ? tinhChiSoTheoKyVC(maTranSon, thangChon, kmChia2Son) : null;
-    const tbvsKy = maTranTbvs ? tinhChiSoTheoKyVC(maTranTbvs, thangChon, kmChia2Tbvs) : null;
+    const sonKy = maTranSon ? tinhChiSoTheoKyVC(maTranSon, thangChon, kmChia2Son, ky.tongDT) : null;
+    const tbvsKy = maTranTbvs ? tinhChiSoTheoKyVC(maTranTbvs, thangChon, kmChia2Tbvs, ky.tongDT) : null;
 
     const tongHaiNganh = (sonKy?.tongCP || 0) + (tbvsKy?.tongCP || 0);
     const pctSon = tongHaiNganh > 0 ? ((sonKy.tongCP / tongHaiNganh) * 100).toFixed(1) : "0.0";
@@ -1675,7 +1679,7 @@ function taoPhanTichSauDataVC() {
             const dlX = cacheBaoCaoVC.get(`${nam}_${xKey}_All`);
             if (dlX) {
                 const mtX = tongHopMaTranVC(dlX);
-                const kyX = tinhChiSoTheoKyVC(mtX, thangChon);
+                const kyX = tinhChiSoTheoKyVC(mtX, thangChon, null, ky.tongDT);
                 if (kyX) chiTietTungXe.push({ xeKey: xKey, xeLabel: xLabel, ...kyX });
             }
         }
@@ -1767,11 +1771,44 @@ function taoDanhGiaLyThuyetVC(info) {
     return danhGia;
 }
 
+function taoDanhGiaDonNhoKhiXeNamKhongVC(info, bienLoiNhuanHang = 0.10) {
+    const { ky, sonKy, tbvsKy, nganhChon } = info;
+    const bpKmThamChieu = ky.donGiaBpKm > 0
+        ? ky.donGiaBpKm
+        : (nganhChon === "Sơn" ? (sonKy?.donGiaBpKm || 0) : nganhChon === "TBVS" ? (tbvsKy?.donGiaBpKm || 0) : 0);
+
+    const pctLaiHang = (bienLoiNhuanHang * 100).toFixed(0);
+    const heSoHoaVon = bienLoiNhuanHang > 0 ? Math.round(1 / bienLoiNhuanHang) : 10;
+    const cpChiemTongDtStr = ky.pctTongDT.toFixed(1) + "%";
+
+    if (bpKmThamChieu <= 0) {
+        return {
+            bpKmThamChieu: 0,
+            lines: [
+                `Chi phí kỳ hiện đang chiếm ${cpChiemTongDtStr} tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}). Vì doanh thu là doanh thu hàng hóa (biên lãi gộp ~${pctLaiHang}%), khi xe nằm không chỉ nên cho đi nếu Lãi gộp đơn hàng (${pctLaiHang}% × Doanh thu hàng) lớn hơn Biến phí chuyến — tức Doanh thu hàng tối thiểu phải gấp ${heSoHoaVon} lần Biến phí chuyến.`
+            ]
+        };
+    }
+
+    const bpKmRounded = dinhDangDonGia(bpKmThamChieu);
+    const bp100Km = Math.round(bpKmThamChieu * 100);
+    const dtHoaVon100Km = Math.round(bp100Km / bienLoiNhuanHang);
+    const dtAnToan100Km = Math.round(bp100Km / (bienLoiNhuanHang * 0.6));
+
+    const lines = [
+        `Chi phí kỳ đang chiếm ${cpChiemTongDtStr} tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}). Do doanh thu là doanh thu hàng hóa với biên lãi gộp ~${pctLaiHang}%, xe nằm không chỉ có lợi khi đi nếu (${pctLaiHang}% × Doanh thu hàng) > Biến phí chuyến — tức Doanh thu đơn hàng phải lớn hơn ${heSoHoaVon} lần Biến phí chuyến.`,
+        `Theo Biến phí/km hiện tại (${bpKmRounded}): ví dụ chuyến 100 km đi-về tốn biến phí ~${dinhDangTienVND(bp100Km)}, đơn hàng cần tối thiểu ~${dinhDangTienVND(dtHoaVon100Km)} tiền hàng để hòa vốn biến phí chuyến (và nên từ ~${dinhDangTienVND(dtAnToan100Km)} trở lên để biến phí chuyến không vượt quá ${(bienLoiNhuanHang * 60).toFixed(0)}% doanh thu hàng). Dưới ngưỡng này không nên chạy đơn lẻ trừ khi ghép chuyến hoặc giữ khách chiến lược.`
+    ];
+
+    return { bpKmThamChieu, lines };
+}
+
 function taoVanBanTomTatCopyVC() {
     const info = taoPhanTichSauDataVC();
     if (!info) return "";
     const { nam, thangChon, nganhChon, xeChon, tenXe, ky, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, chiTietTungXe } = info;
     const danhGia = taoDanhGiaLyThuyetVC(info);
+    const donNho = taoDanhGiaDonNhoKhiXeNamKhongVC(info);
     const kyLabel = thangChon === "ALL" ? `Cả năm ${nam}` : `Tháng ${thangChon}/${nam}`;
     const chenhSign = ky.chenhLechDtKmVsCpKm >= 0 ? "+" : "";
 
@@ -1783,12 +1820,13 @@ function taoVanBanTomTatCopyVC() {
         `Hãy phân tích dữ liệu vận chuyển dưới đây (lưu ý: chỉ tiêu Doanh thu/km đang tính theo km/2 một chiều, còn Chi phí/km tính theo km thực tế đi về): chỉ ra điểm bất thường, nguyên nhân chính và đề xuất hành động ưu tiên.`,
         `DỮ LIỆU & PHÂN TÍCH SÂU BÁO CÁO CHI PHÍ VẬN CHUYỂN (BAOCAO-VANCHUYEN)`,
         `- Kỳ phân tích: ${kyLabel} | Ngành: ${nganhChon} | Xe: ${tenXe}`,
-        `- Tổng chi phí: ${dinhDangTienVND(ky.tongCP)} | Biến phí: ${dinhDangTienVND(ky.tongBP)} (${ky.pctBP.toFixed(1)}%) | Định phí: ${dinhDangTienVND(ky.tongDP)} (${ky.pctDP.toFixed(1)}%)`,
+        `- Tổng chi phí: ${dinhDangTienVND(ky.tongCP)} | Chi phí chiếm tỷ lệ trên tổng doanh thu: ${ky.pctTongDT.toFixed(1)}% tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}) | CP/DT kỳ: ${ky.pctDT.toFixed(1)}% | Biến phí: ${dinhDangTienVND(ky.tongBP)} (${ky.pctBP.toFixed(1)}%) | Định phí: ${dinhDangTienVND(ky.tongDP)} (${ky.pctDP.toFixed(1)}%)`,
         `  -> Đánh giá & phương hướng cơ cấu phí: ${danhGia.cauTrucPhi.join(" ")}`,
         `- Hiệu quả đòn bẩy km & doanh thu: Km thực tế ${Math.round(ky.tongKm).toLocaleString("vi-VN")} km (km/2 một chiều: ${Math.round(ky.km1Chieu).toLocaleString("vi-VN")} km) | Tổng CP/km: ${dinhDangDonGia(ky.donGiaTongKm)} (Biến phí/km: ${dinhDangDonGia(ky.donGiaBpKm)}, Định phí/km: ${dinhDangDonGia(ky.donGiaDpKm)}) | Doanh thu: ${dinhDangTienVND(ky.tongDT)} (DT/km [km/2]: ${dinhDangDonGia(ky.doanhThuKm)}, chênh lệch DT/km - CP/km: ${chenhSign}${dinhDangDonGia(ky.chenhLechDtKmVsCpKm)}) | CP/DT: ${ky.pctDT.toFixed(1)}%`,
         `  -> Đánh giá & phương hướng km/doanh thu: ${danhGia.donBayKmDt.join(" ")}`,
         `- So sánh ngành Sơn vs TBVS (${kyLabel}): ${soSanhNganhText}`,
-        `  -> Đánh giá & phương hướng Sơn vs TBVS: ${danhGia.soSanhNganh.join(" ")}`
+        `  -> Đánh giá & phương hướng Sơn vs TBVS: ${danhGia.soSanhNganh.join(" ")}`,
+        `- Quyết định đơn nhỏ khi xe nằm không (Biến phí/km tham chiếu: ${dinhDangDonGia(donNho.bpKmThamChieu)}): ${donNho.lines.join(" ")}`
     ];
 
     if (xeChon === "ALL" && nganhChon === "All" && chiTietTungXe && chiTietTungXe.length > 0) {
@@ -1815,8 +1853,10 @@ function taoBanPhanTichNhanhVC() {
 
     const { nam, thangChon, nganhChon, xeChon, tenXe, ky, sonKy, tbvsKy, pctSon, pctTbvs, chenhLechSonTbvs, chiTietTungXe } = info;
     const danhGia = taoDanhGiaLyThuyetVC(info);
+    const donNho = taoDanhGiaDonNhoKhiXeNamKhongVC(info);
     const kyLabel = thangChon === "ALL" ? `Cả năm ${nam}` : `Tháng ${thangChon}/${nam}`;
     const chenhSign = ky.chenhLechDtKmVsCpKm >= 0 ? "+" : "";
+    const cpChiemTongDtStr = ky.pctTongDT.toFixed(1) + "%";
 
     let demLoa = 0;
     const taoNutLoaHtml = (vanBan) => {
@@ -1967,7 +2007,14 @@ function taoBanPhanTichNhanhVC() {
         `;
     }
 
-    const dongTongQuanCauTruc = `Tổng chi phí ${kyLabel}: ${dinhDangTienVND(ky.tongCP)}. Biến phí: ${dinhDangTienVND(ky.tongBP)}, chiếm ${ky.pctBP.toFixed(1)}%. Định phí: ${dinhDangTienVND(ky.tongDP)}, chiếm ${ky.pctDP.toFixed(1)}%.`;
+    const donNhoHtml = `
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;margin-top:12px;">
+            <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">4. Quyết định cho xe đi khi có đơn nhỏ (xe đang nằm không)</div>
+            ${renderNhanXetBox(donNho.lines)}
+        </div>
+    `;
+
+    const dongTongQuanCauTruc = `Tổng chi phí ${kyLabel}: ${dinhDangTienVND(ky.tongCP)}, chiếm ${cpChiemTongDtStr} tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}). Biến phí: ${dinhDangTienVND(ky.tongBP)}, chiếm ${ky.pctBP.toFixed(1)}%. Định phí: ${dinhDangTienVND(ky.tongDP)}, chiếm ${ky.pctDP.toFixed(1)}%.`;
 
     return `
         <div style="margin-bottom:10px;color:#475569;font-size:12px;">
@@ -1980,6 +2027,9 @@ function taoBanPhanTichNhanhVC() {
                     <span>Tổng chi phí: <b>${dinhDangTienVND(ky.tongCP)}</b> · Biến phí: <b>${dinhDangTienVND(ky.tongBP)}</b> (${ky.pctBP.toFixed(1)}%) · Định phí: <b>${dinhDangTienVND(ky.tongDP)}</b> (${ky.pctDP.toFixed(1)}%)</span>
                     ${taoNutLoaHtml(dongTongQuanCauTruc)}
                 </div>
+                <div style="margin-top:4px;font-size:12px;color:#0f766e;">
+                    Chi phí kỳ chiếm <b>${cpChiemTongDtStr}</b> tổng doanh thu (${dinhDangTienTrieu(ky.tongDT)}) · CP/DT ngành/kỳ: <b>${ky.pctDT.toFixed(1)}%</b>
+                </div>
                 ${renderNhanXetBox(danhGia.cauTrucPhi)}
             </div>
             <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#ffffff;">
@@ -1991,6 +2041,7 @@ function taoBanPhanTichNhanhVC() {
                 ${kmMetricsHtml}
             </div>
             ${chiTietXeHtml}
+            ${donNhoHtml}
         </div>
     `;
 }
