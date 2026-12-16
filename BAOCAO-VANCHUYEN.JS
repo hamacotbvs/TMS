@@ -453,6 +453,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
 
     const tbody = document.getElementById("tbodyBcVcMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
+    const tongDtCaNam = dtTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
 
     let html = "";
@@ -473,6 +474,27 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
     }
     html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
+
+    // Dòng Tổng doanh thu
+    html += `<tr style="background:#f0fdf4;font-weight:700;color:#14532d;"><td>Tổng doanh thu</td>`;
+    for (let m = 0; m < 12; m++) {
+        const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+        html += `<td ${cls}>${dinhDangSoBang(dtTheoThang[m])}</td>`;
+    }
+    html += `<td>${dinhDangSoBang(tongDtCaNam)}</td><td>${tongDtCaNam > 0 ? "100%" : "-"}</td></tr>`;
+
+    // Dòng Chi phí / Doanh thu
+    const cpTrenDtCaNam = tongDtCaNam > 0 ? ((tongCaNam / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
+    html += `<tr style="background:#fffbeb;font-weight:700;color:#92400e;"><td>Chi phí / Doanh thu</td>`;
+    for (let m = 0; m < 12; m++) {
+        const cls = m === colHighlight ? 'class="bc-col-active"' : "";
+        const dtM = Number(dtTheoThang[m]) || 0;
+        const cpM = Number(tongTheoThang[m]) || 0;
+        const tyLeM = dtM > 0 ? ((cpM / dtM) * 100).toFixed(1) + "%" : "-";
+        html += `<td ${cls}>${tyLeM}</td>`;
+    }
+    html += `<td>${cpTrenDtCaNam}</td><td>${cpTrenDtCaNam}</td></tr>`;
+
     tbody.innerHTML = html;
 
     // 1. Biểu đồ Diễn biến 12 tháng
