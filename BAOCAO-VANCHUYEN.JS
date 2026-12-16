@@ -465,6 +465,14 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     }
 
     const tbody = document.getElementById("tbodyBcVcMatrix");
+    const theadRow = tbody?.closest("table")?.querySelector("thead tr");
+    if (theadRow && !theadRow.querySelector('[data-col="cp-dt"]')) {
+        const thCpDt = document.createElement("th");
+        thCpDt.setAttribute("data-col", "cp-dt");
+        thCpDt.textContent = "CP/DT";
+        theadRow.appendChild(thCpDt);
+    }
+
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
     const tongDtCaNam = dtTheoThang.reduce((a, b) => a + b, 0);
     const colHighlight = thangChon !== "ALL" ? Number(thangChon) - 1 : -1;
@@ -473,31 +481,33 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     danhMuc.forEach((cat) => {
         const sumRow = cat.thang.reduce((a, b) => a + b, 0);
         const tyTrong = tongCaNam > 0 ? ((sumRow / tongCaNam) * 100).toFixed(1) + "%" : "0%";
+        const cpTrenDtRow = tongDtCaNam > 0 ? ((sumRow / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
         html += `<tr><td>${cat.ten}</td>`;
         for (let m = 0; m < 12; m++) {
             const cls = m === colHighlight ? 'class="bc-col-active"' : "";
             html += `<td ${cls}>${dinhDangSoBang(cat.thang[m])}</td>`;
         }
-        html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td></tr>`;
+        html += `<td style="font-weight:700;">${dinhDangSoBang(sumRow)}</td><td>${tyTrong}</td><td>${cpTrenDtRow}</td></tr>`;
     });
 
+    const cpTrenDtCaNam = tongDtCaNam > 0 ? ((tongCaNam / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
     html += `<tr class="bc-row-total"><td>TỔNG CỘNG CHI PHÍ VẬN CHUYỂN</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
         html += `<td ${cls}>${dinhDangSoBang(tongTheoThang[m])}</td>`;
     }
-    html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td></tr>`;
+    html += `<td>${dinhDangSoBang(tongCaNam)}</td><td>${tongCaNam > 0 ? "100%" : "0%"}</td><td>${cpTrenDtCaNam}</td></tr>`;
 
     // Dòng Tổng doanh thu (không in đậm)
+    const dtTrenDtCaNam = tongDtCaNam > 0 ? "100.0%" : "-";
     html += `<tr style="background:#f0fdf4;color:#14532d;"><td>Tổng doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
         html += `<td ${cls}>${dinhDangSoBang(dtTheoThang[m])}</td>`;
     }
-    html += `<td>${dinhDangSoBang(tongDtCaNam)}</td><td>${tongDtCaNam > 0 ? "100%" : "-"}</td></tr>`;
+    html += `<td>${dinhDangSoBang(tongDtCaNam)}</td><td>${tongDtCaNam > 0 ? "100%" : "-"}</td><td>${dtTrenDtCaNam}</td></tr>`;
 
     // Dòng Chi phí / Doanh thu (không in đậm)
-    const cpTrenDtCaNam = tongDtCaNam > 0 ? ((tongCaNam / tongDtCaNam) * 100).toFixed(1) + "%" : "-";
     html += `<tr style="background:#fffbeb;color:#92400e;"><td>Chi phí / Doanh thu</td>`;
     for (let m = 0; m < 12; m++) {
         const cls = m === colHighlight ? 'class="bc-col-active"' : "";
@@ -506,7 +516,7 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         const tyLeM = dtM > 0 ? ((cpM / dtM) * 100).toFixed(1) + "%" : "-";
         html += `<td ${cls}>${tyLeM}</td>`;
     }
-    html += `<td>${cpTrenDtCaNam}</td><td>${cpTrenDtCaNam}</td></tr>`;
+    html += `<td>${cpTrenDtCaNam}</td><td>${cpTrenDtCaNam}</td><td>-</td></tr>`;
 
     tbody.innerHTML = html;
 
