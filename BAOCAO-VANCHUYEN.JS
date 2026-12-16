@@ -326,7 +326,6 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
     const { danhMuc, tongTheoThang, bienPhiTheoThang, dinhPhiTheoThang, doanhThu: dtTheoThang, km: kmTheoThang } = tongHopMaTranVC(duLieuNam);
 
     let tongCP = 0, tongBP = 0, tongDP = 0, tongDT = 0, tongKm = 0;
-    let moTaSoSanh = "Tổng hợp 12 tháng trong năm";
 
     if (thangChon === "ALL") {
         tongCP = tongTheoThang.reduce((a, b) => a + b, 0);
@@ -341,25 +340,21 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
         tongDP = dinhPhiTheoThang[idx];
         tongDT = dtTheoThang[idx];
         tongKm = kmTheoThang[idx];
-        if (idx > 0 && tongTheoThang[idx - 1] > 0) {
-            const pct = (((tongCP - tongTheoThang[idx - 1]) / tongTheoThang[idx - 1]) * 100).toFixed(1);
-            moTaSoSanh = `So với Tháng ${idx}: ${Number(pct) > 0 ? "+" : ""}${pct}%`;
-        } else {
-            moTaSoSanh = `Chi tiết riêng Tháng ${thangChon}`;
-        }
     }
 
+    const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
     document.getElementById("bcVcKpiTong").textContent = dinhDangTienVND(tongCP);
-    document.getElementById("bcVcKpiTongSub").textContent = moTaSoSanh;
+    document.getElementById("bcVcKpiTongSub").textContent = `Chiếm ${tyLeDT}% doanh thu (${dinhDangTienVND(tongDT)})`;
     document.getElementById("bcVcKpiBienPhi").textContent = dinhDangTienVND(tongBP);
     document.getElementById("bcVcKpiBienPhiSub").textContent = `Chiếm ${tongCP > 0 ? ((tongBP / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
     document.getElementById("bcVcKpiDinhPhi").textContent = dinhDangTienVND(tongDP);
     document.getElementById("bcVcKpiDinhPhiSub").textContent = `Chiếm ${tongCP > 0 ? ((tongDP / tongCP) * 100).toFixed(1) : 0}% tổng chi phí`;
 
     const donGiaKm = tongKm > 0 ? Math.round(tongCP / tongKm).toLocaleString("vi-VN") : "0";
-    const tyLeDT = tongDT > 0 ? ((tongCP / tongDT) * 100).toFixed(1) : "0.0";
-    document.getElementById("bcVcKpiDonGia").textContent = `${donGiaKm} đ/km`;
-    document.getElementById("bcVcKpiTyLeDT").textContent = `Chiếm ${tyLeDT}% doanh thu (${Math.round(tongKm).toLocaleString("vi-VN")} km)`;
+    const donGiaDpKm = tongKm > 0 ? Math.round(tongDP / tongKm).toLocaleString("vi-VN") : "0";
+    const donGiaBpKm = tongKm > 0 ? Math.round(tongBP / tongKm).toLocaleString("vi-VN") : "0";
+    document.getElementById("bcVcKpiDonGia").textContent = `${donGiaKm} đ/km (${Math.round(tongKm).toLocaleString("vi-VN")} km)`;
+    document.getElementById("bcVcKpiTyLeDT").textContent = `Định phí: ${donGiaDpKm}đ/km Biến phí: ${donGiaBpKm}đ/km`;
 
     const tbody = document.getElementById("tbodyBcVcMatrix");
     const tongCaNam = tongTheoThang.reduce((a, b) => a + b, 0);
@@ -870,8 +865,12 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
                 noteBar4El.id = "ghiChuChartBcVcBar4";
                 canvasBar4El.parentElement.insertAdjacentElement("afterend", noteBar4El);
             }
+            const tongSonBar4 = bar4SonValues.reduce((a, b) => a + (Number(b) || 0), 0);
+            const tongTbvsBar4 = bar4TbvsValues.reduce((a, b) => a + (Number(b) || 0), 0);
+            const sonBar4Tr = Math.round(tongSonBar4 / 1000000).toLocaleString("vi-VN") + "tr";
+            const tbvsBar4Tr = Math.round(tongTbvsBar4 / 1000000).toLocaleString("vi-VN") + "tr";
             noteBar4El.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; justify-content: center; align-items: center; gap: 16px;";
-            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS</span>`;
+            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${sonBar4Tr})</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${tbvsBar4Tr})</span>`;
         }
     }
 
