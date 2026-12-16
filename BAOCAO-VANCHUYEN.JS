@@ -875,10 +875,22 @@ function renderGiaoDienBaoCaoVC(duLieuNam, duLieuBaNganh = null) {
             }
             const tongSonBar4 = bar4SonValues.reduce((a, b) => a + (Number(b) || 0), 0);
             const tongTbvsBar4 = bar4TbvsValues.reduce((a, b) => a + (Number(b) || 0), 0);
-            const sonBar4Tr = Math.round(tongSonBar4 / 1000000).toLocaleString("vi-VN") + "tr";
-            const tbvsBar4Tr = Math.round(tongTbvsBar4 / 1000000).toLocaleString("vi-VN") + "tr";
-            noteBar4El.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; justify-content: center; align-items: center; gap: 16px;";
-            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${sonBar4Tr})</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${tbvsBar4Tr})</span>`;
+            const tongHaiNganhBar4 = tongSonBar4 + tongTbvsBar4;
+
+            const sonTr = Math.round(tongSonBar4 / 1000000).toLocaleString("vi-VN") + "tr";
+            const tbvsTr = Math.round(tongTbvsBar4 / 1000000).toLocaleString("vi-VN") + "tr";
+
+            const pctSonBar4 = tongHaiNganhBar4 > 0 ? ((tongSonBar4 / tongHaiNganhBar4) * 100).toFixed(1) : "0.0";
+            const pctTbvsBar4 = tongHaiNganhBar4 > 0 ? ((tongTbvsBar4 / tongHaiNganhBar4) * 100).toFixed(1) : "0.0";
+
+            const dtSonKy = duLieuBaNganh?.son ? layTongNhomTheoKy(duLieuBaNganh.son.doanhThu) : (nganhChon === "Sơn" ? tongDT : 0);
+            const dtTbvsKy = duLieuBaNganh?.tbvs ? layTongNhomTheoKy(duLieuBaNganh.tbvs.doanhThu) : (nganhChon === "TBVS" ? tongDT : 0);
+
+            const sonDtTr = Math.round(dtSonKy / 1000000).toLocaleString("vi-VN") + "tr DT";
+            const tbvsDtTr = Math.round(dtTbvsKy / 1000000).toLocaleString("vi-VN") + "tr DT";
+
+            noteBar4El.style.cssText = "margin-top: 6px; font-size: 11.5px; color: #475569; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px;";
+            noteBar4El.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#3498db;border-radius:2px;"></span>Sơn (${sonTr} chiếm ${pctSonBar4}% ${sonDtTr})</span><span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:9px;height:9px;background:#e74c3c;border-radius:2px;"></span>TBVS (${tbvsTr} chiếm ${pctTbvsBar4}% ${tbvsDtTr})</span>`;
         }
     }
 
