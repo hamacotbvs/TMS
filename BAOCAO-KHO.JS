@@ -174,7 +174,7 @@ async function taiDuLieuChiPhiKhoNam(namCanLay, batBuocTaiLai = false, nganhEpBu
     const loadingEl = document.getElementById("loadingBaoCaoKho");
     if (loadingEl) {
         loadingEl.style.display = "block";
-        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tải dữ liệu chi phí kho năm ${namCanLay}...`;
+        loadingEl.innerHTML = `<i class="fa fa-spinner fa-spin"></i> Đang tính toán dữ liệu trên máy chủ...`;
     }
     const doanhThu = Array(12).fill(0);
     const records = [];
