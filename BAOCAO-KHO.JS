@@ -337,9 +337,9 @@ function renderGiaoDienBaoCaoKho(duLieuNam, duLieuBaNganh = null) {
     if (kpiTong) kpiTong.textContent = dinhDangTienVND(tongCP);
     if (kpiTongSub) kpiTongSub.textContent = moTaSoSanh;
     if (kpiBienPhi) kpiBienPhi.textContent = dinhDangTienVND(tongBP);
-    if (kpiBienPhiSub) kpiBienPhiSub.textContent = `Chiếm ${pctBP}% tổng CP, Chiếm ${pctBpDt}% tổng DT`;
+    if (kpiBienPhiSub) kpiBienPhiSub.innerHTML = `<b>Biến phí/∑ phí:</b> ${pctBP}% <b>Biến phí/DT:</b> ${pctBpDt}%`;
     if (kpiDinhPhi) kpiDinhPhi.textContent = dinhDangTienVND(tongDP);
-    if (kpiDinhPhiSub) kpiDinhPhiSub.textContent = `Chiếm ${pctDP}% tổng CP, Chiếm ${pctDpDt}% tổng DT`;
+    if (kpiDinhPhiSub) kpiDinhPhiSub.innerHTML = `<b>Định phí/∑ phí:</b> ${pctDP}% <b>Định phí/DT:</b> ${pctDpDt}%`;
 
     const maTranTongHop = tongHopMaTranKho(duLieuNam);
     const layTongNhomTheoKy = (arr12) => {
