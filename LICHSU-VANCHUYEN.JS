@@ -1333,7 +1333,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
   if (!s) return "";
   s = s.replace(/-11-26/gi, "");
   s = s.replace(/41-41-XKHG00/gi, "");
-  s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
+  s = s.replace(/^[-\s_]+|[-\s_]+$/g, "");
   if (!s) return "HG";
   if (!/^HG/i.test(s)) {
     s = `HG${s}`;
@@ -2017,7 +2017,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
     alert("Có lỗi xảy ra khi tổng hợp dữ liệu bảng kê: " + err.message);
   } finally {
     if (btnPdf) {
-      btnPdf.innerHTML = oldText || '🖨️';
+      btnPdf.innerHTML = oldText;
       btnPdf.disabled = false;
     }
   }
