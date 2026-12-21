@@ -455,7 +455,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const yyyy_mm_dd = `${y}-${m}-${d}`;
 
     const timeForId = thoiGianBatDau ? thoiGianBatDau : "00:00:00";
-    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/.\s\#\$\[\]]/g, "_");
+    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[/.#\$\[\]\s]/g, "_");
 
     const tgBatDauFull = thoiGianBatDau ? `${ngayChuan} ${thoiGianBatDau}` : "";
     const tgKetThucFull = thoiGianKetThuc ? `${ngayChuan} ${thoiGianKetThuc}` : "";
@@ -873,7 +873,7 @@ function generatePhanBoXeRecords(tuyenDuongList, ptList, cocauList) {
   Object.values(vehicleMonthBuckets)
     .sort((a, b) => a.ymKey.localeCompare(b.ymKey) || a.phuongTien.localeCompare(b.phuongTien))
     .forEach((b) => {
-      const safePhuongTienId = b.phuongTien.replace(/[\/.\#$\[\]\s]/g, "_");
+      const safePhuongTienId = b.phuongTien.replace(/[/.#$\[\]\s]/g, "_");
 
       const idLuongKm = `${b.ymKey}_${safePhuongTienId}_luongKm`;
       records.push({
@@ -1573,7 +1573,7 @@ async function mainSync() {
 
     for (const record of reportRows) {
       const rawId = `${record.doiTuong}_${record.vungTieuThu}_${record.htGiaoNhan}_${record.nganh}_${record.nam}`;
-      const docId = rawId.replace(/[\/.\s\#\$\[\]]/g, "_");
+      const docId = rawId.replace(/[/.#\$\[\]\s]/g, "_");
       const docRef = db.collection('KHACHHANGVUNG').doc(docId);
 
       reportBatch.set(docRef, record, { merge: true });
@@ -1615,6 +1615,4 @@ async function mainSync() {
   }
 }
 
-mainSync().catch((err) => {
-  console.error('❌ Lỗi nghiêm trọng:', err);
-});
+mainSync().catch(console.error);
