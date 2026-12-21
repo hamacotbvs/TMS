@@ -70,21 +70,31 @@ const TU_VIET_TAT_IN_HOA = new Set([
 
 function vietHoaChuCaiDau(str) {
   if (!str || typeof str !== "string") return "";
+
   const titleCased = str
     .trim()
     .replace(/\s+/g, " ")
     .toLocaleLowerCase("vi-VN")
-    .replace(/(^|\s|[-/,(\[\])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu, (match, prefix, ch) => {
-      return prefix + ch.toLocaleUpperCase("vi-VN");
-    });
+    .replace(
+      /(^|\s|[-/,(\[\]])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/giu,
+      (match, prefix = "", ch = "") => {
+        const p = typeof prefix === "string" ? prefix : "";
+        const c = typeof ch === "string" ? ch.toLocaleUpperCase("vi-VN") : "";
+        return p + c;
+      }
+    );
 
-  return titleCased.replace(/(^|[\s\-,/(\[\])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+)(?=$|[\s\-/.,)\]])/giu, (match, prefix, word) => {
-    const upperWord = word.toLocaleUpperCase("vi-VN");
-    if (TU_VIET_TAT_IN_HOA.has(upperWord)) {
-      return prefix + upperWord;
+  return titleCased.replace(
+    /(^|[\s\-,/(\[\]])([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+)(?=$|[\s\-/.,)\]])/giu,
+    (match, prefix = "", word = "") => {
+      if (typeof word !== "string") return match;
+      const upperWord = word.toLocaleUpperCase("vi-VN");
+      if (TU_VIET_TAT_IN_HOA.has(upperWord)) {
+        return (typeof prefix === "string" ? prefix : "") + upperWord;
+      }
+      return match;
     }
-    return match;
-  });
+  );
 }
 
 function layVungTieuThu(data) {
@@ -286,15 +296,16 @@ window.taiLichSuVanChuyen = async function(thangChon, namChon) {
   container.innerHTML = '<div style="text-align: center; padding: 20px; color: #94a3b8; font-size: 13px;"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu từ hệ thống...</div>';
 
   try {
+    const firestoreDb = window.db || db;
     const thangNum = parseInt(thangChon, 10);
     const namNum = parseInt(namChon, 10);
 
-    const thamChieuTuyenDuong = collection(db, "TUYENDUONG");
+    const thamChieuTuyenDuong = collection(firestoreDb, "TUYENDUONG");
     const q = query(thamChieuTuyenDuong, where("nam", "==", namNum), where("thang", "==", thangNum));
 
     const [querySnapshot, dieuChinhSnapshot] = await Promise.all([
       getDocs(q),
-      getDocs(collection(db, "TUYENDUONG-DIEUCHINH"))
+      getDocs(collection(firestoreDb, "TUYENDUONG-DIEUCHINH"))
     ]);
 
     let dieuChinhMap = {};
@@ -341,10 +352,9 @@ window.taiLichSuVanChuyen = async function(thangChon, namChon) {
 
     window._cachedVanChuyenData = listData;
     hienThiDanhSachVanChuyen();
-
   } catch (error) {
     console.error("Lỗi tải lịch sử vận chuyển: ", error);
-    container.innerHTML = '<div style="text-align: center; padding: 20px; color: #ef4444; font-size: 13px;">Lỗi tải dữ liệu lịch sử vận chuyển!</div>';
+    container.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444; font-size: 13px;">Lỗi tải dữ liệu lịch sử vận chuyển: ${error.message || error}</div>`;
   }
 };
 
@@ -705,47 +715,28 @@ function hienThiDanhSachVanChuyen() {
       const vehicleHeader = document.createElement('div');
       vehicleHeader.style.cssText = `background: ${mauXe.badgeBg}; color: ${mauXe.textHeader}; padding: 3px 5px; border-radius: 4px; font-weight: 600; font-size: 11.5px; margin-bottom: 1px; display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden; width: 100%; box-sizing: border-box;`;
 
-      if (trip.isXeMay) {
-        vehicleHeader.innerHTML = `
-          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; margin-right: 6px;">
-            🏍️ <strong style="color: ${mauXe.tagColor};">${trip.phuongTien}</strong> <span style="color: #0369a1; font-weight: normal; font-size: 9.5px;">(${trip._tyLePhi}%DT)</span>
+      const iconXe = trip.isXeMay ? '🏍️' : '🚚';
+      const tenChuyen = trip.isXeMay ? trip.phuongTien : `${trip.phuongTien} Chuyến ${trip.soChuyen}`;
+
+      vehicleHeader.innerHTML = `
+        <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; margin-right: 6px;">
+          ${iconXe} <strong style="color: ${mauXe.tagColor};">${tenChuyen}</strong> <span style="color: #0369a1; font-weight: normal; font-size: 9.5px;">(${trip._tyLePhi}%DT)</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0px; line-height: 1.1; font-size: 9.5px; width: max-content; flex-shrink: 0;">
+          <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
+            <span style="text-align: center; font-size: 8.5px;">⏱️</span>
+            <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmDi}km</strong></span>
+            <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.textKmVe}</strong></span>
+            <span style="text-align: left;">∑: <strong style="color: #16a34a;">${odometerSum}</strong></span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 0px; line-height: 1.1; font-size: 9.5px; width: max-content; flex-shrink: 0;">
-            <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
-              <span style="text-align: center; font-size: 8.5px;">⏱️</span>
-              <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmDi}km</strong></span>
-              <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.textKmVe}</strong></span>
-              <span style="text-align: left;">∑: <strong style="color: #16a34a;">${odometerSum}</strong></span>
-            </div>
-            <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
-              <span style="text-align: center; font-size: 8.5px;">📍</span>
-              <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmChuyenDiVtracking}km</strong></span>
-              <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.kmChuyenVeVtracking}km</strong></span>
-              <span style="text-align: left;">∑: <strong style="color: #16a34a;">${trip.kmChuyenVtracking}km</strong></span>
-            </div>
+          <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
+            <span style="text-align: center; font-size: 8.5px;">📍</span>
+            <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmChuyenDiVtracking}km</strong></span>
+            <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.kmChuyenVeVtracking}km</strong></span>
+            <span style="text-align: left;">∑: <strong style="color: #16a34a;">${trip.kmChuyenVtracking}km</strong></span>
           </div>
-        `;
-      } else {
-        vehicleHeader.innerHTML = `
-          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; margin-right: 6px;">
-            🚚 <strong style="color: ${mauXe.tagColor};">${trip.phuongTien} Chuyến ${trip.soChuyen}</strong> <span style="color: #0369a1; font-weight: normal; font-size: 9.5px;">(${trip._tyLePhi}%DT)</span>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 0px; line-height: 1.1; font-size: 9.5px; width: max-content; flex-shrink: 0;">
-            <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
-              <span style="text-align: center; font-size: 8.5px;">⏱️</span>
-              <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmDi}km</strong></span>
-              <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.textKmVe}</strong></span>
-              <span style="text-align: left;">∑: <strong style="color: #16a34a;">${odometerSum}</strong></span>
-            </div>
-            <div style="display: grid; grid-template-columns: 16px 52px 52px 55px; align-items: center;">
-              <span style="text-align: center; font-size: 8.5px;">📍</span>
-              <span style="text-align: left;">Đi: <strong style="color: #0284c7;">${trip.kmChuyenDiVtracking}km</strong></span>
-              <span style="text-align: left;">Về: <strong style="color: #d97706;">${trip.kmChuyenVeVtracking}km</strong></span>
-              <span style="text-align: left;">∑: <strong style="color: #16a34a;">${trip.kmChuyenVtracking}km</strong></span>
-            </div>
-          </div>
-        `;
-      }
+        </div>
+      `;
       vehicleWrapper.appendChild(vehicleHeader);
 
       const vehicleSubHeader = document.createElement('div');
@@ -1075,13 +1066,13 @@ window.moBangDieuChinhVanChuyen = function(idsList = []) {
     btnLuu.textContent = "Đang lưu...";
 
     try {
+      const firestoreDb = window.db || db;
       await Promise.all(
         recordsToSave.map(rec =>
-          setDoc(doc(db, "TUYENDUONG-DIEUCHINH", rec.docId), rec.payload, { merge: true })
+          setDoc(doc(firestoreDb, "TUYENDUONG-DIEUCHINH", rec.docId), rec.payload, { merge: true })
         )
       );
 
-      // Cập nhật cache trên giao diện mà không sửa bảng TUYENDUONG
       const payloadById = {};
       recordsToSave.forEach(rec => {
         payloadById[rec.docId] = rec.payload;
@@ -1342,7 +1333,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
   if (!s) return "";
   s = s.replace(/-11-26/gi, "");
   s = s.replace(/41-41-XKHG00/gi, "");
-  s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
+  s = s.replace(/^[-\_\s]+|[-\_\s]+$/g, "");
   if (!s) return "HG";
   if (!/^HG/i.test(s)) {
     s = `HG${s}`;
@@ -1518,9 +1509,10 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
   };
 
   try {
+    const firestoreDb = window.db || db;
     // 1. Lấy cấu hình PHUONGTIEN và dữ liệu đổ thêm từ NHIENLIEU
-    const qPt = query(collection(db, "PHUONGTIEN"), where("bienSo", "==", bienSoChon));
-    const qNl = query(collection(db, "NHIENLIEU"), where("bienSo", "==", bienSoChon));
+    const qPt = query(collection(firestoreDb, "PHUONGTIEN"), where("bienSo", "==", bienSoChon));
+    const qNl = query(collection(firestoreDb, "NHIENLIEU"), where("bienSo", "==", bienSoChon));
     const [snapPt, snapNl] = await Promise.all([getDocs(qPt), getDocs(qNl)]);
 
     let dsCauHinhXe = [];
@@ -2020,7 +2012,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
       </html>
     `);
     printWindow.document.close();
-
   } catch (err) {
     console.error("Lỗi khi mở bảng kê:", err);
     alert("Có lỗi xảy ra khi tổng hợp dữ liệu bảng kê: " + err.message);
