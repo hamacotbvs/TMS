@@ -155,6 +155,63 @@ function layGiaTriKmKetThucSo(don) {
   return isNaN(num) ? Infinity : num;
 }
 
+function layThoiGianKetThucMs(don) {
+  const raw = don?.ketThucGiaoHang;
+  if (!raw) return Number.MAX_SAFE_INTEGER;
+  const s = String(raw).trim();
+  if (!s) return Number.MAX_SAFE_INTEGER;
+
+  const mVN = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+  if (mVN) {
+    const d = new Date(
+      Number(mVN[3]),
+      Number(mVN[2]) - 1,
+      Number(mVN[1]),
+      Number(mVN[4] || 0),
+      Number(mVN[5] || 0),
+      Number(mVN[6] || 0)
+    );
+    if (!isNaN(d.getTime())) return d.getTime();
+  }
+
+  const dISO = new Date(s.replace(" ", "T"));
+  if (!isNaN(dISO.getTime())) return dISO.getTime();
+
+  const timePart = s.split(" ").pop();
+  const parts = timePart.split(":").map(Number);
+  if (parts.length >= 2 && parts.every((n) => !isNaN(n))) {
+    return ((parts[0] * 60 + parts[1]) * 60 + (parts[2] || 0)) * 1000;
+  }
+
+  return Number.MAX_SAFE_INTEGER;
+}
+
+function layChotChanDong(don) {
+  if (don?.rowNumber !== undefined && don?.rowNumber !== null && don?.rowNumber !== "") {
+    const rn = Number(don.rowNumber);
+    if (!isNaN(rn)) return { type: "num", val: rn };
+  }
+  const key = String(don?.maPhieu || don?.id || "").trim();
+  return { type: "str", val: key };
+}
+
+function soSanhDonTheoKmVaUuTien(a, b) {
+  const kmA = layGiaTriKmKetThucSo(a);
+  const kmB = layGiaTriKmKetThucSo(b);
+  if (kmA !== kmB) return kmA - kmB;
+
+  const tA = layThoiGianKetThucMs(a);
+  const tB = layThoiGianKetThucMs(b);
+  if (tA !== tB) return tA - tB;
+
+  const idA = layChotChanDong(a);
+  const idB = layChotChanDong(b);
+  if (idA.type === "num" && idB.type === "num" && idA.val !== idB.val) {
+    return idA.val - idB.val;
+  }
+  return String(idA.val).localeCompare(String(idB.val), "vi", { numeric: true });
+}
+
 // PHẦN 3: TÍNH TOÁN KHOẢNG CÁCH GPS VÀ GIAO DIỆN XE
 function tinhKhoangCachNoiBo(lat1, lon1, lat2, lon2) {
   if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2) || (lat1 === 0 && lon1 === 0) || (lat2 === 0 && lon2 === 0)) {
@@ -455,7 +512,6 @@ function hienThiDanhSachVanChuyen() {
       if (!nhomKey.toLowerCase().includes(tuKhoa)) return;
     }
 
-    // ĐẶC BIỆT CHO TAB CHỜ: Lấy trực tiếp trường vungTieuThu. Nếu là gửi chành thì gộp chung vào "Cần Thơ"
     if (window._currentTabVanChuyen === 'cho') {
       let vungGoc = (data.vungTieuThu && data.vungTieuThu.trim() !== "") ? data.vungTieuThu.trim() : "---";
       const htGiaoNhan = data.htGiaoNhan ? data.htGiaoNhan.toLowerCase() : "";
@@ -550,7 +606,7 @@ function hienThiDanhSachVanChuyen() {
       kmVeNum = ketQuaSapXep.tongKmVe;
       textKmVe = kmVeNum + "km";
     } else {
-      trip.dons.sort((a, b) => layGiaTriKmKetThucSo(a) - layGiaTriKmKetThucSo(b));
+      trip.dons.sort(soSanhDonTheoKmVaUuTien);
       trip.dons.forEach((don, i) => { don._thuTu = i + 1; don._kmTinhToan = 0; });
 
       if (trip.dons.length > 0) {
@@ -1202,7 +1258,6 @@ document.addEventListener('DOMContentLoaded', function() {
     selectPhuongTien.parentNode.insertBefore(inputTimKiemTuDo, selectPhuongTien.nextSibling);
   }
 
-  // Tự động chèn nút icon máy in cạnh nút Tải
   if (btnTaiDuLieu && btnTaiDuLieu.parentNode && !document.getElementById('btnXuatPdfBangKe')) {
     const btnXuatPdf = document.createElement('button');
     btnXuatPdf.id = 'btnXuatPdfBangKe';
@@ -1333,7 +1388,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
   if (!s) return "";
   s = s.replace(/-11-26/gi, "");
   s = s.replace(/41-41-XKHG00/gi, "");
-  s = s.replace(/^[-\s_]+|[-\s_]+$/g, "");
+  s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
   if (!s) return "HG";
   if (!/^HG/i.test(s)) {
     s = `HG${s}`;
@@ -1510,7 +1565,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
 
   try {
     const firestoreDb = window.db || db;
-    // 1. Lấy cấu hình PHUONGTIEN và dữ liệu đổ thêm từ NHIENLIEU
     const qPt = query(collection(firestoreDb, "PHUONGTIEN"), where("bienSo", "==", bienSoChon));
     const qNl = query(collection(firestoreDb, "NHIENLIEU"), where("bienSo", "==", bienSoChon));
     const [snapPt, snapNl] = await Promise.all([getDocs(qPt), getDocs(qNl)]);
@@ -1549,7 +1603,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
     const dinhMucHienThi = Number(cauHinhKy.dinhMuc) || 0.16;
     const nguongNoiO = Number(cauHinhKy.noiO) || 60;
 
-    // Gom nhiên liệu đổ thêm theo ngày hiển thị (DD/MM/YYYY) trong kỳ báo cáo
     let mapDoThemTheoNgay = {};
     let tongDoThemLit = 0;
     snapNl.forEach(docSnap => {
@@ -1569,7 +1622,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
       mapDoThemTheoNgay[ngayKey].soLit += soLitNum;
     });
 
-    // 2. Lấy dữ liệu TUYENDUONG từ bộ nhớ tạm (cache); nếu chưa có thì tải theo tháng/năm đang chọn
     if (!Array.isArray(window._cachedVanChuyenData)) {
       await window.taiLichSuVanChuyen(thangNum, namNum);
     }
@@ -1616,7 +1668,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
     });
 
     dsChuyenTrongKy.forEach((chuyen, idx) => {
-      chuyen.dons.sort((a, b) => layGiaTriKmKetThucSo(a) - layGiaTriKmKetThucSo(b));
+      chuyen.dons.sort(soSanhDonTheoKmVaUuTien);
       chuyen.kmDi = tinhKmDiCuaChuyen(chuyen.dons);
       const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
       chuyen.kmVe = tinhKmVeCuaChuyen(chuyen, dsChuyenTrongKy[idx + 1], isLastTripInPeriod, cauHinhKySau);
@@ -1625,7 +1677,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
 
     const dongHoKmDauKy = Math.round(kmDauKyGoc);
 
-    // 3. Xử lý từng chuyến: ghi thẳng "DD/MM/YYYY - CHUYẾN X" vào cột Nơi giao, điền ĐỔ THÊM và TỒN trên hàng tổng của ngày đó
     let bangKeRows = [];
     let tongKmNoiO = 0;
     let tongKmTinh = 0;
@@ -1788,7 +1839,6 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
       bangKeRows.push({ noiGiao: "&nbsp;", km: "", kmFire: "", tieuThu: "", doThem: "", ton: "", chungTu: "" });
     }
 
-    // 4. Tạo giao diện HTML chuẩn A4 và mở trang xem (không tự gọi in)
     const rowsHtml = bangKeRows.map(r => {
       const isNegative =
         (typeof r.kmNum === 'number' && r.kmNum < 0) ||
