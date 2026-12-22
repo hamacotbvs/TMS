@@ -2050,4 +2050,4 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
       btnPdf.disabled = false;
     }
   }
-};
+}; 
