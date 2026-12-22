@@ -528,9 +528,22 @@ function hienThiDanhSachVanChuyen() {
     return timeA.localeCompare(timeB);
   });
 
+  // BƯỚC 1: Sắp xếp đơn cho TẤT CẢ các chuyến trước khi tính kmDi / kmVe
+  allTripsArray.forEach((trip) => {
+    const laNhomChuaGiao = trip.ngay.includes("Chưa giao");
+    if (window._currentTabVanChuyen !== 'cho' && !laNhomChuaGiao) {
+      trip.dons.sort(soSanhDonTheoKmVaThoiGian);
+      trip.dons.forEach((don, i) => {
+        don._thuTu = i + 1;
+        don._kmTinhToan = 0;
+      });
+    }
+  });
+
   const LAT_KHO = 9.9234;
   const LON_KHO = 105.1245;
 
+  // BƯỚC 2: Tính kmDi, kmVe và tổng hợp chuyến
   for (let idx = 0; idx < allTripsArray.length; idx++) {
     let trip = allTripsArray[idx];
     const laNhomChuaGiao = trip.ngay.includes("Chưa giao");
@@ -564,9 +577,6 @@ function hienThiDanhSachVanChuyen() {
       kmVeNum = ketQuaSapXep.tongKmVe;
       textKmVe = kmVeNum + "km";
     } else {
-      trip.dons.sort(soSanhDonTheoKmVaThoiGian);
-      trip.dons.forEach((don, i) => { don._thuTu = i + 1; don._kmTinhToan = 0; });
-
       if (trip.dons.length > 0) {
         const donDau = trip.dons[0];
         const donCuoi = trip.dons[trip.dons.length - 1];
@@ -1347,7 +1357,7 @@ function chuanHoaMaPhieuChungTu(maPhieuRaw) {
   if (!s) return "";
   s = s.replace(/-11-26/gi, "");
   s = s.replace(/41-41-XKHG00/gi, "");
-  s = s.replace(/^[\-_\s]+|[\-_\s]+$/g, "");
+  s = s.replace(/^[-_\s]+|[-_\s]+$/g, "");
   if (!s) return "HG";
   if (!/^HG/i.test(s)) {
     s = `HG${s}`;
@@ -1629,8 +1639,13 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
       return a.soChuyen - b.soChuyen;
     });
 
-    dsChuyenTrongKy.forEach((chuyen, idx) => {
+    // BƯỚC 1: Sắp xếp đơn cho TẤT CẢ các chuyến trong kỳ trước
+    dsChuyenTrongKy.forEach((chuyen) => {
       chuyen.dons.sort(soSanhDonTheoKmVaThoiGian);
+    });
+
+    // BƯỚC 2: Sau đó mới tính kmDi, kmVe, kmChuyen
+    dsChuyenTrongKy.forEach((chuyen, idx) => {
       chuyen.kmDi = tinhKmDiCuaChuyen(chuyen.dons);
       const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
       chuyen.kmVe = tinhKmVeCuaChuyen(chuyen, dsChuyenTrongKy[idx + 1], isLastTripInPeriod, cauHinhKySau);
@@ -2031,7 +2046,7 @@ window.xuatPdfBangKeVanChuyen = async function(kyChon = '01-15') {
     alert("Có lỗi xảy ra khi tổng hợp dữ liệu bảng kê: " + err.message);
   } finally {
     if (btnPdf) {
-      btnPdf.innerHTML = oldText;
+      btnPdf.innerHTML = oldText || '🖨️';
       btnPdf.disabled = false;
     }
   }
