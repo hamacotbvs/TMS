@@ -356,6 +356,10 @@ async function fetchTuyenDuongDieuChinh() {
       }
     });
     adjustMap[doc.id] = cleaned;
+    const mp = cleaned.maPhieu ? String(cleaned.maPhieu).trim() : "";
+    if (mp && !adjustMap[mp]) {
+      adjustMap[mp] = cleaned;
+    }
   });
   return adjustMap;
 }
@@ -455,7 +459,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const yyyy_mm_dd = `${y}-${m}-${d}`;
 
     const timeForId = thoiGianBatDau ? thoiGianBatDau : "00:00:00";
-    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[/\.#\$\[\]\s]/g, "_");
+    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[.#$\[\]\s]/g, "_");
 
     const tgBatDauFull = thoiGianBatDau ? `${ngayChuan} ${thoiGianBatDau}` : "";
     const tgKetThucFull = thoiGianKetThuc ? `${ngayChuan} ${thoiGianKetThuc}` : "";
@@ -888,7 +892,7 @@ function generatePhanBoXeRecords(tuyenDuongList, ptList, cocauList) {
   Object.values(vehicleMonthBuckets)
     .sort((a, b) => a.ymKey.localeCompare(b.ymKey) || a.phuongTien.localeCompare(b.phuongTien))
     .forEach((b) => {
-      const safePhuongTienId = b.phuongTien.replace(/[/\.#\$\[\]\s]/g, "_");
+      const safePhuongTienId = b.phuongTien.replace(/[.#$\[\]\s]/g, "_");
 
       const idLuongKm = `${b.ymKey}_${safePhuongTienId}_luongKm`;
       records.push({
@@ -1025,9 +1029,13 @@ function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
       return a.soChuyen - b.soChuyen;
     });
 
-    dsChuyenTrongKy.forEach((chuyen, idx) => {
+    // BƯỚC 1: Sắp xếp đơn cho TẤT CẢ các chuyến trước khi tính kmDi / kmVe
+    dsChuyenTrongKy.forEach((chuyen) => {
       chuyen.dons.sort(soSanhDonTheoKmVaThoiGian);
+    });
 
+    // BƯỚC 2: Tính kmDi, kmVe, kmChuyen và kmKhach
+    dsChuyenTrongKy.forEach((chuyen, idx) => {
       let kmDi = 0;
       if (chuyen.dons.length > 0) {
         const donDau = chuyen.dons[0];
@@ -1175,16 +1183,17 @@ async function mainSync() {
     const dieuChinhMap = await fetchTuyenDuongDieuChinh();
     let adjustedCount = 0;
 
-    Object.entries(dieuChinhMap).forEach(([maPhieu, adjData]) => {
-      if (routeDataMap[maPhieu]) {
-        Object.assign(routeDataMap[maPhieu], adjData);
+    Object.entries(routeDataMap).forEach(([maPhieu, routeItem]) => {
+      const adjData = dieuChinhMap[maPhieu];
+      if (adjData) {
+        Object.assign(routeItem, adjData);
 
-        const rawNgay = routeDataMap[maPhieu].batDauGiaoHang || routeDataMap[maPhieu].ketThucGiaoHang || routeDataMap[maPhieu].ngayxuatKho || "";
+        const rawNgay = routeItem.batDauGiaoHang || routeItem.ketThucGiaoHang || routeItem.ngayxuatKho || "";
         if (rawNgay && rawNgay.includes("/")) {
-          routeDataMap[maPhieu].ngayThangNam = rawNgay.split(" ")[0];
-          const parts = routeDataMap[maPhieu].ngayThangNam.split("/");
-          if (parts[1]) routeDataMap[maPhieu].thang = parseInt(parts[1], 10);
-          if (parts[2]) routeDataMap[maPhieu].nam = parseInt(parts[2], 10);
+          routeItem.ngayThangNam = rawNgay.split(" ")[0];
+          const parts = routeItem.ngayThangNam.split("/");
+          if (parts[1]) routeItem.thang = parseInt(parts[1], 10);
+          if (parts[2]) routeItem.nam = parseInt(parts[2], 10);
         }
         adjustedCount++;
       }
@@ -1580,7 +1589,7 @@ async function mainSync() {
 
     for (const record of reportRows) {
       const rawId = `${record.doiTuong}_${record.vungTieuThu}_${record.htGiaoNhan}_${record.nganh}_${record.nam}`;
-      const docId = rawId.replace(/[/\.#\$\[\]\s]/g, "_");
+      const docId = rawId.replace(/[.#$\[\]\s]/g, "_");
       const docRef = db.collection('KHACHHANGVUNG').doc(docId);
 
       reportBatch.set(docRef, record, { merge: true });
@@ -1616,10 +1625,12 @@ async function mainSync() {
       await pbBatch.commit();
     }
     console.log(`🎉 HOÀN TẤT: Đã cập nhật thành công ${phanBoRecords.length} dòng phân bổ lên 'PHANBOXE'!`);
-
   } catch (err) {
-    console.error(`❌ Lỗi đồng bộ Tuyến Đường & Tra cứu chéo:`, err.message);
+    console.error(`❌ Lỗi đồng bộ Tuyến Đường:`, err);
+    throw err;
   }
 }
 
-mainSync();
+mainSync()
+  .then(() => process.exit(0))
+  .catch(() => process.exit(1));
