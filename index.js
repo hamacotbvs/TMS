@@ -1566,7 +1566,40 @@ async function fetchChiPhiCoDinhMap(allowedVehiclesSet = null) {
   return map;
 }
 
-function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap, allowedVehiclesSet = null) {
+function buildNhienLieuThangMap(nhienLieuList = [], allowedVehiclesSet = null) {
+  const map = new Map();
+
+  (nhienLieuList || []).forEach((nl) => {
+    const bienSoRaw = String(nl.bienSo || nl.phuongTien || "").trim().toUpperCase();
+    const bienSoKey = chuanHoaBienSoChiphiVC(bienSoRaw);
+    if (!bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+
+    const dateObj = nl._dateDo || parseDateObjVN(nl.ngayDo || nl.ngay || "");
+    const nam = Number(nl.nam) || (dateObj ? dateObj.getFullYear() : 0);
+    const thang = Number(nl.thang) || (dateObj ? dateObj.getMonth() + 1 : 0);
+    if (!nam || !thang || thang < 1 || thang > 12) return;
+
+    const thanhTien = Number(
+      nl.thanhTien ?? nl.tongTien ?? nl.soTien ?? ((Number(nl.soLit) || 0) * (Number(nl.donGia) || 0))
+    ) || 0;
+
+    const key = `${nam}_${thang}_${bienSoKey}`;
+    if (!map.has(key)) {
+      map.set(key, { bienSoGoc: bienSoRaw, nam, thang, tien: 0 });
+    }
+    map.get(key).tien += thanhTien;
+  });
+
+  return map;
+}
+
+function generateChiPhiVanChuyenTheoThang(
+  tuyenDuongList,
+  chiPhiCoDinhMap,
+  allowedVehiclesSet = null,
+  nhienLieuThangMap = new Map()
+) {
   const recordsMap = new Map();
 
   const getNganhSuffix = (nganh) => {
@@ -1643,6 +1676,16 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap, allow
     });
   });
 
+  nhienLieuThangMap.forEach((entry, key) => {
+    const [namStr, thangStr, bienSoKey] = key.split("_");
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+    const nam = Number(namStr);
+    const thang = Number(thangStr);
+    if (entry.tien) {
+      ensureRecord("ALL", bienSoKey, entry.bienSoGoc, thang, nam);
+    }
+  });
+
   (tuyenDuongList || []).forEach((don) => {
     if (!laDonDaGiaoHopLe(don)) return;
     const nam = Number(don.nam);
@@ -1663,7 +1706,9 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap, allow
     const targets = [nganh, "ALL"];
     targets.forEach((targetNganh) => {
       const rec = ensureRecord(targetNganh, bienSoKey, bienSoRaw, thang, nam);
-      rec.nhienLieu += Number(don.dauThanhTien) || 0;
+      if (targetNganh !== "ALL") {
+        rec.nhienLieu += Number(don.dauThanhTien) || 0;
+      }
       rec.phiCauDuong += Number(don.BOT) || 0;
       rec.luongKm += (Number(don.luongKm) || 0) + (Number(don.phiTinh) || 0);
       rec.luongSanLuong += Number(don.luongSanLuong) || 0;
@@ -1675,6 +1720,11 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap, allow
 
   const records = [];
   recordsMap.forEach((rec) => {
+    if (rec.nganh === "ALL") {
+      const nlKey = `${rec.nam}_${rec.thang}_${chuanHoaBienSoChiphiVC(rec.bienSo)}`;
+      rec.nhienLieu = nhienLieuThangMap.get(nlKey)?.tien || 0;
+    }
+
     rec.nhienLieu = Math.round(rec.nhienLieu);
     rec.phiCauDuong = Math.round(rec.phiCauDuong);
     rec.luongKm = Math.round(rec.luongKm);
@@ -2213,10 +2263,15 @@ async function mainSync() {
     );
 
     const chiPhiCoDinhMap = await fetchChiPhiCoDinhMap(allowedVehiclesSet);
+    const nhienLieuThangMap = buildNhienLieuThangMap(
+      refDataPhanBo.nhienLieuList,
+      allowedVehiclesSet
+    );
     const chiPhiVanChuyenRecords = generateChiPhiVanChuyenTheoThang(
       tuyenDuongMemoryList,
       chiPhiCoDinhMap,
-      allowedVehiclesSet
+      allowedVehiclesSet,
+      nhienLieuThangMap
     );
 
     let vcBatch = db.batch();
