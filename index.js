@@ -1649,6 +1649,7 @@ function generateChiPhiVanChuyenTheoThang(
         nhienLieu: 0,
         phiCauDuong: 0,
         luongKm: 0,
+        phiTinh: 0,
         luongSanLuong: 0,
         tongChiPhiVanChuyen: 0,
         tongDoanhThu: 0,
@@ -1721,6 +1722,7 @@ function generateChiPhiVanChuyenTheoThang(
       }
       rec.phiCauDuong += Number(don.BOT) || 0;
       rec.luongKm += Number(don.luongKm) || 0;
+      rec.phiTinh += Number(don.phiTinh) || 0;
       rec.luongSanLuong += Number(don.luongSanLuong) || 0;
       rec.tongDoanhThu += Number(don.thanhTien) || 0;
       rec.tongSanLuong += sanLuongDon;
@@ -1746,6 +1748,7 @@ function generateChiPhiVanChuyenTheoThang(
     rec.nhienLieu = Math.round(rec.nhienLieu);
     rec.phiCauDuong = Math.round(rec.phiCauDuong);
     rec.luongKm = Math.round(rec.luongKm);
+    rec.phiTinh = Math.round(rec.phiTinh);
     rec.luongSanLuong = Math.round(rec.luongSanLuong);
     rec.tongDoanhThu = Math.round(rec.tongDoanhThu);
     rec.tongSanLuong = Number(rec.tongSanLuong.toFixed(2));
@@ -1759,6 +1762,7 @@ function generateChiPhiVanChuyenTheoThang(
       rec.nhienLieu +
       rec.phiCauDuong +
       rec.luongKm +
+      rec.phiTinh +
       rec.luongSanLuong
     );
 
