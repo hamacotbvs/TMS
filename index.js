@@ -1522,7 +1522,7 @@ function layTienDinhPhiTheoNganhVC(d, nganh) {
   return Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0) || 0;
 }
 
-async function fetchChiPhiCoDinhMap() {
+async function fetchChiPhiCoDinhMap(allowedVehiclesSet = null) {
   const snap = await db.collection("CHIPHI").get();
   const map = new Map();
 
@@ -1532,6 +1532,7 @@ async function fetchChiPhiCoDinhMap() {
     const thang = Number(d.thang);
     const bienSoKey = chuanHoaBienSoChiphiVC(d.phuongTien || d.bienSo);
     if (!nam || !thang || thang < 1 || thang > 12 || !bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
 
     const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
     const bucketKey = `${nam}_${thang}_${bienSoKey}`;
@@ -1565,7 +1566,7 @@ async function fetchChiPhiCoDinhMap() {
   return map;
 }
 
-function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
+function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap, allowedVehiclesSet = null) {
   const recordsMap = new Map();
 
   const getNganhSuffix = (nganh) => {
@@ -1617,6 +1618,7 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
         luongSanLuong: 0,
         tongChiPhiVanChuyen: 0,
         tongDoanhThu: 0,
+        tongSanLuong: 0,
         chiPhiTrenDoanhThu: 0,
         kmChuyen: 0,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -1627,6 +1629,7 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
 
   chiPhiCoDinhMap.forEach((entry, key) => {
     const [namStr, thangStr, bienSoKey] = key.split("_");
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
     const nam = Number(namStr);
     const thang = Number(thangStr);
     ["Sơn", "TBVS"].forEach((nganh) => {
@@ -1647,12 +1650,15 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
     const bienSoRaw = String(don.phuongTien || don.bienSo || "").trim().toUpperCase();
     const bienSoKey = chuanHoaBienSoChiphiVC(bienSoRaw);
     if (!nam || !thang || thang < 1 || thang > 12 || !bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
 
     const kho = String(don.khoXuat || "").trim();
     let nganh = "";
     if (kho === "41") nganh = "Sơn";
     else if (kho === "61" || kho === "69") nganh = "TBVS";
     else return;
+
+    const sanLuongDon = (Number(don.botTretKg) || 0) + (Number(don.sonTbvsKg) || 0);
 
     const targets = [nganh, "ALL"];
     targets.forEach((targetNganh) => {
@@ -1662,6 +1668,7 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
       rec.luongKm += (Number(don.luongKm) || 0) + (Number(don.phiTinh) || 0);
       rec.luongSanLuong += Number(don.luongSanLuong) || 0;
       rec.tongDoanhThu += Number(don.thanhTien) || 0;
+      rec.tongSanLuong += sanLuongDon;
       rec.kmChuyen += Number(don.kmChuyen) || 0;
     });
   });
@@ -1673,6 +1680,7 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
     rec.luongKm = Math.round(rec.luongKm);
     rec.luongSanLuong = Math.round(rec.luongSanLuong);
     rec.tongDoanhThu = Math.round(rec.tongDoanhThu);
+    rec.tongSanLuong = Number(rec.tongSanLuong.toFixed(2));
     rec.kmChuyen = Number(rec.kmChuyen.toFixed(2));
 
     rec.tongChiPhiVanChuyen = Math.round(
@@ -2196,12 +2204,19 @@ async function mainSync() {
     }
     console.log(`🎉 HOÀN TẤT: Đã cập nhật thành công ${phanBoRecords.length} dòng phân bổ lên 'PHANBOXE'!`);
 
-    // 5. TẠO VÀ ĐẨY DỮ LIỆU CHIPHI-VANCHUYEN THEO THÁNG LÊN FIRESTORE
+    // 5. TẠO VÀ ĐẨY DỮ LIỆU CHIPHI-VANCHUYEN THEO THÁNG LÊN FIRESTORE (CHỈ LẤY XE TRONG PHUONGTIEN)
     console.log(`📊 Đang tổng hợp và đẩy dữ liệu chi phí vận chuyển theo tháng lên 'CHIPHI-VANCHUYEN'...`);
-    const chiPhiCoDinhMap = await fetchChiPhiCoDinhMap();
+    const allowedVehiclesSet = new Set(
+      (refDataPhanBo.ptList || [])
+        .map((p) => chuanHoaBienSoChiphiVC(p?.bienSo || p?.id))
+        .filter(Boolean)
+    );
+
+    const chiPhiCoDinhMap = await fetchChiPhiCoDinhMap(allowedVehiclesSet);
     const chiPhiVanChuyenRecords = generateChiPhiVanChuyenTheoThang(
       tuyenDuongMemoryList,
-      chiPhiCoDinhMap
+      chiPhiCoDinhMap,
+      allowedVehiclesSet
     );
 
     let vcBatch = db.batch();
