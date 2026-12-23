@@ -1720,7 +1720,7 @@ function generateChiPhiVanChuyenTheoThang(
         rec.nhienLieu += Number(don.dauThanhTien) || 0;
       }
       rec.phiCauDuong += Number(don.BOT) || 0;
-      rec.luongKm += (Number(don.luongKm) || 0) + (Number(don.phiTinh) || 0);
+      rec.luongKm += Number(don.luongKm) || 0;
       rec.luongSanLuong += Number(don.luongSanLuong) || 0;
       rec.tongDoanhThu += Number(don.thanhTien) || 0;
       rec.tongSanLuong += sanLuongDon;
