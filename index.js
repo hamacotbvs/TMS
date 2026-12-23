@@ -1601,6 +1601,7 @@ function generateChiPhiVanChuyenTheoThang(
   nhienLieuThangMap = new Map()
 ) {
   const recordsMap = new Map();
+  const addedTripsByRecord = new Map();
 
   const getNganhSuffix = (nganh) => {
     if (nganh === "Sơn") return "SON";
@@ -1703,6 +1704,15 @@ function generateChiPhiVanChuyenTheoThang(
 
     const sanLuongDon = (Number(don.botTretKg) || 0) + (Number(don.sonTbvsKg) || 0);
 
+    const ngayStr = dinhDangNgayDdMmYyyyVN(layNgayChuyenDon(don));
+    const soChuyenRaw =
+      don.chuyenVtracking !== undefined &&
+      don.chuyenVtracking !== null &&
+      String(don.chuyenVtracking).trim() !== ""
+        ? don.chuyenVtracking
+        : don.chuyen || 1;
+    const tripKey = `${bienSoKey}___${ngayStr}___${Number(soChuyenRaw) || 1}`;
+
     const targets = [nganh, "ALL"];
     targets.forEach((targetNganh) => {
       const rec = ensureRecord(targetNganh, bienSoKey, bienSoRaw, thang, nam);
@@ -1714,7 +1724,15 @@ function generateChiPhiVanChuyenTheoThang(
       rec.luongSanLuong += Number(don.luongSanLuong) || 0;
       rec.tongDoanhThu += Number(don.thanhTien) || 0;
       rec.tongSanLuong += sanLuongDon;
-      rec.kmChuyen += Number(don.kmChuyen) || 0;
+
+      if (!addedTripsByRecord.has(rec.docId)) {
+        addedTripsByRecord.set(rec.docId, new Set());
+      }
+      const seenTrips = addedTripsByRecord.get(rec.docId);
+      if (!seenTrips.has(tripKey)) {
+        seenTrips.add(tripKey);
+        rec.kmChuyen += Number(don.kmChuyen) || 0;
+      }
     });
   });
 
