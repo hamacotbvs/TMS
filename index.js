@@ -1510,7 +1510,7 @@ function boSungChiPhiPhanBoChoTuyenDuong(tuyenDuongMemoryList, refData) {
 }
 
 // =========================================================================
-// TỔNG HỢP BẢNG CHIPHI-VANCHUYEN THEO THÁNG
+// TỔNG HỢP BẢNG CHIPHI-VANCHUYEN THEO THÁNG (Sơn, TBVS, ALL)
 // =========================================================================
 function chuanHoaBienSoChiphiVC(bs) {
   return String(bs || "").trim().toUpperCase().replace(/[\s.-]/g, "");
@@ -1568,16 +1568,38 @@ async function fetchChiPhiCoDinhMap() {
 function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
   const recordsMap = new Map();
 
+  const getNganhSuffix = (nganh) => {
+    if (nganh === "Sơn") return "SON";
+    if (nganh === "TBVS") return "TBVS";
+    return "ALL";
+  };
+
   const ensureRecord = (nganh, bienSoKey, bienSoGoc, thang, nam) => {
-    const docId = `${nam}_${String(thang).padStart(2, "0")}_${bienSoKey}_${nganh === "Sơn" ? "SON" : "TBVS"}`;
+    const docId = `${nam}_${String(thang).padStart(2, "0")}_${bienSoKey}_${getNganhSuffix(nganh)}`;
     if (!recordsMap.has(docId)) {
       const fixedKey = `${nam}_${thang}_${bienSoKey}`;
-      const fixedEntry = chiPhiCoDinhMap.get(fixedKey)?.[nganh] || {
+      const fixedEntryAll = chiPhiCoDinhMap.get(fixedKey);
+      let fixedEntry = {
         thueXe: 0,
         luongViTriPhuCapBHXH: 0,
         dangKiemBaoHiem: 0,
         baoTriSuaChua: 0
       };
+
+      if (fixedEntryAll) {
+        if (nganh === "ALL") {
+          const s = fixedEntryAll.Sơn;
+          const t = fixedEntryAll.TBVS;
+          fixedEntry = {
+            thueXe: s.thueXe + t.thueXe,
+            luongViTriPhuCapBHXH: s.luongViTriPhuCapBHXH + t.luongViTriPhuCapBHXH,
+            dangKiemBaoHiem: s.dangKiemBaoHiem + t.dangKiemBaoHiem,
+            baoTriSuaChua: s.baoTriSuaChua + t.baoTriSuaChua
+          };
+        } else {
+          fixedEntry = fixedEntryAll[nganh] || fixedEntry;
+        }
+      }
 
       recordsMap.set(docId, {
         docId,
@@ -1613,6 +1635,7 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
         fx.thueXe || fx.luongViTriPhuCapBHXH || fx.dangKiemBaoHiem || fx.baoTriSuaChua;
       if (hasAny) {
         ensureRecord(nganh, bienSoKey, entry.bienSoGoc, thang, nam);
+        ensureRecord("ALL", bienSoKey, entry.bienSoGoc, thang, nam);
       }
     });
   });
@@ -1631,17 +1654,16 @@ function generateChiPhiVanChuyenTheoThang(tuyenDuongList, chiPhiCoDinhMap) {
     else if (kho === "61" || kho === "69") nganh = "TBVS";
     else return;
 
-    const rec = ensureRecord(nganh, bienSoKey, bienSoRaw, thang, nam);
-
-    rec.nhienLieu += Number(don.dauThanhTien) || 0;
-    rec.phiCauDuong += Number(don.BOT) || 0;
-    rec.luongKm += (Number(don.luongKm) || 0) + (Number(don.phiTinh) || 0);
-    rec.luongSanLuong += Number(don.luongSanLuong) || 0;
-    rec.tongDoanhThu += Number(don.thanhTien) || 0;
-
-    if ((nganh === "Sơn" && kho === "41") || (nganh === "TBVS" && (kho === "61" || kho === "69"))) {
+    const targets = [nganh, "ALL"];
+    targets.forEach((targetNganh) => {
+      const rec = ensureRecord(targetNganh, bienSoKey, bienSoRaw, thang, nam);
+      rec.nhienLieu += Number(don.dauThanhTien) || 0;
+      rec.phiCauDuong += Number(don.BOT) || 0;
+      rec.luongKm += (Number(don.luongKm) || 0) + (Number(don.phiTinh) || 0);
+      rec.luongSanLuong += Number(don.luongSanLuong) || 0;
+      rec.tongDoanhThu += Number(don.thanhTien) || 0;
       rec.kmChuyen += Number(don.kmChuyen) || 0;
-    }
+    });
   });
 
   const records = [];
