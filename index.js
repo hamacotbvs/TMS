@@ -1040,29 +1040,43 @@ function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
     });
 
     dsChuyenTrongKy.forEach((chuyen, idx) => {
+      const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
+      const donDau = chuyen.dons.length > 0 ? chuyen.dons[0] : null;
+      const donCuoi = chuyen.dons.length > 0 ? chuyen.dons[chuyen.dons.length - 1] : null;
+
+      const hasKmKT =
+        donCuoi &&
+        donCuoi.kmKetThucGiaoHang !== undefined &&
+        donCuoi.kmKetThucGiaoHang !== null &&
+        String(donCuoi.kmKetThucGiaoHang).trim() !== "";
+      const kmKTCuoi = hasKmKT ? Number(donCuoi.kmKetThucGiaoHang) : NaN;
+
+      // Coi như chưa giao nếu là chuyến cuối và kmKetThucGiaoHang là "", null, undefined, NaN hoặc 0
+      const isChuyenCuoiChuaGiao = isLastTripInPeriod && (!hasKmKT || isNaN(kmKTCuoi) || kmKTCuoi === 0);
+
       let kmDi = 0;
-      if (chuyen.dons.length > 0) {
-        const donDau = chuyen.dons[0];
-        const donCuoi = chuyen.dons[chuyen.dons.length - 1];
-        const hasKmBD = donDau.kmBatDauGiaoHang !== undefined && donDau.kmBatDauGiaoHang !== null && String(donDau.kmBatDauGiaoHang).trim() !== "";
-        const hasKmKT = donCuoi.kmKetThucGiaoHang !== undefined && donCuoi.kmKetThucGiaoHang !== null && String(donCuoi.kmKetThucGiaoHang).trim() !== "";
-        const kmBDDau = hasKmBD ? Number(donDau.kmBatDauGiaoHang) : NaN;
-        const kmKTCuoi = hasKmKT ? Number(donCuoi.kmKetThucGiaoHang) : NaN;
-        if (!isNaN(kmBDDau) && !isNaN(kmKTCuoi)) {
-          kmDi = kmKTCuoi - kmBDDau;
-        }
-      }
-
       let kmVe = 0;
-      if (chuyen.dons.length > 0) {
-        const donCuoi = chuyen.dons[chuyen.dons.length - 1];
-        const hasKmKT = donCuoi.kmKetThucGiaoHang !== undefined && donCuoi.kmKetThucGiaoHang !== null && String(donCuoi.kmKetThucGiaoHang).trim() !== "";
-        const kmKTCuoi = hasKmKT ? Number(donCuoi.kmKetThucGiaoHang) : NaN;
+      let kmChuyen = 0;
 
-        if (!isNaN(kmKTCuoi)) {
-          const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
+      if (!isChuyenCuoiChuaGiao) {
+        if (donDau && donCuoi) {
+          const hasKmBD =
+            donDau.kmBatDauGiaoHang !== undefined &&
+            donDau.kmBatDauGiaoHang !== null &&
+            String(donDau.kmBatDauGiaoHang).trim() !== "";
+          const kmBDDau = hasKmBD ? Number(donDau.kmBatDauGiaoHang) : NaN;
+          if (!isNaN(kmBDDau) && !isNaN(kmKTCuoi)) {
+            kmDi = kmKTCuoi - kmBDDau;
+          }
+        }
+
+        if (donCuoi && !isNaN(kmKTCuoi)) {
           if (isLastTripInPeriod) {
-            const hasKmDauKySau = cauHinhKySau && cauHinhKySau.kmDauKy !== undefined && cauHinhKySau.kmDauKy !== null && String(cauHinhKySau.kmDauKy).trim() !== "";
+            const hasKmDauKySau =
+              cauHinhKySau &&
+              cauHinhKySau.kmDauKy !== undefined &&
+              cauHinhKySau.kmDauKy !== null &&
+              String(cauHinhKySau.kmDauKy).trim() !== "";
             const kmDauKySau = hasKmDauKySau ? Number(cauHinhKySau.kmDauKy) : NaN;
             if (!isNaN(kmDauKySau)) {
               kmVe = kmDauKySau - kmKTCuoi;
@@ -1071,7 +1085,10 @@ function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
             const chuyenKeTiep = dsChuyenTrongKy[idx + 1];
             if (chuyenKeTiep && chuyenKeTiep.dons.length > 0) {
               const rawKmBDSau = chuyenKeTiep.dons[0].kmBatDauGiaoHang;
-              const hasKmBDSau = rawKmBDSau !== undefined && rawKmBDSau !== null && String(rawKmBDSau).trim() !== "";
+              const hasKmBDSau =
+                rawKmBDSau !== undefined &&
+                rawKmBDSau !== null &&
+                String(rawKmBDSau).trim() !== "";
               const kmBDChuyenSau = hasKmBDSau ? Number(rawKmBDSau) : NaN;
               if (!isNaN(kmBDChuyenSau)) {
                 kmVe = kmBDChuyenSau - kmKTCuoi;
@@ -1079,15 +1096,15 @@ function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
             }
           }
         }
-      }
 
-      const kmChuyen = kmDi + kmVe;
+        kmChuyen = kmDi + kmVe;
+      }
 
       const groupedStops = {};
       const donKmList = chuyen.dons.map((don, index) => {
         let kmGiaoDon = 0;
-        const hasKmKT = don.kmKetThucGiaoHang !== undefined && don.kmKetThucGiaoHang !== null && String(don.kmKetThucGiaoHang).trim() !== "";
-        const kmKT = hasKmKT ? Number(don.kmKetThucGiaoHang) : NaN;
+        const hasKmKTDon = don.kmKetThucGiaoHang !== undefined && don.kmKetThucGiaoHang !== null && String(don.kmKetThucGiaoHang).trim() !== "";
+        const kmKT = hasKmKTDon ? Number(don.kmKetThucGiaoHang) : NaN;
 
         if (!isNaN(kmKT)) {
           if (index === 0) {
