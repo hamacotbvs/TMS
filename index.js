@@ -96,6 +96,54 @@ function formatExcelDate(cellValue) {
   return strVal;
 }
 
+// 🧭 HỖ TRỢ ĐỌC EXCEL THEO TÊN CỘT
+function chuanHoaTenCot(str) {
+  return String(str || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function timDongHeaderVaMapCot(jsonData, keywords = [], maxScan = 25) {
+  let headerRowIdx = -1;
+  for (let i = 0; i < Math.min(maxScan, jsonData.length); i++) {
+    const row = jsonData[i] || [];
+    const joined = row.map(chuanHoaTenCot).join(" | ");
+    if (keywords.some((k) => joined.includes(chuanHoaTenCot(k)))) {
+      headerRowIdx = i;
+      break;
+    }
+  }
+
+  const colMap = {};
+  if (headerRowIdx >= 0) {
+    const headerRow = jsonData[headerRowIdx] || [];
+    headerRow.forEach((cell, idx) => {
+      const key = chuanHoaTenCot(cell);
+      if (!key) return;
+      if (!colMap[key]) colMap[key] = [];
+      colMap[key].push(idx);
+    });
+  }
+
+  return { headerRowIdx, colMap };
+}
+
+function layGiaTriTheoTenCot(row, colMap, names, occurrence = 0) {
+  const nameList = Array.isArray(names) ? names : [names];
+  for (const name of nameList) {
+    const key = chuanHoaTenCot(name);
+    const indices = colMap[key];
+    if (indices && indices.length > occurrence) {
+      const val = row[indices[occurrence]];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return val;
+      }
+    }
+  }
+  return "";
+}
+
 // HÀM ĐỌC FILE SẢN PHẨM
 function parseCatalogToMap(buffer) {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
@@ -191,79 +239,94 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
   return dataMap;
 }
 
-// HÀM ĐỌC FILE YCGH (ĐÃ SỬA LỆCH CỘT)
+// HÀM ĐỌC FILE YCGH (THEO TÊN CỘT)
 function parseYcghToMap(buffer) {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  const { headerRowIdx, colMap } = timDongHeaderVaMapCot(jsonData, [
+    "mã phiếu",
+    "vùng tiêu thụ",
+    "nvbh"
+  ]);
+
+  const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 1;
   const ycghMap = {};
-  for (let i = 1; i < jsonData.length; i++) {
+
+  for (let i = startRow; i < jsonData.length; i++) {
     const row = jsonData[i];
     if (!row || row.length === 0) continue;
-    const maPhieu = row[1] ? row[1].toString().trim() : "";
+    const maPhieu = String(layGiaTriTheoTenCot(row, colMap, ["Mã Phiếu", "Mã phiếu"]) || "").trim();
     if (!maPhieu) continue;
+
     ycghMap[maPhieu] = {
-      congNo: row[10] ? row[10].toString().trim() : "",
-      hanMuc: row[11] ? row[11].toString().trim() : "",
-      timeNo: row[12] ? row[12].toString().trim() : "",
-      nvbh: row[17] ? row[17].toString().trim() : "",
-      vungTieuThu: row[18] ? row[18].toString().trim() : "",
-      vanDe: row[23] ? row[23].toString().trim() : ""
+      congNo: String(layGiaTriTheoTenCot(row, colMap, ["Công nợ"]) || "").trim(),
+      hanMuc: String(layGiaTriTheoTenCot(row, colMap, ["Hạn mức"]) || "").trim(),
+      timeNo: String(layGiaTriTheoTenCot(row, colMap, ["Hạn nợ"]) || "").trim(),
+      nvbh: String(layGiaTriTheoTenCot(row, colMap, ["NVBH"]) || "").trim(),
+      vungTieuThu: String(layGiaTriTheoTenCot(row, colMap, ["Vùng tiêu thụ"]) || "").trim(),
+      vanDe: String(layGiaTriTheoTenCot(row, colMap, ["Trạng thái", "Lý do"]) || "").trim()
     };
   }
   return ycghMap;
 }
 
-// 2. XỬ LÝ ĐỌC FILE TUYẾN ĐƯỜNG (TRA CỨU CHÉO YCGH)
+// 2. XỬ LÝ ĐỌC FILE TUYẾN ĐƯỜNG (THEO TÊN CỘT + TRA CỨU CHÉO YCGH)
 function parseRoutesToMap(buffer, ycghMap = {}) {
   const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  const { headerRowIdx, colMap } = timDongHeaderVaMapCot(jsonData, [
+    "mã phiếu",
+    "đối tượng",
+    "kho xuất"
+  ]);
+
+  const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 8;
   const routeMap = {};
 
-  console.log(`📊 [Tuyến Đường] Tổng số dòng đọc được trong file: ${jsonData.length}`);
+  console.log(`📊 [Tuyến Đường] Tổng số dòng đọc được trong file: ${jsonData.length} (Header row: ${headerRowIdx})`);
 
-  let headerRowIdx = 7;
-  for (let i = 0; i < Math.min(25, jsonData.length); i++) {
-    const rowStr = JSON.stringify(jsonData[i]);
-    if (rowStr.includes("Mã Phiếu") || rowStr.includes("Đối tượng") || rowStr.includes("Kho xuất")) {
-      headerRowIdx = i;
-      break;
-    }
-  }
-  const getTxtByIdx = (row, idx) => (row[idx] !== undefined && row[idx] !== null) ? row[idx].toString().trim() : "";
-  const getDateByIdx = (row, idx) => (row[idx] !== undefined && row[idx] !== null) ? formatExcelDate(row[idx]) : "";
-  const getNumByIdx = (row, idx) => (row[idx] !== undefined && row[idx] !== null) ? (parseFloat(row[idx]) || 0) : 0;
+  const getTxt = (row, names, occ = 0) => {
+    const v = layGiaTriTheoTenCot(row, colMap, names, occ);
+    return v !== undefined && v !== null ? v.toString().trim() : "";
+  };
+  const getDate = (row, names, occ = 0) => {
+    const v = layGiaTriTheoTenCot(row, colMap, names, occ);
+    return v !== undefined && v !== null ? formatExcelDate(v) : "";
+  };
+  const getNum = (row, names, occ = 0) => {
+    const v = layGiaTriTheoTenCot(row, colMap, names, occ);
+    return v !== undefined && v !== null ? (parseFloat(v) || 0) : 0;
+  };
 
-  for (let i = headerRowIdx + 1; i < jsonData.length; i++) {
+  for (let i = startRow; i < jsonData.length; i++) {
     const row = jsonData[i];
     if (!row || row.length < 5) continue;
-    const khoXuatVal = getTxtByIdx(row, 1);
+    const khoXuatVal = getTxt(row, ["Kho xuất"]);
     if (khoXuatVal !== "41" && khoXuatVal !== "61" && khoXuatVal !== "69") continue;
-    const maPhieu = getTxtByIdx(row, 3);
-    if (!maPhieu || maPhieu === "" || maPhieu === "Mã Phiếu" || maPhieu.includes("CÔNG TY")) continue;
+    const maPhieu = getTxt(row, ["Mã Phiếu", "Mã phiếu"]);
+    if (!maPhieu || maPhieu === "Mã Phiếu" || maPhieu.includes("CÔNG TY")) continue;
 
-    let dinhVi = "";
-    if (row[24] && row[25]) dinhVi = `${row[24].toString().trim()},${row[25].toString().trim()}`;
-    let checkIn = "";
-    if (row[34] && row[35]) checkIn = `${row[34].toString().trim()},${row[35].toString().trim()}`;
+    const latDinhVi = getTxt(row, ["Lat"], 0);
+    const lonDinhVi = getTxt(row, ["Long"], 0);
+    const dinhVi = latDinhVi && lonDinhVi ? `${latDinhVi},${lonDinhVi}` : "";
 
-    const saiLechKm = getNumByIdx(row, 36);
-    let theoDoi = "";
-    if (saiLechKm > 0.5) theoDoi = "Cần kiểm tra";
+    const latCheckIn = getTxt(row, ["Lat"], 1);
+    const lonCheckIn = getTxt(row, ["Long"], 1);
+    const checkIn = latCheckIn && lonCheckIn ? `${latCheckIn},${lonCheckIn}` : "";
 
-    const ngayXuatKhoTxt = getDateByIdx(row, 27);
-    const batDauGiaoTxt = getDateByIdx(row, 30);
-    const ketThucGiaoTxt = getDateByIdx(row, 31);
-    const ngayXuLyTxt = getDateByIdx(row, 6);
+    const saiLechKm = getNum(row, ["Sai lệch km", "Sai lệch (km)"]);
+    const theoDoi = saiLechKm > 0.5 ? "Cần kiểm tra" : "";
+
+    const ngayXuatKhoTxt = getDate(row, ["Ngày xuất kho"]);
+    const batDauGiaoTxt = getDate(row, ["Bắt đầu giao hàng"]);
+    const ketThucGiaoTxt = getDate(row, ["Kết thúc giao hàng"]);
+    const ngayXuLyTxt = getDate(row, ["Ngày xử lý"]);
 
     const ngayChinh = ngayXuatKhoTxt || batDauGiaoTxt || ketThucGiaoTxt || ngayXuLyTxt;
-
     const rawNgayThangNam = batDauGiaoTxt || ketThucGiaoTxt || ngayXuatKhoTxt || ngayXuLyTxt;
-    let ngayThangNam = "";
-    if (rawNgayThangNam) {
-      ngayThangNam = rawNgayThangNam.split(" ")[0];
-    }
+    const ngayThangNam = rawNgayThangNam ? rawNgayThangNam.split(" ")[0] : "";
 
     let thang = "";
     let nam = "";
@@ -278,55 +341,53 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
     }
 
     let nganh = "";
-    if (khoXuatVal === "41") {
-      nganh = "Sơn";
-    } else if (khoXuatVal === "61" || khoXuatVal === "69") {
-      nganh = "TBVS";
-    }
+    if (khoXuatVal === "41") nganh = "Sơn";
+    else if (khoXuatVal === "61" || khoXuatVal === "69") nganh = "TBVS";
+
     const vungTieuThu = ycghMap[maPhieu]?.vungTieuThu || "";
 
     routeMap[maPhieu] = {
-      phuongXa: getTxtByIdx(row, 0),
+      phuongXa: getTxt(row, ["Phường/Xã"]),
       khoXuat: khoXuatVal,
-      tuyenDuong: getTxtByIdx(row, 2),
-      maPhieu: maPhieu,
-      doiTuong: getTxtByIdx(row, 4),
-      ngayDatHang: getDateByIdx(row, 5),
+      tuyenDuong: getTxt(row, ["Tuyến đường"]),
+      maPhieu,
+      doiTuong: getTxt(row, ["Đối tượng"]),
+      ngayDatHang: getDate(row, ["Ngày đặt hàng"]),
       ngayXuLy: ngayXuLyTxt,
-      ngayDuyet: getDateByIdx(row, 7),
-      ngayDuKien: getDateByIdx(row, 8),
-      duyet: getTxtByIdx(row, 9),
-      status: getTxtByIdx(row, 10),
-      botTretKg: getNumByIdx(row, 11),
-      sonTbvsKg: getNumByIdx(row, 12),
-      tTai: getNumByIdx(row, 13),
-      thanhTien: getNumByIdx(row, 14),
-      noiGiao: getTxtByIdx(row, 15),
-      ghiChu: getTxtByIdx(row, 16),
-      kmDuKIen: getNumByIdx(row, 17),
-      htGiaoNhan: getTxtByIdx(row, 18),
-      ngayGiao: getDateByIdx(row, 19),
-      phuongTien: getTxtByIdx(row, 20),
-      taiXe: getTxtByIdx(row, 21),
-      chuyen: getNumByIdx(row, 22),
-      giaoNhan: getTxtByIdx(row, 23),
-      pxk: getTxtByIdx(row, 26),
-      dinhVi: dinhVi,
+      ngayDuyet: getDate(row, ["Ngày duyệt"]),
+      ngayDuKien: getDate(row, ["Ngày dự kiến"]),
+      duyet: getTxt(row, ["Duyệt"]),
+      status: getTxt(row, ["Status"]),
+      botTretKg: getNum(row, ["Bột trét(kg)", "Bột trét (kg)"]),
+      sonTbvsKg: getNum(row, ["Sơn/TBVS(kg)", "Sơn/TBVS (kg)"]),
+      tTai: getNum(row, ["T.Tải"]),
+      thanhTien: getNum(row, ["Thành Tiền", "Thành tiền"]),
+      noiGiao: getTxt(row, ["Nơi giao"]),
+      ghiChu: getTxt(row, ["Ghi chú"]),
+      kmDuKIen: getNum(row, ["Km dự kiến"]),
+      htGiaoNhan: getTxt(row, ["HT Giao nhận"]),
+      ngayGiao: getDate(row, ["Ngày giao"]),
+      phuongTien: getTxt(row, ["Phương tiện"]),
+      taiXe: getTxt(row, ["Tài xế"]),
+      chuyen: getNum(row, ["Chuyến"]),
+      giaoNhan: getTxt(row, ["Giao nhận"]),
+      pxk: getTxt(row, ["PXK"]),
+      dinhVi,
       ngayxuatKho: ngayChinh,
-      thoiGianLamViec: getTxtByIdx(row, 28),
-      thanhPho: getTxtByIdx(row, 29),
+      thoiGianLamViec: getTxt(row, ["Thời gian làm việc"]),
+      thanhPho: getTxt(row, ["Thành phố"]),
       batDauGiaoHang: batDauGiaoTxt,
       ketThucGiaoHang: ketThucGiaoTxt,
-      kmBatDauGiaoHang: getNumByIdx(row, 32),
-      kmKetThucGiaoHang: getNumByIdx(row, 33),
-      checkIn: checkIn,
-      saiLechKm: saiLechKm,
-      theoDoi: theoDoi,
-      thang: thang,
-      nam: nam,
-      nganh: nganh,
-      vungTieuThu: vungTieuThu,
-      ngayThangNam: ngayThangNam,
+      kmBatDauGiaoHang: getNum(row, ["Km bắt đầu giao hàng"]),
+      kmKetThucGiaoHang: getNum(row, ["Km kết thúc giao hàng"]),
+      checkIn,
+      saiLechKm,
+      theoDoi,
+      thang,
+      nam,
+      nganh,
+      vungTieuThu,
+      ngayThangNam,
       chuyenVtracking: null,
       kmChuyenDiVtracking: 0,
       kmChuyenVeVtracking: 0,
@@ -1051,7 +1112,6 @@ function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
         String(donCuoi.kmKetThucGiaoHang).trim() !== "";
       const kmKTCuoi = hasKmKT ? Number(donCuoi.kmKetThucGiaoHang) : NaN;
 
-      // Coi như chưa giao nếu là chuyến cuối và kmKetThucGiaoHang là "", null, undefined, NaN hoặc 0
       const isChuyenCuoiChuaGiao = isLastTripInPeriod && (!hasKmKT || isNaN(kmKTCuoi) || kmKTCuoi === 0);
 
       let kmDi = 0;
