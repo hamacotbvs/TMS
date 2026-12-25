@@ -59,7 +59,7 @@ function getDriveClient() {
 async function downloadFileBuffer(drive, fileId) {
   return await drive.files
     .get({ fileId, alt: 'media' }, { responseType: 'arraybuffer' })
-    .then(res => Buffer.from(res.data));
+    .then((res) => Buffer.from(res.data));
 }
 
 // 📡 HÀM ĐỊNH DẠNG NGÀY GIỜ CHUẨN ĐẸP (DD/MM/YYYY HH:mm:ss)
@@ -86,9 +86,11 @@ function formatExcelDate(cellValue) {
         const mm = pad(dateObj.M);
         const ss = pad(dateObj.S);
         const dateStr = `${d}/${m}/${y}`;
-        if (dateObj.H === 0 && dateObj.M === 0 && dateObj.S === 0) { return dateStr; }
+        if (dateObj.H === 0 && dateObj.M === 0 && dateObj.S === 0) return dateStr;
         return `${dateStr} ${hh}:${mm}:${ss}`;
-      } catch (e) { return strVal; }
+      } catch (e) {
+        return strVal;
+      }
     }
   }
   return strVal;
@@ -108,9 +110,9 @@ function parseCatalogToMap(buffer) {
     if (!maCTKT) continue;
 
     catalogMap[maCTKT] = {
-      sanPham:   row[5]  ? row[5].toString().trim()  : "",
-      phanLoai:  row[6]  ? row[6].toString().trim()  : "",
-      maCatalo:  row[10] ? row[10].toString().trim() : "",
+      sanPham: row[5] ? row[5].toString().trim() : "",
+      phanLoai: row[6] ? row[6].toString().trim() : "",
+      maCatalo: row[10] ? row[10].toString().trim() : "",
       tenCatalo: row[11] ? row[11].toString().trim() : ""
     };
   }
@@ -127,8 +129,12 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
   let startRowIndex = 9;
   for (let i = 0; i < Math.min(20, jsonData.length); i++) {
     const rowStr = JSON.stringify(jsonData[i]);
-    if (rowStr.includes("Mã hàng") || rowStr.includes("Tên hàng")) { startRowIndex = i + 1; break; }
+    if (rowStr.includes("Mã hàng") || rowStr.includes("Tên hàng")) {
+      startRowIndex = i + 1;
+      break;
+    }
   }
+
   for (let i = startRowIndex; i < jsonData.length; i++) {
     const row = jsonData[i];
     if (!row || row.length < 3) continue;
@@ -155,10 +161,10 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
     let boSung_phanLoai = "";
 
     if (catalogMap && catalogMap[maHang]) {
-      boSung_maCatalo  = catalogMap[maHang].maCatalo;
+      boSung_maCatalo = catalogMap[maHang].maCatalo;
       boSung_tenCatalo = catalogMap[maHang].tenCatalo;
-      boSung_sanPham   = catalogMap[maHang].sanPham;
-      boSung_phanLoai  = catalogMap[maHang].phanLoai;
+      boSung_sanPham = catalogMap[maHang].sanPham;
+      boSung_phanLoai = catalogMap[maHang].phanLoai;
     }
 
     dataMap[tenHang] = {
@@ -197,12 +203,12 @@ function parseYcghToMap(buffer) {
     const maPhieu = row[1] ? row[1].toString().trim() : "";
     if (!maPhieu) continue;
     ycghMap[maPhieu] = {
-      congNo:   row[9]  ? row[9].toString().trim()  : "",
-      hanMuc:   row[10] ? row[10].toString().trim() : "",
-      timeNo:   row[11] ? row[11].toString().trim() : "",
-      nvbh:     row[16] ? row[16].toString().trim() : "",
+      congNo: row[9] ? row[9].toString().trim() : "",
+      hanMuc: row[10] ? row[10].toString().trim() : "",
+      timeNo: row[11] ? row[11].toString().trim() : "",
+      nvbh: row[16] ? row[16].toString().trim() : "",
       vungTieuThu: row[17] ? row[17].toString().trim() : "",
-      vanDe:    row[22] ? row[22].toString().trim() : ""
+      vanDe: row[22] ? row[22].toString().trim() : ""
     };
   }
   return ycghMap;
@@ -280,54 +286,68 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
     const vungTieuThu = ycghMap[maPhieu]?.vungTieuThu || "";
 
     routeMap[maPhieu] = {
-      phuongXa:           getTxtByIdx(row, 0),
-      khoXuat:          khoXuatVal,
-      tuyenDuong:       getTxtByIdx(row, 2),
-      maPhieu:          maPhieu,
-      doiTuong:         getTxtByIdx(row, 4),
-      ngayDatHang:      getDateByIdx(row, 5),
-      ngayXuLy:         ngayXuLyTxt,
-      ngayDuyet:        getDateByIdx(row, 7),
-      ngayDuKien:       getDateByIdx(row, 8),
-      duyet:            getTxtByIdx(row, 9),
-      status:           getTxtByIdx(row, 10),
-      botTretKg:        getNumByIdx(row, 11),
-      sonTbvsKg:        getNumByIdx(row, 12),
-      tTai:             getNumByIdx(row, 13),
-      thanhTien:        getNumByIdx(row, 14),
-      noiGiao:          getTxtByIdx(row, 15),
-      ghiChu:           getTxtByIdx(row, 16),
-      kmDuKIen:         getNumByIdx(row, 17),
-      htGiaoNhan:       getTxtByIdx(row, 18),
-      ngayGiao:         getDateByIdx(row, 19),
-      phuongTien:       getTxtByIdx(row, 20),
-      taiXe:            getTxtByIdx(row, 21),
-      chuyen:           getNumByIdx(row, 22),
-      giaoNhan:         getTxtByIdx(row, 23),
-      pxk:              getTxtByIdx(row, 26),
-      dinhVi:           dinhVi,
-      ngayxuatKho:      ngayChinh,
-      thoiGianLamViec:  getTxtByIdx(row, 28),
-      thanhPho:         getTxtByIdx(row, 29),
-      batDauGiaoHang:   batDauGiaoTxt,
-      ketThucGiaoHang:  ketThucGiaoTxt,
+      phuongXa: getTxtByIdx(row, 0),
+      khoXuat: khoXuatVal,
+      tuyenDuong: getTxtByIdx(row, 2),
+      maPhieu: maPhieu,
+      doiTuong: getTxtByIdx(row, 4),
+      ngayDatHang: getDateByIdx(row, 5),
+      ngayXuLy: ngayXuLyTxt,
+      ngayDuyet: getDateByIdx(row, 7),
+      ngayDuKien: getDateByIdx(row, 8),
+      duyet: getTxtByIdx(row, 9),
+      status: getTxtByIdx(row, 10),
+      botTretKg: getNumByIdx(row, 11),
+      sonTbvsKg: getNumByIdx(row, 12),
+      tTai: getNumByIdx(row, 13),
+      thanhTien: getNumByIdx(row, 14),
+      noiGiao: getTxtByIdx(row, 15),
+      ghiChu: getTxtByIdx(row, 16),
+      kmDuKIen: getNumByIdx(row, 17),
+      htGiaoNhan: getTxtByIdx(row, 18),
+      ngayGiao: getDateByIdx(row, 19),
+      phuongTien: getTxtByIdx(row, 20),
+      taiXe: getTxtByIdx(row, 21),
+      chuyen: getNumByIdx(row, 22),
+      giaoNhan: getTxtByIdx(row, 23),
+      pxk: getTxtByIdx(row, 26),
+      dinhVi: dinhVi,
+      ngayxuatKho: ngayChinh,
+      thoiGianLamViec: getTxtByIdx(row, 28),
+      thanhPho: getTxtByIdx(row, 29),
+      batDauGiaoHang: batDauGiaoTxt,
+      ketThucGiaoHang: ketThucGiaoTxt,
       kmBatDauGiaoHang: getNumByIdx(row, 32),
-      kmKetThucGiaoHang:getNumByIdx(row, 33),
-      checkIn:          checkIn,
-      saiLechKm:        saiLechKm,
-      theoDoi:          theoDoi,
-      thang:            thang,
-      nam:              nam,
-      nganh:            nganh,
-      vungTieuThu:      vungTieuThu,
-      ngayThangNam:     ngayThangNam,
-      chuyenVtracking:  null,
+      kmKetThucGiaoHang: getNumByIdx(row, 33),
+      checkIn: checkIn,
+      saiLechKm: saiLechKm,
+      theoDoi: theoDoi,
+      thang: thang,
+      nam: nam,
+      nganh: nganh,
+      vungTieuThu: vungTieuThu,
+      ngayThangNam: ngayThangNam,
+      chuyenVtracking: null,
       kmChuyenDiVtracking: 0,
       kmChuyenVeVtracking: 0,
       kmChuyenVtracking: 0,
-      thoiGianDau:      "00:00:00",
-      thoiGianDi:       "",
-      kmKhachVtracking: 0
+      thoiGianDau: "00:00:00",
+      thoiGianDi: "",
+      kmKhachVtracking: 0,
+      kmChuyenDi: 0,
+      kmChuyenVe: 0,
+      kmChuyen: 0,
+      kmKhach: 0,
+      dauTieuThu: 0,
+      dauDonGia: 0,
+      dauThanhTien: 0,
+      luongKm: 0,
+      phiTinh: 0,
+      BOT: 0,
+      luongSanLuong: 0,
+      tongPhiVC: 0,
+      phanBoSon: 0,
+      phanBoTBVS: 0
     };
   }
   return routeMap;
@@ -337,7 +357,7 @@ function parseRoutesToMap(buffer, ycghMap = {}) {
 async function fetchTuyenDuongDieuChinh() {
   const snapshot = await db.collection('TUYENDUONG-DIEUCHINH').get();
   const adjustMap = {};
-  snapshot.forEach(doc => {
+  snapshot.forEach((doc) => {
     const raw = doc.data() || {};
     const cleaned = {};
     Object.entries(raw).forEach(([k, v]) => {
@@ -346,6 +366,10 @@ async function fetchTuyenDuongDieuChinh() {
       }
     });
     adjustMap[doc.id] = cleaned;
+    const mp = cleaned.maPhieu ? String(cleaned.maPhieu).trim() : "";
+    if (mp && !adjustMap[mp]) {
+      adjustMap[mp] = cleaned;
+    }
   });
   return adjustMap;
 }
@@ -429,10 +453,8 @@ function parseVTrackingToMap(buffer, monthNum) {
     const toaDoKetThuc = getTxt(row, 10);
     const quangDuong = getNum(row, 11);
 
-    // Chỉ lấy những dòng có phát sinh km (> 0)
     if (quangDuong <= 0 || !bienSo || !ngayRaw) continue;
 
-    // Bỏ qua dòng có tọa độ đầu & cuối đều quanh Kho 55 (<= 200m) và quãng đường < 600m (0.6 km)
     const isStartNearKho55 = isCoordNearKho55(toaDoBatDau);
     const isEndNearKho55 = isCoordNearKho55(toaDoKetThuc);
     if (isStartNearKho55 && isEndNearKho55 && quangDuong < 0.6) {
@@ -447,7 +469,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     const yyyy_mm_dd = `${y}-${m}-${d}`;
 
     const timeForId = thoiGianBatDau ? thoiGianBatDau : "00:00:00";
-    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[\/\.\\\s\#\$\[\]]/g, "_");
+    const idRecord = `${bienSo}-${yyyy_mm_dd}-${timeForId}`.replace(/[.#$\[\]\s]/g, "_");
 
     const tgBatDauFull = thoiGianBatDau ? `${ngayChuan} ${thoiGianBatDau}` : "";
     const tgKetThucFull = thoiGianKetThuc ? `${ngayChuan} ${thoiGianKetThuc}` : "";
@@ -477,7 +499,7 @@ function parseVTrackingToMap(buffer, monthNum) {
   }
 
   const groupedByVehicleAndDate = {};
-  rawRows.forEach(item => {
+  rawRows.forEach((item) => {
     const groupKey = `${item.bienSo}_${item.ngayChuan}`;
     if (!groupedByVehicleAndDate[groupKey]) {
       groupedByVehicleAndDate[groupKey] = [];
@@ -487,9 +509,8 @@ function parseVTrackingToMap(buffer, monthNum) {
 
   const finalizedRows = [];
 
-  Object.keys(groupedByVehicleAndDate).forEach(key => {
+  Object.keys(groupedByVehicleAndDate).forEach((key) => {
     const items = groupedByVehicleAndDate[key];
-    // Sắp xếp các dòng có phát sinh km theo thứ tự thời gian trong ngày
     items.sort((a, b) => a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly));
 
     let currentChuyen = 1;
@@ -529,7 +550,7 @@ function parseVTrackingToMap(buffer, monthNum) {
     });
 
     const tripGroups = {};
-    items.forEach(item => {
+    items.forEach((item) => {
       const cNum = item.chuyenVtracking;
       if (!tripGroups[cNum]) {
         tripGroups[cNum] = { totalKm: 0 };
@@ -537,7 +558,7 @@ function parseVTrackingToMap(buffer, monthNum) {
       tripGroups[cNum].totalKm += item.quangDuong;
     });
 
-    items.forEach(item => {
+    items.forEach((item) => {
       const groupInfo = tripGroups[item.chuyenVtracking];
       item.kmChuyenVtracking = Number(groupInfo.totalKm.toFixed(2));
       item.kmChuyenDiVtracking = 0;
@@ -574,9 +595,11 @@ function generateKhachHangVungReport(routeDataMap) {
     groupMap[key].doanhThuMonths[thang] += dt;
   };
 
-  Object.values(routeDataMap).forEach(item => {
+  Object.values(routeDataMap).forEach((item) => {
     const trangThaiDuyet = item.duyet ? item.duyet.toString().trim() : "";
-    if (trangThaiDuyet !== "Đã giao hàng" && trangThaiDuyet !== "Đã xuất kho" && trangThaiDuyet !== "Đang giao hàng") { return; }
+    if (trangThaiDuyet !== "Đã giao hàng" && trangThaiDuyet !== "Đã xuất kho" && trangThaiDuyet !== "Đang giao hàng") {
+      return;
+    }
     const doiTuong = item.doiTuong;
     const vung = item.vungTieuThu || "Chưa xác định";
     const thang = item.thang;
@@ -597,7 +620,7 @@ function generateKhachHangVungReport(routeDataMap) {
   });
 
   const finalRecords = [];
-  Object.values(groupMap).forEach(group => {
+  Object.values(groupMap).forEach((group) => {
     const record = {
       doiTuong: group.doiTuong,
       vungTieuThu: group.vungTieuThu,
@@ -617,6 +640,1158 @@ function generateKhachHangVungReport(routeDataMap) {
 function isEligibleForVTracking(item) {
   const statusDuyet = item.duyet ? item.duyet.toString().trim() : "";
   return statusDuyet === "Đã giao hàng" || statusDuyet === "Đang giao hàng" || statusDuyet === "Đã xuất kho";
+}
+
+// --- CÁC HÀM HỖ TRỢ TÍNH PHÂN BỔ XE (PHANBOXE) ---
+function laDonDaGiaoHopLe(don) {
+  const statusDuyet = don?.duyet ? don.duyet.toString().trim() : "";
+  return statusDuyet === "Đã giao hàng" || statusDuyet === "Đã xuất kho" || statusDuyet === "Đang giao hàng";
+}
+
+function chuanHoaBienSoXe(xe) {
+  return String(xe || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function layNgayChuyenDon(don) {
+  const raw = don?.ngayThangNam || don?.batDauGiaoHang || don?.ketThucGiaoHang || don?.ngayxuatKho || "";
+  return String(raw).split(" ")[0].trim();
+}
+
+function parseDateObjVN(dateStr) {
+  if (!dateStr) return null;
+  if (dateStr.includes("/")) {
+    const [d, m, y] = dateStr.split("/").map((v) => parseInt(v, 10));
+    if (y && m && d) return new Date(y, m - 1, d);
+  } else if (dateStr.includes("-")) {
+    const parts = dateStr.split("-");
+    if (parts[0].length === 4) {
+      const [y, m, d] = parts.map((v) => parseInt(v, 10));
+      if (y && m && d) return new Date(y, m - 1, d);
+    } else {
+      const [d, m, y] = parts.map((v) => parseInt(v, 10));
+      if (y && m && d) return new Date(y, m - 1, d);
+    }
+  }
+  const dt = new Date(dateStr);
+  return isNaN(dt.getTime()) ? null : dt;
+}
+
+function layGiaTriKmKetThucSo(don) {
+  if (!don || don.kmKetThucGiaoHang === undefined || don.kmKetThucGiaoHang === null) return Infinity;
+  const str = String(don.kmKetThucGiaoHang).trim();
+  if (str === "") return Infinity;
+  const num = Number(str);
+  return isNaN(num) ? Infinity : num;
+}
+
+function soSanhDonTheoKmVaThoiGian(a, b) {
+  const kmA = layGiaTriKmKetThucSo(a);
+  const kmB = layGiaTriKmKetThucSo(b);
+  if (kmA !== kmB) return kmA - kmB;
+
+  const tA = a?.ketThucGiaoHang ? String(a.ketThucGiaoHang).trim().split(" ").pop() : "99:99:99";
+  const tB = b?.ketThucGiaoHang ? String(b.ketThucGiaoHang).trim().split(" ").pop() : "99:99:99";
+  if (tA !== tB) return tA.localeCompare(tB);
+
+  return String(a?.maPhieu || "").localeCompare(String(b?.maPhieu || ""));
+}
+
+function sapXepDonTheoKmKetThuc(dons) {
+  return [...(dons || [])].sort(soSanhDonTheoKmVaThoiGian);
+}
+
+function tinhKmDiChuyen(sortedDons) {
+  if (!sortedDons || sortedDons.length === 0) return 0;
+  const first = sortedDons[0];
+  if ((parseFloat(first.kmChuyenDiVtracking) || 0) > 0) {
+    return parseFloat(first.kmChuyenDiVtracking) || 0;
+  }
+  const start = parseFloat(first.kmBatDauGiaoHang) || 0;
+  const end = parseFloat(sortedDons[sortedDons.length - 1].kmKetThucGiaoHang) || 0;
+  return end > start ? Number((end - start).toFixed(2)) : 0;
+}
+
+function tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList = []) {
+  const firstDon = trip._sortedDons?.[0];
+  if (firstDon && (parseFloat(firstDon.kmChuyenVeVtracking) || 0) > 0) {
+    return parseFloat(firstDon.kmChuyenVeVtracking) || 0;
+  }
+  if (firstDon && (parseFloat(firstDon.kmChuyenVtracking) || 0) > 0) {
+    const total = parseFloat(firstDon.kmChuyenVtracking) || 0;
+    return Math.max(0, Number((total - (trip._kmDi || 0)).toFixed(2)));
+  }
+  return 0;
+}
+
+function layNguongNoiO(ptList, bienSo, dateObj) {
+  const xeKey = chuanHoaBienSoXe(bienSo);
+  const found = (ptList || []).find((pt) => chuanHoaBienSoXe(pt.phuongTien || pt.bienSo || pt.id) === xeKey);
+  return found ? (Number(found.nguongNoiO ?? found.noiO ?? found.dinhMucNoiO) || 0) : 0;
+}
+
+function timCoCauLuong(cocauList, tenNhanSu, dateObj, chucVu = "Tài xế") {
+  if (!tenNhanSu || !Array.isArray(cocauList)) return null;
+  const tenNorm = String(tenNhanSu).trim().toLowerCase();
+  return (
+    cocauList.find((c) => {
+      const cName = String(c.hoTen || c.ten || c.taiXe || c.nhanVien || "").trim().toLowerCase();
+      return cName === tenNorm;
+    }) || null
+  );
+}
+
+function tinhLuongSanLuongDon(don, cocauDon) {
+  const tai = Number(don?.tTai) || 0;
+  const donGiaSL = cocauDon ? (Number(cocauDon.donGiaSanLuong ?? cocauDon.donGiaSL ?? cocauDon.luongSanLuong) || 0) : 0;
+  return tai * donGiaSL;
+}
+
+function tinhPhiTinhChuyen(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan) {
+  const fromDon = (trip._sortedDons || []).reduce((sum, d) => sum + (Number(d.phiTinh) || 0), 0);
+  return fromDon;
+}
+
+function generatePhanBoXeRecords(tuyenDuongList, ptList, cocauList) {
+  const tripMap = {};
+
+  (tuyenDuongList || []).forEach((don) => {
+    if (!laDonDaGiaoHopLe(don)) return;
+    const xe = String(don.phuongTien || "").trim();
+    if (!xe || xe.toLowerCase().includes("xe máy")) return;
+
+    const xeKey = chuanHoaBienSoXe(xe);
+    const ngayStr = layNgayChuyenDon(don);
+    const dateObj = parseDateObjVN(ngayStr);
+    const soChuyenRaw =
+      don.chuyenVtracking !== undefined &&
+      don.chuyenVtracking !== null &&
+      String(don.chuyenVtracking).trim() !== ""
+        ? don.chuyenVtracking
+        : don.chuyen || 1;
+    const soChuyen = Number(soChuyenRaw) || 1;
+    const key = `${xeKey}___${ngayStr}___${soChuyen}`;
+
+    if (!tripMap[key]) {
+      tripMap[key] = {
+        key,
+        xeKey,
+        bienSo: xe.toUpperCase(),
+        ngayStr,
+        dateObj,
+        soChuyen,
+        taiXeSet: new Set(),
+        giaoNhanSet: new Set(),
+        dons: []
+      };
+    }
+
+    tripMap[key].dons.push(don);
+    if (don.taiXe && String(don.taiXe).trim() !== "") {
+      tripMap[key].taiXeSet.add(String(don.taiXe).trim());
+    }
+    if (don.giaoNhan && String(don.giaoNhan).trim() !== "") {
+      tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
+    }
+  });
+
+  const dsChuyenDayDu = Object.values(tripMap).sort((a, b) => {
+    const ta = a.dateObj?.getTime() || 0;
+    const tb = b.dateObj?.getTime() || 0;
+    if (ta !== tb) return ta - tb;
+    if (a.xeKey !== b.xeKey) return a.xeKey.localeCompare(b.xeKey);
+    return a.soChuyen - b.soChuyen;
+  });
+
+  dsChuyenDayDu.forEach((trip) => {
+    trip._sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+    trip._kmDi = tinhKmDiChuyen(trip._sortedDons);
+  });
+
+  dsChuyenDayDu.forEach((trip, idx) => {
+    trip._kmVe = tinhKmVeChuyen(trip, idx, dsChuyenDayDu, ptList);
+    trip._kmChuyen = trip._kmDi + trip._kmVe;
+  });
+
+  const vehicleMonthBuckets = {};
+
+  const ensureBucket = (nam, thang, xeKey, phuongTienHienThi) => {
+    const mm = String(thang).padStart(2, "0");
+    const ymKey = `${nam}-${mm}`;
+    const bucketKey = `${ymKey}_${xeKey}`;
+    if (!vehicleMonthBuckets[bucketKey]) {
+      vehicleMonthBuckets[bucketKey] = {
+        nam,
+        thang,
+        ymKey,
+        xeKey,
+        phuongTien: phuongTienHienThi,
+        luongKm: { chiPhiGoc: 0, tienSon: 0, tienTBVS: 0 },
+        luongSanLuong: { chiPhiGoc: 0, tienSon: 0, tienTBVS: 0 }
+      };
+    }
+    return vehicleMonthBuckets[bucketKey];
+  };
+
+  dsChuyenDayDu.forEach((trip) => {
+    const nam = trip.dateObj ? trip.dateObj.getFullYear() : Number(trip.dons[0]?.nam);
+    const thang = trip.dateObj ? trip.dateObj.getMonth() + 1 : Number(trip.dons[0]?.thang);
+    if (!nam || !thang || thang < 1 || thang > 12) return;
+
+    const bucket = ensureBucket(nam, thang, trip.xeKey, trip.bienSo);
+    const sortedDons = trip._sortedDons || [];
+
+    let taiSon = 0;
+    let taiTbvs = 0;
+    let luongSanLuongAll = 0;
+    let luongSanLuongSon = 0;
+    let luongSanLuongTbvs = 0;
+
+    const dsTaiXe = Array.from(trip.taiXeSet);
+    const dsGiaoNhan = Array.from(trip.giaoNhanSet);
+
+    sortedDons.forEach((don) => {
+      const tai = Number(don.tTai) || 0;
+      const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+      if (kho === "41") taiSon += tai;
+      else if (kho === "61" || kho === "69") taiTbvs += tai;
+
+      const tenTxDon =
+        don.taiXe && String(don.taiXe).trim() !== "" ? String(don.taiXe).trim() : dsTaiXe[0] || "";
+      const cocauDon = tenTxDon
+        ? timCoCauLuong(cocauList, tenTxDon, trip.dateObj, "Tài xế")
+        : null;
+      const luongDon = tinhLuongSanLuongDon(don, cocauDon);
+
+      luongSanLuongAll += luongDon;
+      if (kho === "41") luongSanLuongSon += luongDon;
+      else if (kho === "61" || kho === "69") luongSanLuongTbvs += luongDon;
+    });
+
+    const tongTaiChuyen = taiSon + taiTbvs;
+    const noiO = layNguongNoiO(ptList, trip.bienSo, trip.dateObj);
+    const isNoiO = trip._kmChuyen <= noiO;
+    const cocauTx = timCoCauLuong(cocauList, dsTaiXe[0] || "", trip.dateObj, "Tài xế");
+
+    const donGiaKm = cocauTx
+      ? isNoiO
+        ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
+        : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
+      : 0;
+
+    const luongKmChuyen = Math.round(trip._kmChuyen * donGiaKm);
+    const phiTinhChuyen = tinhPhiTinhChuyen(trip, trip._kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
+    const tongLuongKmVaPhiTinh = luongKmChuyen + phiTinhChuyen;
+
+    const tyLeTbvsFrac = tongTaiChuyen > 0 ? taiTbvs / tongTaiChuyen : 0;
+    const phanTbvsLuongKm = Math.round(tongLuongKmVaPhiTinh * tyLeTbvsFrac);
+    const phanSonLuongKm = Math.max(0, tongLuongKmVaPhiTinh - phanTbvsLuongKm);
+
+    bucket.luongKm.chiPhiGoc += tongLuongKmVaPhiTinh;
+    bucket.luongKm.tienSon += phanSonLuongKm;
+    bucket.luongKm.tienTBVS += phanTbvsLuongKm;
+
+    bucket.luongSanLuong.chiPhiGoc += Math.round(luongSanLuongAll);
+    bucket.luongSanLuong.tienSon += Math.round(luongSanLuongSon);
+    bucket.luongSanLuong.tienTBVS += Math.round(luongSanLuongTbvs);
+  });
+
+  const records = [];
+  Object.values(vehicleMonthBuckets)
+    .sort((a, b) => a.ymKey.localeCompare(b.ymKey) || a.phuongTien.localeCompare(b.phuongTien))
+    .forEach((b) => {
+      const safePhuongTienId = b.phuongTien.replace(/[.#$\[\]\s]/g, "_");
+
+      const idLuongKm = `${b.ymKey}_${safePhuongTienId}_luongKm`;
+      records.push({
+        IDPhanBo: idLuongKm,
+        phuongTien: b.phuongTien,
+        thang: b.thang,
+        nam: b.nam,
+        hangMuc: "Lương km",
+        chiPhiGoc: b.luongKm.chiPhiGoc,
+        tienSon: b.luongKm.tienSon,
+        tienTBVS: b.luongKm.tienTBVS,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      const idLuongSL = `${b.ymKey}_${safePhuongTienId}_luongSanLuong`;
+      records.push({
+        IDPhanBo: idLuongSL,
+        phuongTien: b.phuongTien,
+        thang: b.thang,
+        nam: b.nam,
+        hangMuc: "Lương sản lượng",
+        chiPhiGoc: b.luongSanLuong.chiPhiGoc,
+        tienSon: b.luongSanLuong.tienSon,
+        tienTBVS: b.luongSanLuong.tienTBVS,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+  return records;
+}
+
+// =========================================================================
+// TÍNH TOÁN KM THỰC TẾ (kmChuyenDi, kmChuyenVe, kmChuyen, kmKhach)
+// =========================================================================
+function coDuLieuGiaoHangKm(data) {
+  if (!data) return false;
+  const hasBD = data.batDauGiaoHang !== undefined && data.batDauGiaoHang !== null && String(data.batDauGiaoHang).trim() !== "";
+  const hasKT = data.ketThucGiaoHang !== undefined && data.ketThucGiaoHang !== null && String(data.ketThucGiaoHang).trim() !== "";
+  const hasKmBD = data.kmBatDauGiaoHang !== undefined && data.kmBatDauGiaoHang !== null && String(data.kmBatDauGiaoHang).trim() !== "";
+  const hasKmKT = data.kmKetThucGiaoHang !== undefined && data.kmKetThucGiaoHang !== null && String(data.kmKetThucGiaoHang).trim() !== "";
+  return hasBD || hasKT || hasKmBD || hasKmKT;
+}
+
+function laDonThuocNhomDaGiaoKm(data) {
+  const duyetVal = data && data.duyet ? String(data.duyet).trim() : "";
+  if (duyetVal === "Đã giao hàng" || duyetVal === "Đang giao hàng") return true;
+  if (duyetVal === "Đã xuất kho" && coDuLieuGiaoHangKm(data)) return true;
+  return false;
+}
+
+function layKhoangKyCuaNgay(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = dateObj.getMonth();
+  const d = dateObj.getDate();
+  if (d >= 16) {
+    return {
+      periodKey: `${y}-${String(m + 1).padStart(2, '0')}_16-cuoi`,
+      ngayKySau: new Date(y, m + 1, 1)
+    };
+  }
+  return {
+    periodKey: `${y}-${String(m + 1).padStart(2, '0')}_01-15`,
+    ngayKySau: new Date(y, m, 16)
+  };
+}
+
+async function fetchPhuongTienMap() {
+  const snap = await db.collection('PHUONGTIEN').get();
+  const ptByBienSo = {};
+  snap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    const bienSo = (d.bienSo || "").toString().trim();
+    if (!bienSo) return;
+    const key = bienSo.toUpperCase();
+    const dateApDung = parseDateObjVN(d.ngayApDung) || new Date(2000, 0, 1);
+    if (!ptByBienSo[key]) ptByBienSo[key] = [];
+    ptByBienSo[key].push({ ...d, _dateApDung: dateApDung });
+  });
+
+  Object.keys(ptByBienSo).forEach((key) => {
+    ptByBienSo[key].sort((a, b) => a._dateApDung - b._dateApDung);
+  });
+  return ptByBienSo;
+}
+
+function boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo) {
+  const vehiclePeriodTrips = {};
+
+  tuyenDuongMemoryList.forEach((don) => {
+    const bienSo = (don.phuongTien || "").toString().trim();
+    if (!bienSo) return;
+    const bienSoKey = bienSo.toUpperCase();
+    if (!ptByBienSo[bienSoKey]) return;
+    if (!laDonThuocNhomDaGiaoKm(don)) return;
+
+    const rawNgay = don.ngayThangNam || layNgayChuyenDon(don);
+    const dateObj = parseDateObjVN(rawNgay);
+    if (!dateObj) return;
+
+    const { periodKey, ngayKySau } = layKhoangKyCuaNgay(dateObj);
+    const vpKey = `${bienSoKey}___${periodKey}`;
+    const ngayKey = String(rawNgay).split(" ")[0].trim();
+    const soChuyen = (don.chuyenVtracking !== undefined && don.chuyenVtracking !== null && don.chuyenVtracking !== "")
+      ? Number(don.chuyenVtracking) || 1
+      : 1;
+    const tripKey = `${ngayKey}_CHUYEN_${soChuyen}`;
+
+    if (!vehiclePeriodTrips[vpKey]) {
+      vehiclePeriodTrips[vpKey] = {
+        bienSoKey,
+        ngayKySau,
+        tripsMap: {}
+      };
+    }
+    if (!vehiclePeriodTrips[vpKey].tripsMap[tripKey]) {
+      vehiclePeriodTrips[vpKey].tripsMap[tripKey] = {
+        ngayStr: ngayKey,
+        dateObj,
+        soChuyen,
+        dons: []
+      };
+    }
+    vehiclePeriodTrips[vpKey].tripsMap[tripKey].dons.push(don);
+  });
+
+  let updatedCount = 0;
+  Object.values(vehiclePeriodTrips).forEach((group) => {
+    const dsCauHinhXe = ptByBienSo[group.bienSoKey] || [];
+    const cauHinhKySau = dsCauHinhXe.find((cfg) => cfg._dateApDung >= group.ngayKySau) || null;
+
+    const dsChuyenTrongKy = Object.values(group.tripsMap).sort((a, b) => {
+      if (a.dateObj - b.dateObj !== 0) return a.dateObj - b.dateObj;
+      return a.soChuyen - b.soChuyen;
+    });
+
+    dsChuyenTrongKy.forEach((chuyen) => {
+      chuyen.dons.sort(soSanhDonTheoKmVaThoiGian);
+    });
+
+    dsChuyenTrongKy.forEach((chuyen, idx) => {
+      const isLastTripInPeriod = idx === dsChuyenTrongKy.length - 1;
+      const donDau = chuyen.dons.length > 0 ? chuyen.dons[0] : null;
+      const donCuoi = chuyen.dons.length > 0 ? chuyen.dons[chuyen.dons.length - 1] : null;
+
+      const hasKmKT =
+        donCuoi &&
+        donCuoi.kmKetThucGiaoHang !== undefined &&
+        donCuoi.kmKetThucGiaoHang !== null &&
+        String(donCuoi.kmKetThucGiaoHang).trim() !== "";
+      const kmKTCuoi = hasKmKT ? Number(donCuoi.kmKetThucGiaoHang) : NaN;
+
+      // Coi như chưa giao nếu là chuyến cuối và kmKetThucGiaoHang là "", null, undefined, NaN hoặc 0
+      const isChuyenCuoiChuaGiao = isLastTripInPeriod && (!hasKmKT || isNaN(kmKTCuoi) || kmKTCuoi === 0);
+
+      let kmDi = 0;
+      let kmVe = 0;
+      let kmChuyen = 0;
+
+      if (!isChuyenCuoiChuaGiao) {
+        if (donDau && donCuoi) {
+          const hasKmBD =
+            donDau.kmBatDauGiaoHang !== undefined &&
+            donDau.kmBatDauGiaoHang !== null &&
+            String(donDau.kmBatDauGiaoHang).trim() !== "";
+          const kmBDDau = hasKmBD ? Number(donDau.kmBatDauGiaoHang) : NaN;
+          if (!isNaN(kmBDDau) && !isNaN(kmKTCuoi)) {
+            kmDi = kmKTCuoi - kmBDDau;
+          }
+        }
+
+        if (donCuoi && !isNaN(kmKTCuoi)) {
+          if (isLastTripInPeriod) {
+            const hasKmDauKySau =
+              cauHinhKySau &&
+              cauHinhKySau.kmDauKy !== undefined &&
+              cauHinhKySau.kmDauKy !== null &&
+              String(cauHinhKySau.kmDauKy).trim() !== "";
+            const kmDauKySau = hasKmDauKySau ? Number(cauHinhKySau.kmDauKy) : NaN;
+            if (!isNaN(kmDauKySau)) {
+              kmVe = kmDauKySau - kmKTCuoi;
+            }
+          } else {
+            const chuyenKeTiep = dsChuyenTrongKy[idx + 1];
+            if (chuyenKeTiep && chuyenKeTiep.dons.length > 0) {
+              const rawKmBDSau = chuyenKeTiep.dons[0].kmBatDauGiaoHang;
+              const hasKmBDSau =
+                rawKmBDSau !== undefined &&
+                rawKmBDSau !== null &&
+                String(rawKmBDSau).trim() !== "";
+              const kmBDChuyenSau = hasKmBDSau ? Number(rawKmBDSau) : NaN;
+              if (!isNaN(kmBDChuyenSau)) {
+                kmVe = kmBDChuyenSau - kmKTCuoi;
+              }
+            }
+          }
+        }
+
+        kmChuyen = kmDi + kmVe;
+      }
+
+      const groupedStops = {};
+      const donKmList = chuyen.dons.map((don, index) => {
+        let kmGiaoDon = 0;
+        const hasKmKTDon = don.kmKetThucGiaoHang !== undefined && don.kmKetThucGiaoHang !== null && String(don.kmKetThucGiaoHang).trim() !== "";
+        const kmKT = hasKmKTDon ? Number(don.kmKetThucGiaoHang) : NaN;
+
+        if (!isNaN(kmKT)) {
+          if (index === 0) {
+            const hasKmBD = don.kmBatDauGiaoHang !== undefined && don.kmBatDauGiaoHang !== null && String(don.kmBatDauGiaoHang).trim() !== "";
+            const kmBD = hasKmBD ? Number(don.kmBatDauGiaoHang) : NaN;
+            if (!isNaN(kmBD)) kmGiaoDon = kmKT - kmBD;
+          } else {
+            const rawKmKTTruoc = chuyen.dons[index - 1]?.kmKetThucGiaoHang;
+            const hasKmKTTruoc = rawKmKTTruoc !== undefined && rawKmKTTruoc !== null && String(rawKmKTTruoc).trim() !== "";
+            const kmKTTruoc = hasKmKTTruoc ? Number(rawKmKTTruoc) : NaN;
+            if (!isNaN(kmKTTruoc)) kmGiaoDon = kmKT - kmKTTruoc;
+          }
+        }
+
+        const dtKey = String(don.doiTuong || "").trim().toLowerCase();
+        const dvKey = String(don.dinhVi || "").trim();
+        const groupKey = `${dtKey}___${dvKey}`;
+
+        if (!groupedStops[groupKey]) {
+          groupedStops[groupKey] = {
+            tongKm: 0,
+            dons: []
+          };
+        }
+        groupedStops[groupKey].tongKm += kmGiaoDon;
+        groupedStops[groupKey].dons.push(don);
+
+        return { don, groupKey };
+      });
+
+      const daGanNhom = new Set();
+      donKmList.forEach(({ don, groupKey }) => {
+        const kmKhachNhom = !daGanNhom.has(groupKey)
+          ? Number(groupedStops[groupKey].tongKm.toFixed(2))
+          : 0;
+        daGanNhom.add(groupKey);
+
+        don.kmChuyenDi = kmDi;
+        don.kmChuyenVe = kmVe;
+        don.kmChuyen = kmChuyen;
+        don.kmKhach = kmKhachNhom;
+        updatedCount++;
+      });
+    });
+  });
+
+  return updatedCount;
+}
+
+// =========================================================================
+// TÍNH TOÁN 10 CỘT PHÂN BỔ CHI PHÍ VC (GIỐNG LOGIC XUẤT PDF TRONG PHANBO.js)
+// =========================================================================
+function loaiBoDauVN(str) {
+  if (!str || typeof str !== "string") return "";
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+function chuanHoaKeyTenVN(str) {
+  return loaiBoDauVN(str || "").replace(/[^a-z0-9]/g, "");
+}
+
+function dinhDangNgayDdMmYyyyVN(ngayStr) {
+  const d = parseDateObjVN(ngayStr);
+  if (!d || Number.isNaN(d.getTime())) return String(ngayStr || "").trim().split(" ")[0];
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function layCauHinhPhuongTienPB(ptList, bienSo, dateObj) {
+  const xeClean = String(bienSo || "").trim().toUpperCase();
+  const list = (ptList || []).filter(
+    (p) => String(p.bienSo || p.id || "").trim().toUpperCase() === xeClean
+  );
+  if (list.length === 0) return null;
+  list.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
+  let chosen = list[0];
+  if (dateObj && !Number.isNaN(dateObj.getTime())) {
+    for (const cfg of list) {
+      if (cfg._dateApDung && cfg._dateApDung <= dateObj) chosen = cfg;
+    }
+  }
+  return chosen;
+}
+
+function layNguongNoiOPB(ptList, bienSo, dateObj) {
+  const chosen = layCauHinhPhuongTienPB(ptList, bienSo, dateObj);
+  if (!chosen) return 60;
+  const noiO = Number(chosen.noiO);
+  return Number.isNaN(noiO) ? 60 : noiO;
+}
+
+function layDinhMucNhienLieuPB(ptList, bienSo, dateObj) {
+  const chosen = layCauHinhPhuongTienPB(ptList, bienSo, dateObj);
+  if (!chosen) return 0.16;
+  const dinhMuc = Number(chosen.dinhMuc);
+  return Number.isNaN(dinhMuc) ? 0.16 : dinhMuc;
+}
+
+function timCoCauLuongPB(cocauList, tenNhanVien, dateObj, chucVuYeuCau = "Tài xế") {
+  const targetKey = chuanHoaKeyTenVN(tenNhanVien);
+  if (!targetKey || !Array.isArray(cocauList) || cocauList.length === 0) return null;
+  const roleKey = chuanHoaKeyTenVN(chucVuYeuCau);
+  const candidates = cocauList.filter((c) => {
+    if (roleKey && c.chucVu) {
+      const cRole = chuanHoaKeyTenVN(c.chucVu);
+      if (cRole && cRole !== roleKey) return false;
+    }
+    const cKey = chuanHoaKeyTenVN(
+      c._tenKey || c.tenNhanVien || c.taiXe || c.hoTen || c.tenTaiXe || c.id || ""
+    );
+    return cKey && (cKey === targetKey || cKey.startsWith(targetKey) || targetKey.startsWith(cKey));
+  });
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => (a._dateApDung?.getTime() || 0) - (b._dateApDung?.getTime() || 0));
+  let chosen = candidates[0];
+  if (dateObj && !Number.isNaN(dateObj.getTime())) {
+    for (const item of candidates) {
+      if (item._dateApDung && item._dateApDung <= dateObj) chosen = item;
+    }
+  }
+  return chosen;
+}
+
+function tinhLuongSanLuongDonPB(don, cocauTx) {
+  if (!don || !cocauTx) return 0;
+  const botKg = Number(don.botTretKg) || 0;
+  const sonTbvsKg = Number(don.sonTbvsKg) || 0;
+  const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+  const donGiaBot = Number(cocauTx.donGiaBot) || 0;
+  const donGiaSon = Number(cocauTx.donGiaSon) || 0;
+  const donGiaTBVS = Number(cocauTx.donGiaTBVS ?? cocauTx.donGiaTbvs) || 0;
+  let luong = botKg * donGiaBot;
+  if (kho === "41") {
+    luong += sonTbvsKg * donGiaSon;
+  } else if (kho === "61" || kho === "69") {
+    luong += sonTbvsKg * donGiaTBVS;
+  }
+  return luong;
+}
+
+function layDonGiaDauGanNhatTruocDoPB(nhienLieuList, bienSo, dateObj) {
+  const xeClean = String(bienSo || "").trim().toUpperCase();
+  const list = (nhienLieuList || [])
+    .filter((nl) => String(nl.bienSo || "").trim().toUpperCase() === xeClean)
+    .sort((a, b) => {
+      const ta = a._dateDo?.getTime() || 0;
+      const tb = b._dateDo?.getTime() || 0;
+      if (ta !== tb) return ta - tb;
+      return String(a.ngayTaoHeThong || a.id || "").localeCompare(String(b.ngayTaoHeThong || b.id || ""));
+    });
+  if (list.length === 0) return 0;
+  let prior = null;
+  if (dateObj && !Number.isNaN(dateObj.getTime())) {
+    const endDayMs = new Date(
+      dateObj.getFullYear(),
+      dateObj.getMonth(),
+      dateObj.getDate(),
+      23, 59, 59, 999
+    ).getTime();
+    for (const nl of list) {
+      const t = nl._dateDo?.getTime() || 0;
+      if (t <= endDayMs) prior = nl;
+    }
+  }
+  const picked = prior || list[list.length - 1];
+  return Number(picked.donGia) || 0;
+}
+
+function khopChuyenPhiPB(record, bienSo, ngayChuan, soChuyen) {
+  if (String(record.bienSo || "").trim().toUpperCase() !== String(bienSo || "").trim().toUpperCase()) {
+    return false;
+  }
+  const recNgay = dinhDangNgayDdMmYyyyVN(record.ngay || record.ngayThangNam || "");
+  if (recNgay !== ngayChuan) return false;
+  const rawChuyen =
+    record.chuyenVtracking ?? record.chuyenId ?? record.chuyenKey ?? record.chuyen ?? record.tenChuyen ?? "";
+  const matchNum = String(rawChuyen).match(/\d+/);
+  const recNum = matchNum ? parseInt(matchNum[0], 10) : NaN;
+  const tripNum = parseInt(soChuyen, 10);
+  if (!Number.isNaN(recNum) && !Number.isNaN(tripNum)) {
+    return recNum === tripNum;
+  }
+  return String(rawChuyen).trim() === String(soChuyen).trim();
+}
+
+function tinhPhiTinhChuyenPB(trip, kmChuyen, nguongNoiO, dsTaiXe, dsGiaoNhan) {
+  const dons = trip.dons || [];
+  const khoiLuongKg = dons.reduce((sum, d) => {
+    const tai = Number(d.tTai);
+    if (!Number.isNaN(tai) && d.tTai !== undefined && d.tTai !== null && String(d.tTai).trim() !== "") {
+      return sum + tai;
+    }
+    return sum + (Number(d.sonTbvsKg) || 0) + (Number(d.botTretKg) || 0);
+  }, 0);
+  const kmDiVe = Number(kmChuyen) || 0;
+  if (kmDiVe <= nguongNoiO) return 0;
+  const phiTx = dsTaiXe.length > 0 ? 30000 : 0;
+  let phiGn = 0;
+  if (dsGiaoNhan.length > 0) {
+    if (khoiLuongKg >= 5000) {
+      phiGn = kmDiVe > 120 ? 60000 : 40000;
+    } else {
+      phiGn = kmDiVe > 120 ? 45000 : 35000;
+    }
+  }
+  return phiTx + phiGn;
+}
+
+async function fetchDuLieuPhuTroPhanBo() {
+  const [ptSnap, clSnap, nlSnap, epSnap, bcpSnap] = await Promise.all([
+    db.collection("PHUONGTIEN").get(),
+    db.collection("COCAU-LUONG").get(),
+    db.collection("NHIENLIEU").get(),
+    db.collection("EPASS").get(),
+    db.collection("BENCAUPHA").get()
+  ]);
+
+  const ptList = ptSnap.docs.map((d) => {
+    const data = d.data() || {};
+    return {
+      id: d.id,
+      ...data,
+      _dateApDung: parseDateObjVN(data.ngayApDung) || new Date(2000, 0, 1)
+    };
+  });
+
+  const cocauList = clSnap.docs.map((d) => {
+    const data = d.data() || {};
+    const docPrefix = d.id.split("_")[0] || d.id;
+    return {
+      id: d.id,
+      ...data,
+      _tenKey: data.tenNhanVien || data.taiXe || data.hoTen || data.tenTaiXe || docPrefix,
+      _dateApDung: parseDateObjVN(data.ngayApDung || data.tuNgay) || new Date(2000, 0, 1)
+    };
+  });
+
+  const nhienLieuList = nlSnap.docs.map((d) => {
+    const data = d.data() || {};
+    const dateDo =
+      parseDateObjVN(data.ngayDo) ||
+      (data.nam && data.thang
+        ? new Date(Number(data.nam), Number(data.thang) - 1, 1)
+        : new Date(2000, 0, 1));
+    return {
+      id: d.id,
+      ...data,
+      _dateDo: dateDo
+    };
+  });
+
+  const epassList = epSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+  const benCauPhaList = bcpSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+
+  return { ptList, cocauList, nhienLieuList, epassList, benCauPhaList };
+}
+
+function boSungChiPhiPhanBoChoTuyenDuong(tuyenDuongMemoryList, refData) {
+  const tapBienSoPhuongTien = new Set();
+  (refData.ptList || []).forEach((p) => {
+    const bs = String(p?.bienSo || p?.id || "").trim().toUpperCase();
+    if (bs) tapBienSoPhuongTien.add(bs);
+  });
+
+  const tripMap = {};
+  (tuyenDuongMemoryList || []).forEach((don) => {
+    don.dauTieuThu = 0;
+    don.dauDonGia = 0;
+    don.dauThanhTien = 0;
+    don.luongKm = 0;
+    don.phiTinh = 0;
+    don.BOT = 0;
+    don.luongSanLuong = 0;
+    don.tongPhiVC = 0;
+    don.phanBoSon = 0;
+    don.phanBoTBVS = 0;
+
+    if (!laDonThuocNhomDaGiaoKm(don)) return;
+    const xe = String(don.phuongTien || "").trim();
+    if (!xe || xe.toLowerCase().includes("xe máy")) return;
+    if (!tapBienSoPhuongTien.has(xe.toUpperCase())) return;
+
+    const ngayStr = dinhDangNgayDdMmYyyyVN(layNgayChuyenDon(don));
+    const soChuyenRaw =
+      don.chuyenVtracking !== undefined &&
+      don.chuyenVtracking !== null &&
+      String(don.chuyenVtracking).trim() !== ""
+        ? don.chuyenVtracking
+        : don.chuyen || 1;
+    const soChuyen = Number(soChuyenRaw) || 1;
+    const key = `${xe}___${ngayStr}___${soChuyen}`;
+
+    if (!tripMap[key]) {
+      tripMap[key] = {
+        key,
+        bienSo: xe,
+        ngayStr,
+        dateObj: parseDateObjVN(ngayStr),
+        soChuyen,
+        taiXeSet: new Set(),
+        giaoNhanSet: new Set(),
+        dons: []
+      };
+    }
+    tripMap[key].dons.push(don);
+    if (don.taiXe && String(don.taiXe).trim() !== "") {
+      tripMap[key].taiXeSet.add(String(don.taiXe).trim());
+    }
+    if (don.giaoNhan && String(don.giaoNhan).trim() !== "") {
+      tripMap[key].giaoNhanSet.add(String(don.giaoNhan).trim());
+    }
+  });
+
+  const dsChuyen = Object.values(tripMap).sort((a, b) => {
+    const ta = a.dateObj?.getTime() || 0;
+    const tb = b.dateObj?.getTime() || 0;
+    if (ta !== tb) return ta - tb;
+    if (a.bienSo !== b.bienSo) return a.bienSo.localeCompare(b.bienSo);
+    return a.soChuyen - b.soChuyen;
+  });
+
+  let updatedCount = 0;
+
+  dsChuyen.forEach((trip) => {
+    const sortedDons = sapXepDonTheoKmKetThuc(trip.dons);
+    if (sortedDons.length === 0) return;
+
+    const kmChuyen = Number(sortedDons[0].kmChuyen) || 0;
+    const noiO = layNguongNoiOPB(refData.ptList, trip.bienSo, trip.dateObj);
+    const dinhMucChuyen = layDinhMucNhienLieuPB(refData.ptList, trip.bienSo, trip.dateObj);
+    const isNoiO = kmChuyen <= noiO;
+
+    const dsTaiXe = Array.from(trip.taiXeSet);
+    const dsGiaoNhan = Array.from(trip.giaoNhanSet);
+    const cocauTx = timCoCauLuongPB(refData.cocauList, dsTaiXe[0] || "", trip.dateObj, "Tài xế");
+
+    const tieuHaoLit = Number((kmChuyen * dinhMucChuyen).toFixed(2));
+    const donGiaKm = cocauTx
+      ? isNoiO
+        ? Number(cocauTx.donGiaNoiO ?? cocauTx.donGiaKmNoiO ?? cocauTx.luongKmNoiO) || 0
+        : Number(cocauTx.donGiaNgoaiO ?? cocauTx.donGiaKmNgoaiO ?? cocauTx.luongKmNgoaiO) || 0
+      : 0;
+    const luongKmChuyen = Math.round(kmChuyen * donGiaKm);
+    const donGiaDau = layDonGiaDauGanNhatTruocDoPB(refData.nhienLieuList, trip.bienSo, trip.dateObj);
+    const phiDauChuyen = Math.round(tieuHaoLit * donGiaDau);
+
+    const phiEpassChuyen = Math.round(
+      (refData.epassList || [])
+        .filter((ep) => khopChuyenPhiPB(ep, trip.bienSo, trip.ngayStr, trip.soChuyen))
+        .reduce((sum, ep) => sum + (Number(ep.soTien) || 0), 0)
+    );
+    const phiBenCauPhaChuyen = Math.round(
+      (refData.benCauPhaList || [])
+        .filter((bcp) => khopChuyenPhiPB(bcp, trip.bienSo, trip.ngayStr, trip.soChuyen))
+        .reduce((sum, bcp) => sum + (Number(bcp.soTien) || 0), 0)
+    );
+    const epassPhaBenChuyen = phiEpassChuyen + phiBenCauPhaChuyen;
+    const phiTinhChuyen = tinhPhiTinhChuyenPB(trip, kmChuyen, noiO, dsTaiXe, dsGiaoNhan);
+
+    const totalTaiDon = sortedDons.reduce((sum, d) => sum + (Number(d.tTai) || 0), 0);
+    const donCount = sortedDons.length;
+
+    let congDonLit = 0;
+    sortedDons.forEach((don, idx) => {
+      const taiDon = Number(don.tTai) || 0;
+      const ratioDon = totalTaiDon > 0 ? taiDon / totalTaiDon : 1 / donCount;
+
+      let litDon = 0;
+      if (idx === donCount - 1 && tieuHaoLit !== 0) {
+        litDon = Number((tieuHaoLit - congDonLit).toFixed(2));
+      } else {
+        litDon = Number((tieuHaoLit * ratioDon).toFixed(2));
+        congDonLit += litDon;
+      }
+
+      const tenTxDon =
+        don.taiXe && String(don.taiXe).trim() !== ""
+          ? String(don.taiXe).trim()
+          : dsTaiXe[0] || "";
+      const cocauDon = tenTxDon
+        ? timCoCauLuongPB(refData.cocauList, tenTxDon, trip.dateObj, "Tài xế")
+        : null;
+      const luongSanLuongDon = Math.round(tinhLuongSanLuongDonPB(don, cocauDon));
+
+      const dauThanhTien = Math.round(phiDauChuyen * ratioDon);
+      const luongKm = Math.round(luongKmChuyen * ratioDon);
+      const phiTinh = Math.round(phiTinhChuyen * ratioDon);
+      const bot = Math.round(epassPhaBenChuyen * ratioDon);
+
+      const phiChungDon = dauThanhTien + luongKm + phiTinh + bot;
+      const tongPhiVC = phiChungDon + luongSanLuongDon;
+
+      const kho = don.khoXuat !== undefined && don.khoXuat !== null ? String(don.khoXuat).trim() : "";
+      const isTBVS = kho === "61" || kho === "69";
+      const isSon = kho === "41";
+
+      don.dauTieuThu = litDon;
+      don.dauDonGia = donGiaDau;
+      don.dauThanhTien = dauThanhTien;
+      don.luongKm = luongKm;
+      don.phiTinh = phiTinh;
+      don.BOT = bot;
+      don.luongSanLuong = luongSanLuongDon;
+      don.tongPhiVC = tongPhiVC;
+      don.phanBoSon = isSon ? tongPhiVC : 0;
+      don.phanBoTBVS = isTBVS ? tongPhiVC : 0;
+
+      updatedCount++;
+    });
+  });
+
+  return updatedCount;
+}
+
+// =========================================================================
+// TỔNG HỢP BẢNG CHIPHI-VANCHUYEN THEO THÁNG (Sơn, TBVS, ALL)
+// =========================================================================
+function chuanHoaBienSoChiphiVC(bs) {
+  return String(bs || "").trim().toUpperCase().replace(/[\s.-]/g, "");
+}
+
+function layTienDinhPhiTheoNganhVC(d, nganh) {
+  if (nganh === "Sơn") return Number(d.tienSon ?? 0) || 0;
+  if (nganh === "TBVS") return Number(d.tienTBVS ?? 0) || 0;
+  return Number(d.chiPhiGoc ?? d.tongTien ?? d.soTien ?? 0) || 0;
+}
+
+async function fetchChiPhiCoDinhMap(allowedVehiclesSet = null) {
+  const snap = await db.collection("CHIPHI").get();
+  const map = new Map();
+
+  snap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    const nam = Number(d.nam);
+    const thang = Number(d.thang);
+    const bienSoKey = chuanHoaBienSoChiphiVC(d.phuongTien || d.bienSo);
+    if (!nam || !thang || thang < 1 || thang > 12 || !bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+
+    const hm = String(d.hangMuc || d.noiDung || "").trim().toLowerCase();
+    const bucketKey = `${nam}_${thang}_${bienSoKey}`;
+    if (!map.has(bucketKey)) {
+      map.set(bucketKey, {
+        bienSoGoc: String(d.phuongTien || d.bienSo || "").trim().toUpperCase(),
+        Sơn: { thueXe: 0, luongViTriPhuCapBHXH: 0, dangKiemBaoHiem: 0, baoTriSuaChua: 0 },
+        TBVS: { thueXe: 0, luongViTriPhuCapBHXH: 0, dangKiemBaoHiem: 0, baoTriSuaChua: 0 }
+      });
+    }
+    const entry = map.get(bucketKey);
+
+    ["Sơn", "TBVS"].forEach((nganh) => {
+      if (hm === "bot" || hm === "nhiên liệu") return;
+
+      const tien = layTienDinhPhiTheoNganhVC(d, nganh);
+      if (!tien) return;
+
+      if (hm === "thuê xe") {
+        entry[nganh].thueXe += tien;
+      } else if (hm === "lương vị trí, phụ cấp tx" || hm === "trích bh, cđ: tx") {
+        entry[nganh].luongViTriPhuCapBHXH += tien;
+      } else if (hm === "đăng kiểm" || hm === "bảo hiểm xe") {
+        entry[nganh].dangKiemBaoHiem += tien;
+      } else if (hm === "bảo trì, bảo dưỡng xe" || hm === "giám sát hành trình") {
+        entry[nganh].baoTriSuaChua += tien;
+      }
+    });
+  });
+
+  return map;
+}
+
+function buildNhienLieuThangMap(nhienLieuList = [], allowedVehiclesSet = null) {
+  const map = new Map();
+
+  (nhienLieuList || []).forEach((nl) => {
+    const bienSoRaw = String(nl.bienSo || nl.phuongTien || "").trim().toUpperCase();
+    const bienSoKey = chuanHoaBienSoChiphiVC(bienSoRaw);
+    if (!bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+
+    const dateObj = nl._dateDo || parseDateObjVN(nl.ngayDo || nl.ngay || "");
+    const nam = Number(nl.nam) || (dateObj ? dateObj.getFullYear() : 0);
+    const thang = Number(nl.thang) || (dateObj ? dateObj.getMonth() + 1 : 0);
+    if (!nam || !thang || thang < 1 || thang > 12) return;
+
+    const thanhTien = Number(
+      nl.thanhTien ?? nl.tongTien ?? nl.soTien ?? ((Number(nl.soLit) || 0) * (Number(nl.donGia) || 0))
+    ) || 0;
+
+    const key = `${nam}_${thang}_${bienSoKey}`;
+    if (!map.has(key)) {
+      map.set(key, { bienSoGoc: bienSoRaw, nam, thang, tien: 0 });
+    }
+    map.get(key).tien += thanhTien;
+  });
+
+  return map;
+}
+
+function generateChiPhiVanChuyenTheoThang(
+  tuyenDuongList,
+  chiPhiCoDinhMap,
+  allowedVehiclesSet = null,
+  nhienLieuThangMap = new Map()
+) {
+  const recordsMap = new Map();
+  const addedTripsByRecord = new Map();
+
+  const getNganhSuffix = (nganh) => {
+    if (nganh === "Sơn") return "SON";
+    if (nganh === "TBVS") return "TBVS";
+    return "ALL";
+  };
+
+  const ensureRecord = (nganh, bienSoKey, bienSoGoc, thang, nam) => {
+    const docId = `${nam}_${String(thang).padStart(2, "0")}_${bienSoKey}_${getNganhSuffix(nganh)}`;
+    if (!recordsMap.has(docId)) {
+      const fixedKey = `${nam}_${thang}_${bienSoKey}`;
+      const fixedEntryAll = chiPhiCoDinhMap.get(fixedKey);
+      let fixedEntry = {
+        thueXe: 0,
+        luongViTriPhuCapBHXH: 0,
+        dangKiemBaoHiem: 0,
+        baoTriSuaChua: 0
+      };
+
+      if (fixedEntryAll) {
+        if (nganh === "ALL") {
+          const s = fixedEntryAll.Sơn;
+          const t = fixedEntryAll.TBVS;
+          fixedEntry = {
+            thueXe: s.thueXe + t.thueXe,
+            luongViTriPhuCapBHXH: s.luongViTriPhuCapBHXH + t.luongViTriPhuCapBHXH,
+            dangKiemBaoHiem: s.dangKiemBaoHiem + t.dangKiemBaoHiem,
+            baoTriSuaChua: s.baoTriSuaChua + t.baoTriSuaChua
+          };
+        } else {
+          fixedEntry = fixedEntryAll[nganh] || fixedEntry;
+        }
+      }
+
+      recordsMap.set(docId, {
+        docId,
+        nganh,
+        bienSo: bienSoGoc || bienSoKey,
+        thang,
+        nam,
+        thueXe: fixedEntry.thueXe,
+        luongViTriPhuCapBHXH: fixedEntry.luongViTriPhuCapBHXH,
+        dangKiemBaoHiem: fixedEntry.dangKiemBaoHiem,
+        baoTriSuaChua: fixedEntry.baoTriSuaChua,
+        nhienLieu: 0,
+        phiCauDuong: 0,
+        luongKm: 0,
+        phiTinh: 0,
+        luongSanLuong: 0,
+        tongChiPhiVanChuyen: 0,
+        tongDoanhThu: 0,
+        tongSanLuong: 0,
+        chiPhiTrenDoanhThu: 0,
+        kmChuyen: 0,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    return recordsMap.get(docId);
+  };
+
+  chiPhiCoDinhMap.forEach((entry, key) => {
+    const [namStr, thangStr, bienSoKey] = key.split("_");
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+    const nam = Number(namStr);
+    const thang = Number(thangStr);
+    ["Sơn", "TBVS"].forEach((nganh) => {
+      const fx = entry[nganh];
+      const hasAny =
+        fx.thueXe || fx.luongViTriPhuCapBHXH || fx.dangKiemBaoHiem || fx.baoTriSuaChua;
+      if (hasAny) {
+        ensureRecord(nganh, bienSoKey, entry.bienSoGoc, thang, nam);
+        ensureRecord("ALL", bienSoKey, entry.bienSoGoc, thang, nam);
+      }
+    });
+  });
+
+  nhienLieuThangMap.forEach((entry, key) => {
+    const [namStr, thangStr, bienSoKey] = key.split("_");
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+    const nam = Number(namStr);
+    const thang = Number(thangStr);
+    if (entry.tien) {
+      ensureRecord("ALL", bienSoKey, entry.bienSoGoc, thang, nam);
+    }
+  });
+
+  (tuyenDuongList || []).forEach((don) => {
+    if (!laDonDaGiaoHopLe(don)) return;
+    const nam = Number(don.nam);
+    const thang = Number(don.thang);
+    const bienSoRaw = String(don.phuongTien || don.bienSo || "").trim().toUpperCase();
+    const bienSoKey = chuanHoaBienSoChiphiVC(bienSoRaw);
+    if (!nam || !thang || thang < 1 || thang > 12 || !bienSoKey) return;
+    if (allowedVehiclesSet && !allowedVehiclesSet.has(bienSoKey)) return;
+
+    const kho = String(don.khoXuat || "").trim();
+    let nganh = "";
+    if (kho === "41") nganh = "Sơn";
+    else if (kho === "61" || kho === "69") nganh = "TBVS";
+    else return;
+
+    const sanLuongDon = (Number(don.botTretKg) || 0) + (Number(don.sonTbvsKg) || 0);
+
+    const ngayStr = dinhDangNgayDdMmYyyyVN(layNgayChuyenDon(don));
+    const soChuyenRaw =
+      don.chuyenVtracking !== undefined &&
+      don.chuyenVtracking !== null &&
+      String(don.chuyenVtracking).trim() !== ""
+        ? don.chuyenVtracking
+        : don.chuyen || 1;
+    const tripKey = `${bienSoKey}___${ngayStr}___${Number(soChuyenRaw) || 1}`;
+
+    const targets = [nganh, "ALL"];
+    targets.forEach((targetNganh) => {
+      const rec = ensureRecord(targetNganh, bienSoKey, bienSoRaw, thang, nam);
+      if (targetNganh !== "ALL") {
+        rec.nhienLieu += Number(don.dauThanhTien) || 0;
+      }
+      rec.phiCauDuong += Number(don.BOT) || 0;
+      rec.luongKm += Number(don.luongKm) || 0;
+      rec.phiTinh += Number(don.phiTinh) || 0;
+      rec.luongSanLuong += Number(don.luongSanLuong) || 0;
+      rec.tongDoanhThu += Number(don.thanhTien) || 0;
+      rec.tongSanLuong += sanLuongDon;
+
+      if (!addedTripsByRecord.has(rec.docId)) {
+        addedTripsByRecord.set(rec.docId, new Set());
+      }
+      const seenTrips = addedTripsByRecord.get(rec.docId);
+      if (!seenTrips.has(tripKey)) {
+        seenTrips.add(tripKey);
+        rec.kmChuyen += Number(don.kmChuyen) || 0;
+      }
+    });
+  });
+
+  const records = [];
+  recordsMap.forEach((rec) => {
+    if (rec.nganh === "ALL") {
+      const nlKey = `${rec.nam}_${rec.thang}_${chuanHoaBienSoChiphiVC(rec.bienSo)}`;
+      rec.nhienLieu = nhienLieuThangMap.get(nlKey)?.tien || 0;
+    }
+
+    rec.nhienLieu = Math.round(rec.nhienLieu);
+    rec.phiCauDuong = Math.round(rec.phiCauDuong);
+    rec.luongKm = Math.round(rec.luongKm);
+    rec.phiTinh = Math.round(rec.phiTinh);
+    rec.luongSanLuong = Math.round(rec.luongSanLuong);
+    rec.tongDoanhThu = Math.round(rec.tongDoanhThu);
+    rec.tongSanLuong = Number(rec.tongSanLuong.toFixed(2));
+    rec.kmChuyen = Number(rec.kmChuyen.toFixed(2));
+
+    rec.tongChiPhiVanChuyen = Math.round(
+      rec.thueXe +
+      rec.luongViTriPhuCapBHXH +
+      rec.dangKiemBaoHiem +
+      rec.baoTriSuaChua +
+      rec.nhienLieu +
+      rec.phiCauDuong +
+      rec.luongKm +
+      rec.phiTinh +
+      rec.luongSanLuong
+    );
+
+    rec.chiPhiTrenDoanhThu =
+      rec.tongDoanhThu > 0
+        ? Number((rec.tongChiPhiVanChuyen / rec.tongDoanhThu).toFixed(4))
+        : 0;
+
+    records.push(rec);
+  });
+
+  return records;
 }
 
 // 4. TIẾN TRÌNH ĐỒNG BỘ CHÍNH & TRA CỨU CHÉO V-TRACKING
@@ -665,21 +1840,21 @@ async function mainSync() {
     const routeBuffer = await downloadFileBuffer(drive, ID_TUYENDUONG);
     routeDataMap = parseRoutesToMap(routeBuffer, ycghMapData);
 
-    // Áp dụng các thông tin điều chỉnh từ TUYENDUONG-DIEUCHINH trước khi dò V-Tracking
     console.log(`🛠️ Đang tải dữ liệu điều chỉnh từ 'TUYENDUONG-DIEUCHINH'...`);
     const dieuChinhMap = await fetchTuyenDuongDieuChinh();
     let adjustedCount = 0;
 
-    Object.entries(dieuChinhMap).forEach(([maPhieu, adjData]) => {
-      if (routeDataMap[maPhieu]) {
-        Object.assign(routeDataMap[maPhieu], adjData);
+    Object.entries(routeDataMap).forEach(([maPhieu, routeItem]) => {
+      const adjData = dieuChinhMap[maPhieu];
+      if (adjData) {
+        Object.assign(routeItem, adjData);
 
-        const rawNgay = routeDataMap[maPhieu].batDauGiaoHang || routeDataMap[maPhieu].ketThucGiaoHang || routeDataMap[maPhieu].ngayxuatKho || "";
+        const rawNgay = routeItem.batDauGiaoHang || routeItem.ketThucGiaoHang || routeItem.ngayxuatKho || "";
         if (rawNgay && rawNgay.includes("/")) {
-          routeDataMap[maPhieu].ngayThangNam = rawNgay.split(" ")[0];
-          const parts = routeDataMap[maPhieu].ngayThangNam.split("/");
-          if (parts[1]) routeDataMap[maPhieu].thang = parseInt(parts[1], 10);
-          if (parts[2]) routeDataMap[maPhieu].nam = parseInt(parts[2], 10);
+          routeItem.ngayThangNam = rawNgay.split(" ")[0];
+          const parts = routeItem.ngayThangNam.split("/");
+          if (parts[1]) routeItem.thang = parseInt(parts[1], 10);
+          if (parts[2]) routeItem.nam = parseInt(parts[2], 10);
         }
         adjustedCount++;
       }
@@ -692,7 +1867,7 @@ async function mainSync() {
     }));
 
     const eligibleRoutes = tuyenDuongMemoryList.filter(isEligibleForVTracking);
-    console.log(`📋 [Bộ nhớ tạm] Tổng ${tuyenDuongMemoryList.length} dòng Tuyến Đường; có ${eligibleRoutes.length} dòng đủ điều kiện tra cứu chéo V-Tracking (Đã giao hàng / Đang giao hàng / Đã xuất kho).`);
+    console.log(`📋 [Bộ nhớ tạm] Tổng ${tuyenDuongMemoryList.length} dòng Tuyến Đường; có ${eligibleRoutes.length} dòng đủ điều kiện tra cứu chéo V-Tracking.`);
 
     eligibleRoutes.sort((a, b) => {
       const parseDateStr = (dateStr) => {
@@ -717,16 +1892,14 @@ async function mainSync() {
 
     const vtrackingCache = {};
 
-    // Gom các dòng Tuyến Đường đủ điều kiện theo Xe + Ngày
     const routesByVehicleDate = {};
-    eligibleRoutes.forEach(rt => {
+    eligibleRoutes.forEach((rt) => {
       if (!rt.phuongTien || !rt.ngayThangNam) return;
       const key = `${rt.phuongTien}_${rt.ngayThangNam}`;
       if (!routesByVehicleDate[key]) routesByVehicleDate[key] = [];
       routesByVehicleDate[key].push(rt);
     });
 
-    // Tải trước file V-Tracking theo tháng cho các dòng đủ điều kiện
     for (const item of eligibleRoutes) {
       const thang = item.thang;
       if (!thang) continue;
@@ -748,8 +1921,7 @@ async function mainSync() {
       }
     }
 
-    // Xử lý từng nhóm Xe + Ngày: nếu ngày không có V-Tracking thì lấy theo cột `chuyen` của TUYENDUONG
-    Object.values(routesByVehicleDate).forEach(dayRoutes => {
+    Object.values(routesByVehicleDate).forEach((dayRoutes) => {
       const sample = dayRoutes[0];
       const thang = sample.thang;
       const bienSo = sample.phuongTien;
@@ -757,23 +1929,21 @@ async function mainSync() {
       const vtrackingRows = vtrackingCache[thang] || [];
 
       const matchedVtForDay = vtrackingRows.filter(
-        vt => vt.bienSo === bienSo && vt.ngayChuan === ngayTuongUng
+        (vt) => vt.bienSo === bienSo && vt.ngayChuan === ngayTuongUng
       );
 
-      // Ngày không có dữ liệu V-Tracking -> lấy chuyến theo `chuyen` trong TUYENDUONG
       if (matchedVtForDay.length === 0) {
-        dayRoutes.forEach(rt => {
+        dayRoutes.forEach((rt) => {
           rt.chuyenVtracking = (rt.chuyen && rt.chuyen > 0) ? rt.chuyen : null;
         });
         return;
       }
 
-      // BƯỚC 1: Dò chuyenVtracking từ V-Tracking cho các dòng có ketThucGiaoHang
       const sortedVt = [...matchedVtForDay].sort((a, b) =>
         a.thoiGianBatDauOnly.localeCompare(b.thoiGianBatDauOnly)
       );
 
-      dayRoutes.forEach(rt => {
+      dayRoutes.forEach((rt) => {
         const ketThucGiao = rt.ketThucGiaoHang;
         if (!ketThucGiao) return;
 
@@ -795,13 +1965,12 @@ async function mainSync() {
         }
       });
 
-      // BƯỚC 2: Đối với dòng ketThucGiaoHang rỗng -> dựa vào kmBatDauGiaoHang để ghép cùng chuyến trong ngày của xe đó
       const assignedRoutes = dayRoutes.filter(
-        rt => rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined
+        (rt) => rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined
       );
       if (assignedRoutes.length === 0) return;
 
-      dayRoutes.forEach(rt => {
+      dayRoutes.forEach((rt) => {
         if (rt.chuyenVtracking !== null && rt.chuyenVtracking !== undefined) return;
         if (rt.ketThucGiaoHang && rt.ketThucGiaoHang.trim() !== "") return;
 
@@ -811,7 +1980,7 @@ async function mainSync() {
         let bestMatch = null;
         let minDiff = Infinity;
 
-        assignedRoutes.forEach(cand => {
+        assignedRoutes.forEach((cand) => {
           const candStart = parseFloat(cand.kmBatDauGiaoHang) || 0;
           const candEnd = parseFloat(cand.kmKetThucGiaoHang) || 0;
 
@@ -836,7 +2005,7 @@ async function mainSync() {
 
     // 1. TẠO CỘT ẢO `khachHang` VÀ `kmKhachVtracking` TRÊN V-TRACKING
     console.log(`🔗 Đang tiến hành tạo cột ảo 'khachHang' và 'kmKhachVtracking' trên bộ nhớ tạm V-Tracking...`);
-    Object.keys(vtrackingCache).forEach(thang => {
+    Object.keys(vtrackingCache).forEach((thang) => {
       const vtrackingRows = vtrackingCache[thang];
 
       const tripMap = {};
@@ -849,12 +2018,12 @@ async function mainSync() {
         tripMap[tripKey].push({ vtRow, vtIdx });
       });
 
-      Object.keys(tripMap).forEach(tripKey => {
+      Object.keys(tripMap).forEach((tripKey) => {
         const tripItems = tripMap[tripKey];
         const [bienSo, ngayChuan, chuyen] = tripKey.split("_");
         const chuyenNum = parseInt(chuyen, 10);
 
-        const matchedRoutes = eligibleRoutes.filter(rt =>
+        const matchedRoutes = eligibleRoutes.filter((rt) =>
           rt.phuongTien === bienSo &&
           rt.ngayThangNam === ngayChuan &&
           rt.chuyenVtracking === chuyenNum
@@ -862,7 +2031,7 @@ async function mainSync() {
 
         if (matchedRoutes.length === 0) return;
 
-        tripItems.forEach(itemObj => {
+        tripItems.forEach((itemObj) => {
           const vt = itemObj.vtRow;
           if (!vt.toaDoKetThuc || !vt.toaDoKetThuc.includes(",")) return;
 
@@ -906,7 +2075,7 @@ async function mainSync() {
       });
 
       const customerGroupMap = {};
-      vtrackingRows.forEach(vt => {
+      vtrackingRows.forEach((vt) => {
         if (!vt.khachHang) return;
         const groupKey = `${vt.khachHang}_${vt.ngayChuan}_${vt.bienSo}_${vt.chuyenVtracking}`;
         if (!customerGroupMap[groupKey]) {
@@ -915,21 +2084,21 @@ async function mainSync() {
         customerGroupMap[groupKey].push(vt);
       });
 
-      Object.keys(customerGroupMap).forEach(groupKey => {
+      Object.keys(customerGroupMap).forEach((groupKey) => {
         const groupItems = customerGroupMap[groupKey];
         let totalKmCustomer = 0;
-        groupItems.forEach(vt => {
+        groupItems.forEach((vt) => {
           totalKmCustomer += (vt.quangDuong || 0);
         });
 
         const roundedKm = Number(totalKmCustomer.toFixed(2));
-        groupItems.forEach(vt => {
+        groupItems.forEach((vt) => {
           vt.kmKhachVtracking = roundedKm;
         });
       });
 
       const tripCustomerKmMap = {};
-      vtrackingRows.forEach(vt => {
+      vtrackingRows.forEach((vt) => {
         if (!vt.bienSo || !vt.ngayChuan || vt.chuyenVtracking === undefined || !vt.khachHang) return;
         const tripKey = `${vt.bienSo}_${vt.ngayChuan}_${vt.chuyenVtracking}`;
         if (!tripCustomerKmMap[tripKey]) {
@@ -938,13 +2107,13 @@ async function mainSync() {
         tripCustomerKmMap[tripKey][vt.khachHang] = vt.kmKhachVtracking || 0;
       });
 
-      Object.keys(tripMap).forEach(tripKey => {
+      Object.keys(tripMap).forEach((tripKey) => {
         const tripItems = tripMap[tripKey];
         const custKmObj = tripCustomerKmMap[tripKey] || {};
         const sumKmKhachInTrip = Object.values(custKmObj).reduce((acc, val) => acc + (parseFloat(val) || 0), 0);
         const kmDiRounded = Number(sumKmKhachInTrip.toFixed(2));
 
-        tripItems.forEach(itemObj => {
+        tripItems.forEach((itemObj) => {
           const vt = itemObj.vtRow;
           const totalTripKm = parseFloat(vt.kmChuyenVtracking) || 0;
           const kmVeRounded = Number((totalTripKm - kmDiRounded).toFixed(2));
@@ -967,7 +2136,7 @@ async function mainSync() {
       const vtrackingRows = vtrackingCache[thang];
       if (!vtrackingRows) continue;
 
-      const matchedVt = vtrackingRows.find(vt =>
+      const matchedVt = vtrackingRows.find((vt) =>
         vt.bienSo === bienSo &&
         vt.ngayChuan === ngayTuongUng &&
         vt.chuyenVtracking === chuyenNum
@@ -980,7 +2149,7 @@ async function mainSync() {
       }
     }
 
-    // 🌟 3. TRA CỨU CHÉO NGƯỢC LẠI TỪ V-TRACKING VÀO TUYẾN ĐƯỜNG (KÈM ƯU TIÊN SẮP XẾP THÔNG MINH)
+    // 🌟 3. TRA CỨU CHÉO NGƯỢC LẠI TỪ V-TRACKING VÀO TUYẾN ĐƯỜNG
     console.log(`⏱️ Đang tra cứu chéo thoiGianDau, thoiGianDi, kmKhachVtracking từ V-Tracking sang Tuyến Đường theo thứ tự ưu tiên...`);
 
     const tuyenDuongTripCustomerCoordMap = {};
@@ -994,7 +2163,7 @@ async function mainSync() {
       tuyenDuongTripCustomerCoordMap[key].push(rt);
     });
 
-    Object.keys(tuyenDuongTripCustomerCoordMap).forEach(key => {
+    Object.keys(tuyenDuongTripCustomerCoordMap).forEach((key) => {
       const items = tuyenDuongTripCustomerCoordMap[key];
       const parts = key.split("_");
       const bienSo = parts[0];
@@ -1027,7 +2196,7 @@ async function mainSync() {
       let matchedVt = null;
 
       if (vtrackingRows) {
-        matchedVt = vtrackingRows.find(vt =>
+        matchedVt = vtrackingRows.find((vt) =>
           vt.bienSo === bienSo &&
           vt.ngayChuan === ngayChuan &&
           vt.chuyenVtracking === chuyenNum &&
@@ -1047,6 +2216,18 @@ async function mainSync() {
         items[i].kmKhachVtracking = 0;
       }
     });
+
+    // 3B. TÍNH BỔ SUNG kmChuyenDi, kmChuyenVe, kmChuyen, kmKhach CHO XE CÓ TRONG PHUONGTIEN
+    console.log(`📏 Đang tải danh sách PHUONGTIEN để tính bổ sung km thực tế cho TUYENDUONG...`);
+    const ptByBienSo = await fetchPhuongTienMap();
+    const kmUpdatedCount = boSungKmThucTeChoTuyenDuong(tuyenDuongMemoryList, ptByBienSo);
+    console.log(`✅ Đã bổ sung kmChuyenDi/kmChuyenVe/kmChuyen/kmKhach cho ${kmUpdatedCount} dòng TUYENDUONG.`);
+
+    // 3C. TÍNH BỔ SUNG 10 CỘT PHÂN BỔ CHI PHÍ VẬN CHUYỂN (GIỐNG PDF PHANBO.js)
+    console.log(`💰 Đang tải dữ liệu phụ trợ (COCAU-LUONG, NHIENLIEU, EPASS, BENCAUPHA) để tính chi phí phân bổ...`);
+    const refDataPhanBo = await fetchDuLieuPhuTroPhanBo();
+    const pbUpdatedCount = boSungChiPhiPhanBoChoTuyenDuong(tuyenDuongMemoryList, refDataPhanBo);
+    console.log(`✅ Đã bổ sung 10 cột chi phí phân bổ cho ${pbUpdatedCount} dòng TUYENDUONG.`);
 
     console.log(`📡 Đang đẩy toàn bộ dữ liệu TUYENDUONG lên Firestore...`);
     let batch = db.batch();
@@ -1075,7 +2256,7 @@ async function mainSync() {
 
     for (const record of reportRows) {
       const rawId = `${record.doiTuong}_${record.vungTieuThu}_${record.htGiaoNhan}_${record.nganh}_${record.nam}`;
-      const docId = rawId.replace(/[\/\.\\\s\#\$\[\]]/g, "_");
+      const docId = rawId.replace(/[.#$\[\]\s]/g, "_");
       const docRef = db.collection('KHACHHANGVUNG').doc(docId);
 
       reportBatch.set(docRef, record, { merge: true });
@@ -1091,12 +2272,72 @@ async function mainSync() {
     }
     console.log(`🎉 HOÀN TẤT: Đã gộp và đẩy thành công ${reportRows.length} dòng báo cáo lên 'KHACHHANGVUNG'!`);
 
+    // 4. TẠO VÀ ĐẨY DỮ LIỆU PHANBOXE LÊN FIRESTORE
+    console.log(`🚚 Đang tổng hợp và đẩy dữ liệu phân bổ xe lên 'PHANBOXE'...`);
+    const phanBoRecords = generatePhanBoXeRecords(tuyenDuongMemoryList, [], []);
+    let pbBatch = db.batch();
+    let pbCount = 0;
+
+    for (const pbRec of phanBoRecords) {
+      const docRef = db.collection('PHANBOXE').doc(pbRec.IDPhanBo);
+      pbBatch.set(docRef, pbRec, { merge: true });
+      pbCount++;
+
+      if (pbCount % 400 === 0) {
+        await pbBatch.commit();
+        pbBatch = db.batch();
+      }
+    }
+    if (pbCount % 400 !== 0) {
+      await pbBatch.commit();
+    }
+    console.log(`🎉 HOÀN TẤT: Đã cập nhật thành công ${phanBoRecords.length} dòng phân bổ lên 'PHANBOXE'!`);
+
+    // 5. TẠO VÀ ĐẨY DỮ LIỆU CHIPHI-VANCHUYEN THEO THÁNG LÊN FIRESTORE (CHỈ LẤY XE TRONG PHUONGTIEN)
+    console.log(`📊 Đang tổng hợp và đẩy dữ liệu chi phí vận chuyển theo tháng lên 'CHIPHI-VANCHUYEN'...`);
+    const allowedVehiclesSet = new Set(
+      (refDataPhanBo.ptList || [])
+        .map((p) => chuanHoaBienSoChiphiVC(p?.bienSo || p?.id))
+        .filter(Boolean)
+    );
+
+    const chiPhiCoDinhMap = await fetchChiPhiCoDinhMap(allowedVehiclesSet);
+    const nhienLieuThangMap = buildNhienLieuThangMap(
+      refDataPhanBo.nhienLieuList,
+      allowedVehiclesSet
+    );
+    const chiPhiVanChuyenRecords = generateChiPhiVanChuyenTheoThang(
+      tuyenDuongMemoryList,
+      chiPhiCoDinhMap,
+      allowedVehiclesSet,
+      nhienLieuThangMap
+    );
+
+    let vcBatch = db.batch();
+    let vcCount = 0;
+
+    for (const rec of chiPhiVanChuyenRecords) {
+      const { docId, ...dataToSave } = rec;
+      const docRef = db.collection('CHIPHI-VANCHUYEN').doc(docId);
+      vcBatch.set(docRef, dataToSave, { merge: true });
+      vcCount++;
+
+      if (vcCount % 400 === 0) {
+        await vcBatch.commit();
+        vcBatch = db.batch();
+      }
+    }
+    if (vcCount % 400 !== 0) {
+      await vcBatch.commit();
+    }
+    console.log(`🎉 HOÀN TẤT: Đã cập nhật thành công ${chiPhiVanChuyenRecords.length} dòng lên 'CHIPHI-VANCHUYEN'!`);
   } catch (err) {
-    console.error(`❌ Lỗi đồng bộ Tuyến Đường & Tra cứu chéo V-Tracking:`, err.message);
+    console.error(`❌ Lỗi đồng bộ Tuyến Đường:`, err);
+    throw err;
   }
 }
 
-mainSync().catch(err => {
-  console.error('❌ Lỗi hệ thống nghiêm trọng:', err);
+mainSync().catch((err) => {
+  console.error('❌ Lỗi nghiêm trọng trong mainSync:', err);
   process.exit(1);
 });
