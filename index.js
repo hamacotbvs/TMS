@@ -191,7 +191,7 @@ function parseInventoryToMap(buffer, khoName, catalogMap = null) {
   return dataMap;
 }
 
-// HÀM ĐỌC FILE YCGH
+// HÀM ĐỌC FILE YCGH (ĐÃ SỬA LỆCH CỘT)
 function parseYcghToMap(buffer) {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -203,12 +203,12 @@ function parseYcghToMap(buffer) {
     const maPhieu = row[1] ? row[1].toString().trim() : "";
     if (!maPhieu) continue;
     ycghMap[maPhieu] = {
-      congNo: row[9] ? row[9].toString().trim() : "",
-      hanMuc: row[10] ? row[10].toString().trim() : "",
-      timeNo: row[11] ? row[11].toString().trim() : "",
-      nvbh: row[16] ? row[16].toString().trim() : "",
-      vungTieuThu: row[17] ? row[17].toString().trim() : "",
-      vanDe: row[22] ? row[22].toString().trim() : ""
+      congNo: row[10] ? row[10].toString().trim() : "",
+      hanMuc: row[11] ? row[11].toString().trim() : "",
+      timeNo: row[12] ? row[12].toString().trim() : "",
+      nvbh: row[17] ? row[17].toString().trim() : "",
+      vungTieuThu: row[18] ? row[18].toString().trim() : "",
+      vanDe: row[23] ? row[23].toString().trim() : ""
     };
   }
   return ycghMap;
@@ -2338,6 +2338,6 @@ async function mainSync() {
 }
 
 mainSync().catch((err) => {
-  console.error('❌ Lỗi nghiêm trọng trong mainSync:', err);
+  console.error('❌ Lỗi nghiêm trọng trong tiến trình đồng bộ:', err);
   process.exit(1);
 });
